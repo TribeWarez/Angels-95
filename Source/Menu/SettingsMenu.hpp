@@ -109,12 +109,10 @@ void UpdateSettings() {
         if (angelsui::Button({ x0 + 8, y + 24, half, 24 },
                              WeaponHand ? "Hand: LEFT" : "Hand: RIGHT", WeaponHand != 0)) {
             WeaponHand = WeaponHand ? 0 : 1;
-            g_weaponHand = WeaponHand;
         }
         if (angelsui::Button({ x0 + 16 + half, y + 24, half, 24 },
                              GoreEnabled ? "Gore: ON" : "Gore: OFF", GoreEnabled)) {
             GoreEnabled = !GoreEnabled;
-            g_goreEnabled = GoreEnabled;
         }
     }
     y += 72;

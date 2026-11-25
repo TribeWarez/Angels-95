@@ -14,9 +14,10 @@
 // LoadClientSettings() (from the ini) and by the settings menu when a toggle
 // changes, and read by the gameplay code below.
 //
-// This is its own header on purpose: including Settings.hpp from a second .cpp
-// produces "multiple definition" link errors (it declares non-static globals
-// such as AudioSlider and MuteToggle).
+// This is its own header on purpose: it is raylib-free, so gameplay TUs and the
+// headless tests can read these without pulling in raygui. Settings.hpp aliases
+// the persisted ones (GoreEnabled, WeaponHand, UiScale are references to the
+// variables below), so this is the single owner, not a mirror.
 
 // Blood/gore on enemy hit and death. Default on; the "Gore" gameplay setting.
 inline bool g_goreEnabled = true;
@@ -37,11 +38,9 @@ inline int g_weaponHand = 0;
 inline float g_mouseSensitivity = 1.0f;
 inline bool  g_invertY = false;
 
-// In-game HUD / inventory scale. Pushed once per frame from Core.hpp out of the
-// SAME persisted value the menu already uses ([AngelTech.HUD] ui_scale ->
-// Settings.hpp's UiScale), so there is one UI scale control instead of two that
-// can disagree. InventoryBehaviour reads this mirror because it is a separate
-// TU and Settings.hpp's globals are per-TU static copies.
+// In-game HUD / inventory scale - the SAME persisted value the menu uses
+// ([AngelTech.HUD] ui_scale); Settings.hpp's UiScale is a reference to it, so
+// there is one UI scale and nothing to push.
 inline float g_hudScale = 1.0f;
 
 // --- Network ---------------------------------------------------------------

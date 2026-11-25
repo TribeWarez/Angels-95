@@ -331,8 +331,7 @@ void NetworkServer::update() {
                                  (struct sockaddr*)&client_addr, &addr_len);
         if (bytes <= 0) break;
 
-        if (static_cast<size_t>(bytes) < sizeof(NetworkMessage)) continue;
-        if (msg.magic != MAGIC) continue;
+        if (!AcceptDatagram(msg, static_cast<size_t>(bytes))) continue;
 
         char client_ip[IP_STRING_MAX];
         inet_ntop(AF_INET, &client_addr.sin_addr, client_ip, sizeof(client_ip));
@@ -880,8 +879,7 @@ void NetworkClient::update() {
                                  0,
                                  (struct sockaddr*)&addr, &addr_len);
         if (bytes <= 0) break;
-        if (static_cast<size_t>(bytes) < sizeof(NetworkMessage)) continue;
-        if (msg.magic != MAGIC) continue;
+        if (!AcceptDatagram(msg, static_cast<size_t>(bytes))) continue;
 
         auto rcvType = static_cast<MessageType>(msg.type);
 

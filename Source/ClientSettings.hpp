@@ -112,8 +112,6 @@ static inline void LoadClientSettings() {
     HeadBob     = Bool(cfg, G, "head_bob", HeadBob);
     GoreEnabled = Bool(cfg, G, "gore", GoreEnabled);
     WeaponHand  = CfgClampI(Int(cfg, G, "weapon_hand", WeaponHand), 0, 1);
-    g_goreEnabled = GoreEnabled;
-    g_weaponHand  = WeaponHand;
 
     const char* I = kInput;
     g_mouseSensitivity = CfgClampF(Float(cfg, I, "mouse_sensitivity", g_mouseSensitivity), 0.1f, 5.0f);

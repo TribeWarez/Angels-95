@@ -228,6 +228,27 @@ struct NetworkMessage {
 };
 #pragma pack(pop)
 
+// Header bytes in front of `payload` on the wire.
+constexpr size_t kMessageHeaderSize = offsetof(NetworkMessage, payload);
+
+// Validate a received datagram and normalise the buffer. Accepts any datagram
+// that carries the header plus `size` payload bytes, not only a full
+// sizeof(NetworkMessage): today every sender transmits the whole 1044-byte
+// struct regardless of payload, and a receiver that insisted on that size made
+// it impossible to ever send less. Shipping this receiver FIRST is what makes a
+// later "send header + size" change backward compatible (review plan E3).
+// Also rejects a `size` beyond MAX_MESSAGE_SIZE (previously never checked) and
+// zeroes the payload past `size`, so a handler that memcpy()s a full struct to
+// read an optional tail sees zeros, never the previous datagram's bytes.
+inline bool AcceptDatagram(NetworkMessage& msg, size_t bytes) {
+    if (bytes < kMessageHeaderSize) return false;
+    if (msg.magic != MAGIC) return false;
+    if (msg.size > MAX_MESSAGE_SIZE) return false;
+    if (bytes < kMessageHeaderSize + msg.size) return false;
+    std::memset(msg.payload + msg.size, 0, MAX_MESSAGE_SIZE - msg.size);
+    return true;
+}
+
 // Build the on-the-wire record: the header plus exactly `size` payload bytes,
 // inside a ZEROED message.
 //

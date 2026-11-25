@@ -138,9 +138,9 @@ inline void ApplyVSync() {
     if (VSYNCToggle) SetWindowState(FLAG_VSYNC_HINT);
     else             ClearWindowState(FLAG_VSYNC_HINT);
 }
-inline void ApplyGore()  { g_goreEnabled = GoreEnabled; }
-inline void ApplyHand()  { g_weaponHand  = WeaponHand; }
-inline void ApplyScale() { g_hudScale    = UiScale; }
+// Gore / weapon hand / UI scale need no apply hook any more: the rows edit the
+// GameplayFlags.hpp owners directly (Settings.hpp aliases them), so the gameplay
+// TUs see a change the moment it is made.
 
 inline void SetWindowSizeNow(int w, int h) {
     ConfigWindowWidth = w;
@@ -286,7 +286,7 @@ inline std::vector<Row>& Rows() {
     rows.push_back(BoolRow(N_Effects, "Particles", &ParticlesEnabled, nullptr,
                            "Ambient emitters and weather. Gameplay bursts (impacts, blood) "
                            "still play."));
-    rows.push_back(BoolRow(N_Effects, "Gore", &GoreEnabled, &ApplyGore,
+    rows.push_back(BoolRow(N_Effects, "Gore", &GoreEnabled, nullptr,
                            "Blood decals and death gore."));
     rows.push_back(BoolRow(N_Effects, "Post FX", &PostFXEnabled, nullptr,
                            "HDR bloom + display grade."));
@@ -309,7 +309,7 @@ inline std::vector<Row>& Rows() {
     rows.push_back(BoolRow(N_Quality, "MSAA", &MXAAToggle, nullptr,
                            "4x MSAA. Takes effect on the next launch."));
     rows.push_back(FloatRow(N_Quality, "Resolution Scale", &ResolutionScale, 0.25f, 4.0f));
-    rows.push_back(FloatRow(N_Quality, "UI Scale", &UiScale, 0.75f, 2.0f, "", &ApplyScale));
+    rows.push_back(FloatRow(N_Quality, "UI Scale", &UiScale, 0.75f, 2.0f, "", nullptr));
 
     // --- Display > Window ---------------------------------------------------
     rows.push_back(InfoRow(N_Window, "Current", &InfoResolution));
@@ -352,7 +352,7 @@ inline std::vector<Row>& Rows() {
     // --- Game > Gameplay ----------------------------------------------------
     rows.push_back(BoolRow(N_Gameplay, "Head Bob", &HeadBob, nullptr,
                            "Off also disables the low-health HUD pulse (reduced motion)."));
-    rows.push_back(EnumRow(N_Gameplay, "Weapon Hand", &WeaponHand, kHandNames, 2, &ApplyHand));
+    rows.push_back(EnumRow(N_Gameplay, "Weapon Hand", &WeaponHand, kHandNames, 2, nullptr));
 
     // --- Game > HUD ---------------------------------------------------------
     rows.push_back(BoolRow(N_Hud, "Crosshair", &CrosshairVisible));

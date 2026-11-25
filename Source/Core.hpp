@@ -707,6 +707,25 @@ inline void SyncLitFogFromStore(const float color[3], float start, float end,
     if (s_intensityLoc >= 0) SetShaderValue(AngelTechData.Lights, s_intensityLoc, &intensity, SHADER_UNIFORM_FLOAT);
 }
 
+// THE way to change the world's fog. Writes the store (OzoneLoader::SetWorldFog,
+// which also applies the player's fog override/scale) and immediately pushes the
+// resulting values to LitFog through SyncLitFogFromStore's cached locations.
+//
+// Five sites (startup, script set_fog/restore_fog, env-zone enter/exit) used to
+// upload LitFog's uniforms themselves - each with its own function-static
+// GetShaderLocation cache - and THEN publish to the store. Their direct upload
+// skipped the override, so for the rest of that frame the world disagreed with
+// Surface/Wind, and the copies had drifted (the env-zone ones never set
+// fogIntensity). Surface and Wind still read the store in UpdateLightSources.
+inline void PublishWorldFog(const float color[3], float start, float end,
+                            float density, float intensity = 1.0f) {
+    OzoneLoader::Instance().SetWorldFog(color, start, end, density, intensity);
+    float c[3] = {color[0], color[1], color[2]};
+    float st = start, en = end, de = density, in = intensity;
+    OzoneLoader::Instance().GetWorldFog(c, st, en, de, in);
+    SyncLitFogFromStore(c, st, en, de, in);
+}
+
 void UpdateLightSources()
 {
     OZ_PROFILE_SCOPE("frame.lighting");
@@ -1074,28 +1093,16 @@ void AngelTechInit()
     OzoneLoader::Instance().SetWorldAmbient(ambient[0], ambient[1], ambient[2], ambient[3]);
 
     // Initialize fog uniforms
-    int fogStartLoc = GetShaderLocation(AngelTechData.Lights, "fogStart");
-    int fogEndLoc = GetShaderLocation(AngelTechData.Lights, "fogEnd");
-    int fogDensityLoc = GetShaderLocation(AngelTechData.Lights, "fogDensity");
-    int fogColorLoc = GetShaderLocation(AngelTechData.Lights, "fogColor");
-    int fogIntensityLoc = GetShaderLocation(AngelTechData.Lights, "fogIntensity");
-
     float fogStart = 10.0f;
     float fogEnd = 100.0f;
     float fogDensity = 1.0f;
     float fogColor[3] = {0.7f, 0.7f, 0.8f};
     float fogIntensity = 1.0f;
 
-    SetShaderValue(AngelTechData.Lights, fogStartLoc, &fogStart, SHADER_UNIFORM_FLOAT);
-    SetShaderValue(AngelTechData.Lights, fogEndLoc, &fogEnd, SHADER_UNIFORM_FLOAT);
-    SetShaderValue(AngelTechData.Lights, fogDensityLoc, &fogDensity, SHADER_UNIFORM_FLOAT);
-    SetShaderValue(AngelTechData.Lights, fogColorLoc, fogColor, SHADER_UNIFORM_VEC3);
-    SetShaderValue(AngelTechData.Lights, fogIntensityLoc, &fogIntensity, SHADER_UNIFORM_FLOAT);
-    // Publish the same defaults so the surface program starts in sync (its fog
+    // Publish (store + LitFog) so the surface program starts in sync too (its fog
     // uniforms were previously never set at all and stayed at the GLSL defaults,
     // which happened to match only by coincidence).
-    OzoneLoader::Instance().SetWorldFog(fogColor, fogStart, fogEnd,
-                                        fogDensity, fogIntensity);
+    PublishWorldFog(fogColor, fogStart, fogEnd, fogDensity, fogIntensity);
     // Remember the LEVEL's fog, because `restore_fog` promises to "hand fog back
     // to the level defaults" and had nothing to restore from - it re-used the dead
     // post-process FogTint state instead. Nothing else records these, and a script
@@ -2440,11 +2447,6 @@ if (inSkyZone)
         // low-health edge cue stops pulsing when it is off.
         g_reducedMotion = !HeadBob;
 
-        // In-game HUD/inventory scale, from the same persisted UI scale the menu
-        // uses. Settings.hpp's UiScale is a per-TU static, so the HUD (a
-        // different TU) reads the inline mirror instead.
-        g_hudScale = UiScale;
-
         // Ambient weather spawns around the camera, so it needs the camera and
         // is deliberately NOT part of the manager's Update(): that function is
         // fed only emitter definitions and must stay free of camera/gameplay
@@ -2511,17 +2513,7 @@ if (inSkyZone)
         // opcodes used to clear the pending value instead of signalling the host,
         // so they never restored anything.
         if (lem.TakePendingFogRestore()) {
-            static int fogD = GetShaderLocation(AngelTechData.Lights, "fogDensity");
-            static int fogC = GetShaderLocation(AngelTechData.Lights, "fogColor");
-            static int fogS = GetShaderLocation(AngelTechData.Lights, "fogStart");
-            static int fogE = GetShaderLocation(AngelTechData.Lights, "fogEnd");
-            static int fogI = GetShaderLocation(AngelTechData.Lights, "fogIntensity");
             const LevelFogState& L = g_levelFog;
-            SetShaderValue(AngelTechData.Lights, fogS, &L.fogStart, SHADER_UNIFORM_FLOAT);
-            SetShaderValue(AngelTechData.Lights, fogE, &L.fogEnd, SHADER_UNIFORM_FLOAT);
-            SetShaderValue(AngelTechData.Lights, fogD, &L.fogDensity, SHADER_UNIFORM_FLOAT);
-            SetShaderValue(AngelTechData.Lights, fogC, L.fogColor, SHADER_UNIFORM_VEC3);
-            SetShaderValue(AngelTechData.Lights, fogI, &L.fogIntensity, SHADER_UNIFORM_FLOAT);
             // PUBLISH, or SurfaceMaterial keeps the previous fog.
             //
             // OzoneLoader owns the world's fog because raylib has no
@@ -2535,8 +2527,7 @@ if (inSkyZone)
             //
             // This was measured: with set_fog active, LitFog carried density 0.0022
             // while SurfaceMaterial still carried the startup 1.0.
-            OzoneLoader::Instance().SetWorldFog(L.fogColor, L.fogStart, L.fogEnd,
-                                                L.fogDensity, L.fogIntensity);
+            PublishWorldFog(L.fogColor, L.fogStart, L.fogEnd, L.fogDensity, L.fogIntensity);
             FogEnabled = true;      // the post-process is dead either way; the flags
             FogIntensity = 0.0f;    // track the real state rather than lie about it
             OZ_INFO("LightningScript: restore_fog - reverted to level default");
@@ -2544,8 +2535,6 @@ if (inSkyZone)
 
         if (lem.HasPendingFog())
         {
-            static int fogDensityLoc = GetShaderLocation(AngelTechData.Lights, "fogDensity");
-            static int fogColorLoc = GetShaderLocation(AngelTechData.Lights, "fogColor");
             float density = lem.PendingFogDensity();
             float color[3] = {lem.PendingFogR(), lem.PendingFogG(), lem.PendingFogB()};
             // First fog a freshly loaded world applies IS that level's authored
@@ -2557,13 +2546,10 @@ if (inSkyZone)
                 g_levelFogCaptured = true;
                 OZ_INFO("Fog: captured level default from skyzone (density %.4f)", density);
             }
-            SetShaderValue(AngelTechData.Lights, fogDensityLoc, &density, SHADER_UNIFORM_FLOAT);
-            SetShaderValue(AngelTechData.Lights, fogColorLoc, color, SHADER_UNIFORM_VEC3);
             // PUBLISH. See the note on restore_fog above: writing only this
             // program leaves SurfaceMaterial - and therefore every painted backdrop
             // and every surface-flagged brush - on the startup fog.
-            OzoneLoader::Instance().SetWorldFog(color, g_levelFog.fogStart, g_levelFog.fogEnd,
-                                                density, 1.0f);
+            PublishWorldFog(color, g_levelFog.fogStart, g_levelFog.fogEnd, density, 1.0f);
             FogEnabled = true;
             FogIntensity = (density > 0) ? density : 0.3f;
             FogTint = {(unsigned char)(color[0] * 255), (unsigned char)(color[1] * 255),
@@ -2653,10 +2639,6 @@ if (inSkyZone)
                 {
                     float fc[3] = {eo.fogR / 255.0f, eo.fogG / 255.0f, eo.fogB / 255.0f};
                     float fd = eo.fogDensity;
-                    static int fogDensityLoc = GetShaderLocation(AngelTechData.Lights, "fogDensity");
-                    static int fogColorLoc = GetShaderLocation(AngelTechData.Lights, "fogColor");
-                    static int fogStartLoc = GetShaderLocation(AngelTechData.Lights, "fogStart");
-                    static int fogEndLoc = GetShaderLocation(AngelTechData.Lights, "fogEnd");
                     // Same level-default capture as the script fog path: a world
                     // whose fog comes from a volumetric env zone instead of a
                     // skyzone def must ALSO be restorable by `restore_fog`.
@@ -2668,14 +2650,7 @@ if (inSkyZone)
                         g_levelFogCaptured = true;
                         OZ_INFO("Fog: captured level default from env zone (density %.4f)", fd);
                     }
-                    SetShaderValue(AngelTechData.Lights, fogColorLoc, fc, SHADER_UNIFORM_VEC3);
-                    SetShaderValue(AngelTechData.Lights, fogDensityLoc, &fd, SHADER_UNIFORM_FLOAT);
-                    float fs = eo.fogStart, fe = eo.fogEnd;
-                    SetShaderValue(AngelTechData.Lights, fogStartLoc, &fs, SHADER_UNIFORM_FLOAT);
-                    SetShaderValue(AngelTechData.Lights, fogEndLoc, &fe, SHADER_UNIFORM_FLOAT);
-                    // Publish alongside the uniform so the surface program gets
-                    // the same fog from UpdateLightSources' single mirror point.
-                    OzoneLoader::Instance().SetWorldFog(fc, fs, fe, fd);
+                    PublishWorldFog(fc, eo.fogStart, eo.fogEnd, fd);
                     FogEnabled = true;
                     FogIntensity = (fd > 0) ? fd : 0.3f;
                     FogTint = {(unsigned char)eo.fogR, (unsigned char)eo.fogG, (unsigned char)eo.fogB, 255};
@@ -2703,16 +2678,7 @@ if (inSkyZone)
                                             wi.defaultEnv.fogB / 255.0f};
                     float defFogDensity = wi.defaultEnv.fogDensity;
                     float defFogStart = wi.defaultEnv.fogStart, defFogEnd = wi.defaultEnv.fogEnd;
-                    static int fogDensityLoc = GetShaderLocation(AngelTechData.Lights, "fogDensity");
-                    static int fogColorLoc = GetShaderLocation(AngelTechData.Lights, "fogColor");
-                    static int fogStartLoc = GetShaderLocation(AngelTechData.Lights, "fogStart");
-                    static int fogEndLoc = GetShaderLocation(AngelTechData.Lights, "fogEnd");
-                    SetShaderValue(AngelTechData.Lights, fogColorLoc, defFogColor, SHADER_UNIFORM_VEC3);
-                    SetShaderValue(AngelTechData.Lights, fogDensityLoc, &defFogDensity, SHADER_UNIFORM_FLOAT);
-                    SetShaderValue(AngelTechData.Lights, fogStartLoc, &defFogStart, SHADER_UNIFORM_FLOAT);
-                    SetShaderValue(AngelTechData.Lights, fogEndLoc, &defFogEnd, SHADER_UNIFORM_FLOAT);
-                    OzoneLoader::Instance().SetWorldFog(defFogColor, defFogStart,
-                                                        defFogEnd, defFogDensity);
+                    PublishWorldFog(defFogColor, defFogStart, defFogEnd, defFogDensity);
                 }
                 // Restore the LIT program's ambient uniform as well. This branch
                 // used to publish to OzoneLoader only, so Surface.fs (which reads

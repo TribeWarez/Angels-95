@@ -1018,6 +1018,31 @@ static void test_clamp_action_damage() {
     else    printf("FAIL\n");
 }
 
+// AcceptDatagram is the receive gate (review plan E3): a datagram carrying the
+// header + `size` payload bytes is accepted even when shorter than the whole
+// struct, the unused payload is zeroed, and a lying `size` is refused.
+static void test_accept_short_datagram() {
+    test_count++;
+    printf("  TEST AcceptDatagram short/truncated/oversize... ");
+    net::NetworkMessage m{};
+    m.magic = net::MAGIC; m.size = 8;
+    memset(m.payload, 0xAB, sizeof(m.payload));        // stale bytes from a "previous" datagram
+    const size_t hdr = net::kMessageHeaderSize;
+    bool ok = net::AcceptDatagram(m, hdr + 8)            // exact: header + payload
+           && m.payload[7] == 0xAB && m.payload[8] == 0  // tail zeroed, payload kept
+           && m.payload[net::MAX_MESSAGE_SIZE - 1] == 0;
+    net::NetworkMessage t{}; t.magic = net::MAGIC; t.size = 8;
+    ok = ok && !net::AcceptDatagram(t, hdr + 7);         // truncated payload
+    net::NetworkMessage o{}; o.magic = net::MAGIC; o.size = (uint32_t)net::MAX_MESSAGE_SIZE + 1;
+    ok = ok && !net::AcceptDatagram(o, sizeof(o));       // size beyond the buffer
+    net::NetworkMessage b{}; b.magic = 0x12345678; b.size = 0;
+    ok = ok && !net::AcceptDatagram(b, sizeof(b));       // wrong magic
+    net::NetworkMessage f{}; f.magic = net::MAGIC; f.size = 4;
+    ok = ok && net::AcceptDatagram(f, sizeof(f));        // legacy full-size sender still OK
+    ok = ok && !net::AcceptDatagram(f, hdr - 1);         // not even a header
+    if (ok) { pass_count++; printf("PASS\n"); } else printf("FAIL\n");
+}
+
 int main() {
     printf("Network packet tests:\n");
     test_magic_constant();
@@ -1049,6 +1074,7 @@ int main() {
     test_send_record_zeroes_tail();
     test_send_record_clamps_size();
     test_clamp_action_damage();
+    test_accept_short_datagram();
 
     printf("\nResults: %d/%d passed\n", pass_count, test_count);
     return (pass_count == test_count) ? 0 : 1;

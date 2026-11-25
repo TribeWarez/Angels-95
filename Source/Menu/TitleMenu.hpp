@@ -2342,12 +2342,10 @@ private:
         if (Button({x, y, w, FS(28)}, WeaponHand ? "Weapon Hand: LEFT" : "Weapon Hand: RIGHT",
                    WeaponHand != 0)) {
             WeaponHand = WeaponHand ? 0 : 1;
-            g_weaponHand = WeaponHand;
         }
         y += FS(36);
         if (Button({x, y, w, FS(28)}, GoreEnabled ? "Gore: ON" : "Gore: OFF", GoreEnabled)) {
             GoreEnabled = !GoreEnabled;
-            g_goreEnabled = GoreEnabled;
         }
         y += FS(36);
         if (Button({x, y, w, FS(28)}, HeadBob ? "Head Bob: ON" : "Head Bob: OFF", HeadBob))
