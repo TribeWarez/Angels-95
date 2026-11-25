@@ -417,6 +417,9 @@ static void http_server_thread(int port, std::string bind_ip) {
 // Main
 // ---------------------------------------------------------------------------
 int main(int argc, char** argv) {
+    // Own log file: the client spawns this binary for --host, and both used to
+    // truncate System/angels95.log (see Log::set_file_name).
+    Log::set_file_name("AngelMaster.log");
     int udp_port = DEFAULT_UDP_PORT;
     int http_port = DEFAULT_HTTP_PORT;
 

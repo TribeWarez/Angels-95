@@ -20,9 +20,13 @@
 #include "../Source/Renderer/CombatFeedback.hpp"
 #include "../Source/GameplayFlags.hpp"
 #include "../Source/World/OzoneFrustum.hpp"
+#include "../Source/Pawn/PawnDefCfg.hpp"
 #include <cstdio>
 #include <cassert>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
 
 static int tests_total = 0, tests_passed = 0;
 #define TEST(name) do { tests_total++; fprintf(stdout, "  TEST: %s ... ", name);
@@ -1321,6 +1325,66 @@ static int test_cloned_node_gets_a_fresh_id() {
     PASS(); return 0; END_TEST();
 }
 
+// PawnDefCfg is the ONE .cfg parser (client + editor). The client's copy used
+// std::stof directly, so a malformed number threw out of AngelTechInit.
+static int test_pawn_cfg_malformed_value_keeps_default() {
+    TEST("PawnDefCfg: a malformed scalar keeps its default, never throws");
+    const std::string text =
+        "# comment\n"
+        "name = Walker\n"
+        "speed = 1,5\n"          // comma decimal: rejected
+        "damage = abc\n"         // garbage: rejected
+        "maxHealth = 12x\n"      // trailing junk: rejected
+        "aggroRange = 9.5\n"
+        "model_path = GameData/Pawn/Pawns/Walker.glb\n"
+        "hover = yes\n"
+        "unknown_key = 1\n";
+    PawnDef def;
+    std::vector<std::string> warnings;
+    bool ok = false;
+    try { ok = oz::pawncfg::Parse(text, "GameData/Pawn/PawnDefs/", def, &warnings); }
+    catch (...) { FAIL("Parse threw"); }
+    CHECK(ok);
+    CHECK(def.name == "Walker");
+    CHECK_APROX(def.speed, 1.5f, 1e-6f);         // default kept
+    CHECK_APROX(def.damage, 10.0f, 1e-6f);       // default kept
+    CHECK_EQ(def.maxHealth, 100);                // default kept
+    CHECK_APROX(def.aggroRange, 9.5f, 1e-6f);    // valid value applied
+    CHECK(def.model_path == "GameData/Pawn/Pawns/Walker.glb");
+    CHECK(def.hover);
+    CHECK(def.baseDir == "GameData/Pawn/PawnDefs/");
+    CHECK_EQ(warnings.size(), (size_t)3);
+    PASS(); return 0; END_TEST();
+}
+
+static int test_pawn_cfg_requires_name() {
+    TEST("PawnDefCfg: a file with no name= is rejected");
+    PawnDef def;
+    CHECK(!oz::pawncfg::Parse("speed = 2\nvalue_only_line\n= 3\n", "", def));
+    PASS(); return 0; END_TEST();
+}
+
+static int test_shipped_pawn_cfgs_parse_cleanly() {
+    TEST("PawnDefCfg: every shipped GameData/Pawn/PawnDefs/*.cfg parses with no warnings");
+    namespace fs = std::filesystem;
+    const fs::path dir = "GameData/Pawn/PawnDefs";
+    if (!fs::exists(dir)) { fprintf(stdout, "SKIP (run from repo root) "); PASS(); return 0; }
+    int n = 0;
+    for (const auto& e : fs::directory_iterator(dir)) {
+        if (e.path().extension() != ".cfg") continue;
+        std::ifstream f(e.path());
+        std::stringstream ss; ss << f.rdbuf();
+        PawnDef def; std::vector<std::string> w;
+        if (!oz::pawncfg::Parse(ss.str(), "", def, &w) || !w.empty()) {
+            fprintf(stdout, "FAIL: %s (%zu warnings)\n", e.path().string().c_str(), w.size());
+            return 1;
+        }
+        n++;
+    }
+    CHECK(n > 0);
+    PASS(); return 0; END_TEST();
+}
+
 // Phase F: BoneIdsFitSkeleton is the auto-enable gate for view-model skeletal
 // playback. FBX2glTF weapon exports carry MULTIPLE skins (one per mesh part);
 // raylib keeps only the first, so vertex boneIds can reference bones the
@@ -2034,6 +2098,9 @@ int main() {
     failures += test_emitter_crud();
     failures += test_light_crud();
     failures += test_cloned_node_gets_a_fresh_id();
+    failures += test_pawn_cfg_malformed_value_keeps_default();
+    failures += test_pawn_cfg_requires_name();
+    failures += test_shipped_pawn_cfgs_parse_cleanly();
     failures += test_particle_burst();
     failures += test_weather_spawns_and_recycles();
     failures += test_weather_shares_pool_with_burst();

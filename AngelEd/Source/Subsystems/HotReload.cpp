@@ -36,6 +36,8 @@
 //   different def. ReloadFile updates the by-name entry in place.
 // =============================================================================
 
+#include "../../../Source/Pawn/PawnDefCfg.hpp"
+
 #include <chrono>
 #include <map>
 #include <mutex>
@@ -74,111 +76,16 @@ static std::string NormalPath(const std::string& p) {
     return s;
 }
 
-// .cfg scalars used to be read with std::stof, which THROWS on malformed input -
-// in a loop that a file watcher now runs on every save. A bad value keeps the
-// field's default and says so, exactly like the OZONE parser's TryFloat.
-static bool CfgFloat(const std::string& value, float& out) {
-    if (value.empty()) return false;
-    char* end = nullptr;
-    const float v = std::strtof(value.c_str(), &end);
-    if (!end || *end != '\0') return false;
-    out = v;
-    return true;
-}
-
-static bool CfgInt(const std::string& value, int& out) {
-    if (value.empty()) return false;
-    char* end = nullptr;
-    const long v = std::strtol(value.c_str(), &end, 10);
-    if (!end || *end != '\0') return false;
-    out = (int)v;
-    return true;
-}
-
-// Parse one PawnDefs .cfg into `out`. Returns false when the file has no name=,
-// which is the one field every other field is keyed on. Unknown keys are
-// ignored, matching the client's loader.
+// One parser for client + editor: Source/Pawn/PawnDefCfg.hpp. This file used to
+// carry its own (hardened) copy while the client's still threw on a malformed
+// number; the shared header is what keeps the two from drifting again.
 static bool ParsePawnCfgText(const std::string& text, const std::string& baseDir,
                              PawnDef& out) {
-    std::istringstream f(text);
-    std::string name, sp, sc;
-    std::string modelPath, modelTex, meshType;
-    std::string animIdle, animPatrol, animChase, animReturn, animDeath;
-    std::string animFile;
-    float speed = 1.5f, aggroRange = 6.0f, attackRange = 1.5f, damage = 10.0f;
-    float animSpeed = 1.0f, modelScale = 1.0f, modelYOffset = 0.0f;
-    float hoverAmplitude = 0.35f, hoverSpeed = 1.6f;
-    bool hover = false;
-    int maxHealth = 100;
-
-    std::string line;
-    while (std::getline(f, line)) {
-        line.erase(0, line.find_first_not_of(" \t\r\n"));
-        if (line.empty() || line[0] == '#' || line[0] == ';') continue;
-        const size_t eq = line.find('=');
-        if (eq == std::string::npos) continue;
-        std::string key = line.substr(0, eq);
-        std::string val = line.substr(eq + 1);
-        key.erase(0, key.find_first_not_of(" \t"));
-        key.erase(key.find_last_not_of(" \t") + 1);
-        val.erase(0, val.find_first_not_of(" \t"));
-        val.erase(val.find_last_not_of(" \t\r") + 1);
-
-        if (key == "name") name = val;
-        else if (key == "sprite_path") sp = val;
-        else if (key == "scream_path") sc = val;
-        // Model fields - the client's loader (Core.hpp) reads these.
-        else if (key == "model_path") modelPath = val;
-        else if (key == "model_texture") modelTex = val;
-        else if (key == "mesh_type") meshType = val;
-        else if (key == "anim_idle") animIdle = val;
-        else if (key == "anim_patrol") animPatrol = val;
-        else if (key == "anim_chase") animChase = val;
-        else if (key == "anim_return") animReturn = val;
-        else if (key == "anim_death") animDeath = val;
-        else if (key == "animfile" || key == "anim_file") animFile = val;
-        else if (key == "hover")
-            hover = (val == "1" || val == "true" || val == "True" || val == "yes");
-        else if (key == "speed")          { if (!CfgFloat(val, speed))          OZ_WARN("PawnDef: bad speed '%s'", val.c_str()); }
-        else if (key == "aggroRange")     { if (!CfgFloat(val, aggroRange))     OZ_WARN("PawnDef: bad aggroRange '%s'", val.c_str()); }
-        else if (key == "attackRange")    { if (!CfgFloat(val, attackRange))    OZ_WARN("PawnDef: bad attackRange '%s'", val.c_str()); }
-        else if (key == "damage")         { if (!CfgFloat(val, damage))         OZ_WARN("PawnDef: bad damage '%s'", val.c_str()); }
-        else if (key == "anim_speed")     { if (!CfgFloat(val, animSpeed))      OZ_WARN("PawnDef: bad anim_speed '%s'", val.c_str()); }
-        else if (key == "model_scale")    { if (!CfgFloat(val, modelScale))     OZ_WARN("PawnDef: bad model_scale '%s'", val.c_str()); }
-        else if (key == "model_y_offset") { if (!CfgFloat(val, modelYOffset))   OZ_WARN("PawnDef: bad model_y_offset '%s'", val.c_str()); }
-        else if (key == "hover_amplitude"){ if (!CfgFloat(val, hoverAmplitude)) OZ_WARN("PawnDef: bad hover_amplitude '%s'", val.c_str()); }
-        else if (key == "hover_speed")    { if (!CfgFloat(val, hoverSpeed))     OZ_WARN("PawnDef: bad hover_speed '%s'", val.c_str()); }
-        else if (key == "maxHealth")      { if (!CfgInt(val, maxHealth))        OZ_WARN("PawnDef: bad maxHealth '%s'", val.c_str()); }
-    }
-
-    if (name.empty()) return false;
-
-    out = PawnDef{};
-    out.name = name;
-    out.speed = speed;
-    out.aggroRange = aggroRange;
-    out.attackRange = attackRange;
-    out.damage = damage;
-    out.maxHealth = maxHealth;
-    out.sprite_path = sp;
-    out.scream_path = sc;
-    out.model_path = modelPath;
-    out.model_texture = modelTex;
-    out.model_scale = modelScale;
-    out.mesh_type = meshType;
-    out.anim_idle = animIdle;
-    out.anim_patrol = animPatrol;
-    out.anim_chase = animChase;
-    out.anim_return = animReturn;
-    out.anim_death = animDeath;
-    out.anim_speed = animSpeed;
-    out.anim_file = animFile;
-    out.model_y_offset = modelYOffset;
-    out.hover = hover;
-    out.hover_amplitude = hoverAmplitude;
-    out.hover_speed = hoverSpeed;
-    out.baseDir = baseDir;
-    return true;
+    std::vector<std::string> warnings;
+    const bool ok = oz::pawncfg::Parse(text, baseDir, out, &warnings);
+    for (const auto& w : warnings)
+        OZ_WARN("PawnDef: %s (field keeps its default)", w.c_str());
+    return ok;
 }
 
 // Register-or-update one parsed def. UpdateDef keeps the slot (and pushes the

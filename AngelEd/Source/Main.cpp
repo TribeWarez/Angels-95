@@ -223,6 +223,9 @@ static void SetPaneViewport(const ed::viewport::VpRect& r) {
 // main()
 // -----------------------------------------------------------------------------
 int main(int argc, char **argv){
+    // Engine-side OZ_* lines get their own file; System/angels95.log belongs to
+    // the client and was truncated whenever the editor started (Log::set_file_name).
+    Log::set_file_name("AngelEd-engine.log");
     // FIRST, before anything reads a relative path. Almost every asset path in the
     // editor is relative and unanchored, so launching from the wrong directory produces a
     // wave of silent failures instead of one clear error. See EnsureProjectRoot() in

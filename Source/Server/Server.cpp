@@ -1100,7 +1100,16 @@ static void on_server_message(const net::NetworkMessage& msg,
                 std::string targetName;
                 // Numeric id or name match
                 if (payload.find_first_not_of("0123456789") == std::string::npos) {
-                    targetId = (uint32_t)std::stoul(payload);
+                    // std::stoul THROWS out_of_range on an over-long digit string,
+                    // and nothing up this stack catches it: `kick 99999999999999999999`
+                    // took AngelServ down. Ten digits is the most a uint32 can hold.
+                    const unsigned long long v = (payload.size() <= 10)
+                        ? std::strtoull(payload.c_str(), nullptr, 10) : ~0ull;
+                    if (v > 0xFFFFFFFFull) {
+                        send_syschat(sender, "[server] kick: player id out of range");
+                        break;
+                    }
+                    targetId = (uint32_t)v;
                 } else {
                     targetName = payload;
                     for (const auto& p : g_game_server->players()) {
@@ -1185,6 +1194,9 @@ static void scan_worlds(const std::string& dir) {
 // Main
 // ---------------------------------------------------------------------------
 int main(int argc, char** argv) {
+    // Own log file: the client spawns this binary for --host, and both used to
+    // truncate System/angels95.log (see Log::set_file_name).
+    Log::set_file_name("AngelServ.log");
     int game_port = 27015;
     int http_port = 8080;
 

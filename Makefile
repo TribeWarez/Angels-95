@@ -609,6 +609,12 @@ TEST_FAIL_FILE := $(BUILD_DIR)/failed_suites.txt
 # exit 0xC0000409 with a green log, and a CI step that greps for `FAIL` cannot see a
 # crash by construction. The summary below makes a crash fail the build exactly the
 # way an assertion does, WITHOUT giving up on running the remaining suites.
+# Several suites (and worldcheck) link $(BUILD_DIR)/miniz.o by name in their
+# recipe without listing it as a prerequisite, so a parallel `make -j test` from a
+# clean tree raced and failed with "cannot find build/miniz.o". Order-only, so it
+# does not appear in $^ (the recipes already append it explicitly).
+$(TEST_SUITES) worldcheck: | $(BUILD_DIR)/miniz.o
+
 test: check-editor-objects $(TEST_SUITES) worldcheck
 	@mkdir -p $(BUILD_DIR)
 	@rm -f $(TEST_FAIL_FILE)

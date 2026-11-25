@@ -660,6 +660,21 @@ static void HandleConsoleInput() {
     }
 }
 
+// Final-blit post shaders set their uniforms every frame; GetShaderLocation is a
+// string lookup in the driver, so cache the (program, literal) -> location pair.
+// `name` must be a string literal (compared by pointer). A reloaded program gets
+// a new id and therefore fresh entries.
+static int CachedShaderLoc(Shader sh, const char* name) {
+    struct Entry { unsigned int id; const char* name; int loc; };
+    static Entry s_cache[16];
+    static int s_count = 0;
+    for (int i = 0; i < s_count; ++i)
+        if (s_cache[i].id == sh.id && s_cache[i].name == name) return s_cache[i].loc;
+    const int loc = GetShaderLocation(sh, name);
+    if (s_count < 16) s_cache[s_count++] = { sh.id, name, loc };
+    return loc;
+}
+
 int main(int argc, char** argv){
     RelocateToInstallRoot();
     oz::diag::RegisterBuiltinCounters();
@@ -1772,22 +1787,22 @@ ShowSpellbook = false;
             bool shaderActive = false;
             if (PixelShader && AngelTechData.PixelShader.id > 0) {
                 BeginShaderMode(AngelTechData.PixelShader);
-                SetShaderValue(AngelTechData.PixelShader, GetShaderLocation(AngelTechData.PixelShader, "pixelWidth"), &PixelSize, SHADER_UNIFORM_FLOAT);
-                SetShaderValue(AngelTechData.PixelShader, GetShaderLocation(AngelTechData.PixelShader, "pixelHeight"), &PixelSize, SHADER_UNIFORM_FLOAT);
+                SetShaderValue(AngelTechData.PixelShader, CachedShaderLoc(AngelTechData.PixelShader, "pixelWidth"), &PixelSize, SHADER_UNIFORM_FLOAT);
+                SetShaderValue(AngelTechData.PixelShader, CachedShaderLoc(AngelTechData.PixelShader, "pixelHeight"), &PixelSize, SHADER_UNIFORM_FLOAT);
                 shaderActive = true;
             }
             if (JitterEnabled && AngelTechData.JitterShader.id > 0) {
                 if (!shaderActive) BeginShaderMode(AngelTechData.JitterShader);
                 float t = float(GetTime());
-                SetShaderValue(AngelTechData.JitterShader, GetShaderLocation(AngelTechData.JitterShader, "uTime"), &t, SHADER_UNIFORM_FLOAT);
-                SetShaderValue(AngelTechData.JitterShader, GetShaderLocation(AngelTechData.JitterShader, "uIntensity"), &JitterIntensity, SHADER_UNIFORM_FLOAT);
+                SetShaderValue(AngelTechData.JitterShader, CachedShaderLoc(AngelTechData.JitterShader, "uTime"), &t, SHADER_UNIFORM_FLOAT);
+                SetShaderValue(AngelTechData.JitterShader, CachedShaderLoc(AngelTechData.JitterShader, "uIntensity"), &JitterIntensity, SHADER_UNIFORM_FLOAT);
                 shaderActive = true;
             }
             if (FogEnabled && AngelTechData.FogShader.id > 0) {
                 if (!shaderActive) BeginShaderMode(AngelTechData.FogShader);
                 float fc[4] = { FogTint.r / 255.0f, FogTint.g / 255.0f, FogTint.b / 255.0f, FogTint.a / 255.0f };
-                SetShaderValue(AngelTechData.FogShader, GetShaderLocation(AngelTechData.FogShader, "fogColor"), fc, SHADER_UNIFORM_VEC4);
-                SetShaderValue(AngelTechData.FogShader, GetShaderLocation(AngelTechData.FogShader, "fogIntensity"), &FogIntensity, SHADER_UNIFORM_FLOAT);
+                SetShaderValue(AngelTechData.FogShader, CachedShaderLoc(AngelTechData.FogShader, "fogColor"), fc, SHADER_UNIFORM_VEC4);
+                SetShaderValue(AngelTechData.FogShader, CachedShaderLoc(AngelTechData.FogShader, "fogIntensity"), &FogIntensity, SHADER_UNIFORM_FLOAT);
                 shaderActive = true;
             }
             DrawTexturePro(finalTex, (Rectangle){ 0, 0, (float)finalTex.width, (float)-finalTex.height }, (Rectangle){ 0, 0, float(GetScreenWidth()), float(GetScreenHeight())}, (Vector2){ 0, 0 } , 0.f , WHITE);

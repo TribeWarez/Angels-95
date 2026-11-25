@@ -12,6 +12,7 @@
 #include "World/OzoneFrustum.hpp"   // BuildFrustum/AabbInFrustum: the quantum toggle
                                     // must use the SAME frustum the draw pass does
 #include "Pawn/OzPawnSystem.hpp"
+#include "Pawn/PawnDefCfg.hpp"
 #include "Pawn/CombatMath.hpp"
 #include "Package/PackageAssetLoader.hpp"
 #include "Material/MaterialRegistry.hpp"
@@ -296,9 +297,6 @@ public:
     Camera MainCamera = {0};
     Shader PixelShader;
     Shader FogShader;
-    Shader LineShader;
-    Shader ToonShader;
-    Shader SobelShader;
     Shader JitterShader;
     Shader Lights;
     Shader WindShader;   // Lighting.vs + wind displacement (foliage)
@@ -1012,85 +1010,22 @@ void AngelTechInit()
 
         if (!cfgFiles.empty()) {
             int loaded = 0;
+            // One parser for client + editor (Source/Pawn/PawnDefCfg.hpp). This
+            // loop used to call std::stof/std::stoi directly, so a single typo in
+            // any .cfg threw out of AngelTechInit and killed the client.
+            const std::string baseDir = std::string(defsDir) + "/";
             for (auto& cf : cfgFiles) {
-                std::istringstream f(cf.second);
-                std::string name, sp, sc, modelPath, modelTex;
-                std::string meshType, animIdle, animPatrol, animChase, animReturn, animDeath;
-                std::string animFile;
-                float speed = 1.5f, aggroRange = 6.0f, attackRange = 1.5f, damage = 10.0f;
-                float animSpeed = 1.0f, modelScale = 1.0f, modelYOffset = 0.0f;
-                float hoverAmplitude = 0.35f, hoverSpeed = 1.6f;
-                bool hover = false;
-                int maxHealth = 100;
-                std::string line;
-                while (std::getline(f, line)) {
-                    line.erase(0, line.find_first_not_of(" \t\r\n"));
-                    if (line.empty() || line[0] == '#' || line[0] == ';') continue;
-                    size_t eq = line.find('=');
-                    if (eq == std::string::npos) continue;
-                    std::string key = line.substr(0, eq);
-                    std::string val = line.substr(eq + 1);
-                    key.erase(0, key.find_first_not_of(" \t"));
-                    key.erase(key.find_last_not_of(" \t") + 1);
-                    val.erase(0, val.find_first_not_of(" \t"));
-                    val.erase(val.find_last_not_of(" \t\r") + 1);
-                    if (key == "name") name = val;
-                    else if (key == "speed") speed = std::stof(val);
-                    else if (key == "aggroRange") aggroRange = std::stof(val);
-                    else if (key == "attackRange") attackRange = std::stof(val);
-                    else if (key == "damage") damage = std::stof(val);
-                    else if (key == "maxHealth") maxHealth = std::stoi(val);
-                    else if (key == "sprite_path") sp = val;
-                    else if (key == "scream_path") sc = val;
-                    else if (key == "model_path") modelPath = val;
-                    else if (key == "model_texture") modelTex = val;
-                    else if (key == "mesh_type") meshType = val;
-                    else if (key == "model_scale") modelScale = std::stof(val);
-                    else if (key == "anim_idle") animIdle = val;
-                    else if (key == "anim_patrol") animPatrol = val;
-                    else if (key == "anim_chase") animChase = val;
-                    else if (key == "anim_return") animReturn = val;
-                    else if (key == "anim_death") animDeath = val;
-                    else if (key == "anim_speed") animSpeed = std::stof(val);
-                    // Vertex-keyframe clip for an UNRIGGED model (.ozanim), plus
-                    // vertical placement / hovering. Kept in step with the editor's
-                    // parser in AngelEd/Source/Main.cpp.
-                    else if (key == "animfile" || key == "anim_file") animFile = val;
-                    else if (key == "model_y_offset") modelYOffset = std::stof(val);
-                    else if (key == "hover") hover = (val == "1" || val == "true" || val == "True" || val == "yes");
-                    else if (key == "hover_amplitude") hoverAmplitude = std::stof(val);
-                    else if (key == "hover_speed") hoverSpeed = std::stof(val);
+                PawnDef def;
+                std::vector<std::string> warnings;
+                const bool ok = oz::pawncfg::Parse(cf.second, baseDir, def, &warnings);
+                for (const auto& w : warnings)
+                    OZ_WARN("PawnDef %s: %s (field keeps its default)", cf.first.c_str(), w.c_str());
+                if (!ok) {
+                    OZ_WARN("PawnDef %s: no name= - skipped", cf.first.c_str());
+                    continue;
                 }
-                if (!name.empty()) {
-                    PawnDef def;
-                    def.name = name;
-                    def.speed = speed;
-                    def.aggroRange = aggroRange;
-                    def.attackRange = attackRange;
-                    def.damage = damage;
-                    def.maxHealth = maxHealth;
-                    def.sprite_path = sp;
-                    def.scream_path = sc;
-                    def.model_path = modelPath;
-                    def.model_texture = modelTex;
-                    def.model_scale = modelScale;
-                    def.mesh_type = meshType;
-                    def.anim_idle = animIdle;
-                    def.anim_patrol = animPatrol;
-                    def.anim_chase = animChase;
-                    def.anim_return = animReturn;
-                    def.anim_death = animDeath;
-                    def.anim_speed = animSpeed;
-                    def.anim_file = animFile;
-                    def.model_y_offset = modelYOffset;
-                    def.hover = hover;
-                    def.hover_amplitude = hoverAmplitude;
-                    def.hover_speed = hoverSpeed;
-                    def.baseDir = std::string(defsDir) + "/";
-                    if (!def.baseDir.empty()) def.baseDir += "/";
-                    ps.RegisterDef(def);
-                    loaded++;
-                }
+                ps.RegisterDef(def);
+                loaded++;
             }
             OZ_INFO("Loaded %d pawn definitions from %s (loose + packaged)", loaded, defsDir);
         } else {
@@ -1109,9 +1044,6 @@ void AngelTechInit()
     AngelTechData.PixelShader = LoadShaderWithFallback(0, "GameData/Shaders/Pixel.fs");
     // Legacy FogShader disabled - using LitFog material shader instead
     AngelTechData.FogShader = {0};
-    AngelTechData.LineShader = LoadShaderWithFallback(0, "GameData/Shaders/Scanlines.fs");
-    AngelTechData.SobelShader = LoadShaderWithFallback(0, "GameData/Shaders/Sobel.fs");
-    AngelTechData.ToonShader = LoadShaderWithFallback(0, "GameData/Shaders/Toon.fs");
     AngelTechData.JitterShader = LoadShaderWithFallback(0, "GameData/Shaders/Jitter.fs");
     AngelTechData.Lights = LoadShaderWithFallback("GameData/Shaders/Lights/Lighting.vs", "GameData/Shaders/Lights/LitFog.fs");
     AngelTechData.WindShader = LoadShaderWithFallback("GameData/Shaders/Lights/Wind.vs", "GameData/Shaders/Lights/LitFog.fs");
@@ -1119,9 +1051,12 @@ void AngelTechInit()
         AngelTechData.WindShader = AngelTechData.Lights; // graceful fallback: no sway
         OZ_WARN("Wind.vs shader not found — foliage wind disabled");
     }
-    OZ_INFO("Shaders loaded (Pixel=%d, Line=%d, Sobel=%d, Toon=%d, Jitter=%d, Lights=%d, Wind=%d)",
-            AngelTechData.PixelShader.id, AngelTechData.LineShader.id,
-            AngelTechData.SobelShader.id, AngelTechData.ToonShader.id,
+    // Scanlines/Sobel/Toon used to be loaded here into LineShader/SobelShader/
+    // ToonShader and were never bound by anything (three compiles + GPU programs
+    // per launch for nothing; Scanlines.fs also hard-codes 1280x720). Removed -
+    // a post effect needs a consumer in the final blit before it is loaded.
+    OZ_INFO("Shaders loaded (Pixel=%d, Jitter=%d, Lights=%d, Wind=%d)",
+            AngelTechData.PixelShader.id,
             AngelTechData.JitterShader.id, AngelTechData.Lights.id, AngelTechData.WindShader.id);
     OzoneLoader::Instance().SetLitFogShader(AngelTechData.Lights);
 

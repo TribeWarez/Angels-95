@@ -4,19 +4,26 @@
 #include <cstring>
 #include <ctime>
 #include <algorithm>
+#include <string>
 #include <sys/stat.h>
 
 std::vector<LogLine> Log::s_buffer;
 std::mutex Log::s_mutex;
 static FILE* g_logFile = nullptr;
 
+static std::string g_logBaseName = "angels95.log";
+
+void Log::set_file_name(const char* baseName) {
+    if (baseName && *baseName && !g_logFile) g_logBaseName = baseName;
+}
+
 // Open log file (truncate on first call, append thereafter)
 static void EnsureLogFile() {
     if (g_logFile) return;
-    g_logFile = fopen("System/angels95.log", "w");
+    g_logFile = fopen(("System/" + g_logBaseName).c_str(), "w");
     if (!g_logFile) {
         // Fallback: try current directory
-        g_logFile = fopen("angels95.log", "w");
+        g_logFile = fopen(g_logBaseName.c_str(), "w");
     }
     if (g_logFile) {
         time_t now = time(nullptr);

@@ -38,6 +38,12 @@ class Log {
 public:
     // Push a formatted log message
     static void write(LogLevel level, const char* file, int line, const char* fmt, ...);
+    // Base name of the log file under System/ (default "angels95.log"). Call it
+    // FIRST in main(), before anything logs: the file is opened - and truncated -
+    // on the first write. Every binary links this file, so without a per-binary
+    // name the hosted AngelServ (spawned by the client with --host) truncated the
+    // client's own System/angels95.log mid-session.
+    static void set_file_name(const char* baseName);
 
     // Write raw string (used by the system)
     static void raw(LogLevel level, const char* msg);
