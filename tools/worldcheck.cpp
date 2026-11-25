@@ -35,6 +35,7 @@
 #include "../AngelEd/Source/Core/AssetPath.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
@@ -640,13 +641,24 @@ static void PerfReport(const std::vector<OzonePrimitive>& prims) {
     int brushes = 0, perFace = 0, textured = 0, flags = 0, material = 0;
     int facesTotal = 0, facesBlended = 0, facesGlow = 0, facesPortal = 0, facesBackdrop = 0;
     int lights = 0, meshes = 0, portals = 0, emitters = 0;
+    struct LocalLight { float x, y, z, radius; };
+    std::vector<LocalLight> localLights;   // point + spot
+    int dirLights = 0;
     int windZones = 0, pathNodes = 0, triggers = 0;
     double particleDemand = 0.0;
 
     for (const auto& p : prims) {
         if (p.type >= OzonePrimitiveType::ENTITY_PLAYERSTART) {
             switch (p.type) {
-                case OzonePrimitiveType::ENTITY_LIGHT: ++lights; break;
+                case OzonePrimitiveType::ENTITY_LIGHT: {
+                    ++lights;
+                    if (p.entityType == "directional") { ++dirLights; break; }
+                    const size_t ri = (p.entityType == "spot") ? 10 : 7;
+                    if (p.args.size() >= 3)
+                        localLights.push_back({ p.args[0], p.args[1], p.args[2],
+                            p.args.size() > ri ? p.args[ri] : 50.0f });
+                    break;
+                }
                 case OzonePrimitiveType::ENTITY_PORTAL: ++portals; break;
                 case OzonePrimitiveType::ENTITY_MESH_STATIC:
                 case OzonePrimitiveType::ENTITY_MESH_SKELETAL: ++meshes; break;
@@ -708,7 +720,42 @@ static void PerfReport(const std::vector<OzonePrimitive>& prims) {
     printf("  faces: %d (blended %d, glow %d, portal %d, backdrop %d)\n",
            facesTotal, facesBlended, facesGlow, facesPortal, facesBackdrop);
     printf("  estimated draw calls: ~%d (budget 500)\n", drawCalls);
-    printf("  lights: %d (budget 24; 32 slots - 8 transient)\n", lights);
+    // The renderer does NOT need every light resident: LightSubmitTier() keeps
+    // directionals (tier 0) and the point/spot lights whose radius contains the
+    // camera (tier 1); lights beyond their radius are tier 2 and contribute 0 in
+    // the shader. So the budget question is "how many tier 0+1 lights can be live
+    // at ONE camera position", not "how many lights does the file declare" - the
+    // old total-count check warned on four worlds whose peak was 8..18.
+    // Estimate the peak by sampling each light's own position plus a 4-unit grid
+    // over the lights' footprint at their median height.
+    int peakLights = dirLights;
+    float peakAt[3] = {0, 0, 0};
+    if (!localLights.empty()) {
+        std::vector<std::array<float, 3>> samples;
+        float minX = 1e30f, maxX = -1e30f, minY = 1e30f, maxY = -1e30f;
+        std::vector<float> zs;
+        for (const auto& l : localLights) {
+            samples.push_back({ l.x, l.y, l.z });
+            minX = std::min(minX, l.x); maxX = std::max(maxX, l.x);
+            minY = std::min(minY, l.y); maxY = std::max(maxY, l.y);
+            zs.push_back(l.z);
+        }
+        std::nth_element(zs.begin(), zs.begin() + zs.size() / 2, zs.end());
+        const float zMid = zs[zs.size() / 2];
+        for (float gx = minX - 20.0f; gx <= maxX + 20.0f; gx += 4.0f)
+            for (float gy = minY - 20.0f; gy <= maxY + 20.0f; gy += 4.0f)
+                samples.push_back({ gx, gy, zMid });
+        for (const auto& c : samples) {
+            int n = dirLights;
+            for (const auto& l : localLights) {
+                const float dx = c[0] - l.x, dy = c[1] - l.y, dz = c[2] - l.z;
+                if (dx * dx + dy * dy + dz * dz <= l.radius * l.radius) ++n;
+            }
+            if (n > peakLights) { peakLights = n; peakAt[0] = c[0]; peakAt[1] = c[1]; peakAt[2] = c[2]; }
+        }
+    }
+    printf("  lights: %d declared, peak %d in range at one point (budget 24; 32 slots - 8 transient)\n",
+           lights, peakLights);
     printf("  meshes: %d, emitters: %d, portals: %d, triggers: %d, wind: %d, path: %d\n",
            meshes, emitters, portals, triggers, windZones, pathNodes);
     printf("  particle demand: %.0f steady (budget 20000)\n", particleDemand);
@@ -727,11 +774,13 @@ static void PerfReport(const std::vector<OzonePrimitive>& prims) {
                  "material is really needed", perFace);
         warn(msg);
     }
-    if (lights > 24) {
+    if (peakLights > 24) {
         char msg[256];
         snprintf(msg, sizeof msg,
-                 "perf: %d lights; only 24 world lights survive with transients "
-                 "resident, the rest are decided per frame by the distance sort", lights);
+                 "perf: up to %d lights in range at (%.0f, %.0f, %.0f); only 24 world "
+                 "lights survive with transients resident, so some visibly-lit "
+                 "geometry there loses its light when a weapon fires",
+                 peakLights, peakAt[0], peakAt[1], peakAt[2]);
         warn(msg);
     }
     if (particleDemand > 20000.0) {

@@ -11,6 +11,8 @@
 #include "../Source/Pawn/PickupItems.hpp"
 #include "../Source/Script/LightningEntityRegistry.hpp"
 #include "../Source/Game/GameManager.hpp"
+#include "../Source/Server/WeaponMagazines.hpp"
+#include "../Source/Script/LightningScriptParser.hpp"
 #include <cstdio>
 #include <cstring>
 #include <cassert>
@@ -1752,6 +1754,34 @@ static int test_objective_target_filter() {
     PASS(); return 0; END_TEST();
 }
 
+// The server has no weapon-def loader, so WeaponMagazines.hpp is a hand copy of
+// every weapon def's `magazine` stat. This is what makes a retune that forgets
+// the server a CI failure instead of a multiplayer reload that disagrees.
+static int test_weapon_magazine_table_matches_defs() {
+    TEST("Server magazine table matches every shipped weapon .ozls");
+    namespace fs = std::filesystem;
+    if (!fs::exists("GameData/Tex/Global/Gun")) { fprintf(stdout, "SKIP (run from repo root) "); PASS(); return 0; }
+    int checked = 0;
+    for (const auto& e : fs::recursive_directory_iterator("GameData/Tex/Global/Gun")) {
+        if (!e.is_regular_file() || e.path().extension() != ".ozls") continue;
+        std::ifstream f(e.path());
+        std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+        const EntityDef def = LightningScriptParser::Parse(text, e.path().string());
+        if (def.type != EntityType::WEAPON || def.name.empty()) continue;
+        auto it = def.stats.floats.find("magazine");
+        const int authored = (it != def.stats.floats.end()) ? (int)it->second : 0;  // melee: none
+        const int server = DefaultMagazineForWeapon(def.name.c_str());
+        if (server != authored) {
+            fprintf(stdout, "FAIL: %s magazine: def %d, server table %d (Source/Server/WeaponMagazines.hpp)\n",
+                    def.name.c_str(), authored, server);
+            return 1;
+        }
+        ++checked;
+    }
+    CHECK(checked >= 8);
+    PASS(); return 0; END_TEST();
+}
+
 int main() {
     // Unbuffered: when a suite dies without a summary line, a piped stdout keeps
     // the last "TEST:" line in the log, which is what names the culprit (the
@@ -1762,6 +1792,7 @@ int main() {
 
     int failures = 0;
     failures += test_resolve_pickup_item_id();
+    failures += test_weapon_magazine_table_matches_defs();
     failures += test_melee_stamina_and_limits();
     failures += test_spawn_projectile();
     failures += test_tick_projectile_movement();

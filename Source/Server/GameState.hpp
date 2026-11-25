@@ -18,7 +18,7 @@
 
 // Server-side weapon slots per player. Matches the client's hotbar width
 // (LightningEntityManager::HOTBAR_SIZE); both sides iterate this many.
-static constexpr int SERVER_WEAPON_SLOTS = 8;
+static constexpr int SERVER_WEAPON_SLOTS = net::kWeaponSlots;
 
 // Melee stamina regeneration, shared with the client so both pools refill at
 // the same rate (the client's UpdateStamina reads this).

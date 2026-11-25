@@ -399,25 +399,25 @@ $(BUILD_DIR)/GameOpcodes.o: Source/Game/GameOpcodes.cpp Source/Game/GameOpcodes.
 # 9. Unit tests (no raylib dependency)
 TEST_FLAGS := -O0 -g --std=c++20 -DOMEGA_TEST_ENV
 test_context: tests/LightningScriptContext.test.cpp Source/Script/LightningScriptContext.cpp Source/Log.cpp
-	$(SERVER_CXX) $(TEST_FLAGS) -ISource $^ -o $@
+	$(SERVER_CXX) $(TEST_FLAGS) -ISource $(TEST_SRCS) -o $@
 
 test_parser: tests/LightningScriptParser.test.cpp Source/Script/LightningScriptParser.cpp
-	$(SERVER_CXX) $(TEST_FLAGS) -ISource $^ -o $@
+	$(SERVER_CXX) $(TEST_FLAGS) -ISource $(TEST_SRCS) -o $@
 
 test_registry: tests/LightningEntityRegistry.test.cpp Source/Script/LightningEntityRegistry.cpp Source/Script/LightningScriptParser.cpp Source/Script/LightningScriptContext.cpp Source/Log.cpp
-	$(SERVER_CXX) $(TEST_FLAGS) $(RAYLIB_INC) -ISource $^ $(BUILD_DIR)/miniz.o -o $@
+	$(SERVER_CXX) $(TEST_FLAGS) $(RAYLIB_INC) -ISource $(TEST_SRCS) $(BUILD_DIR)/miniz.o -o $@
 
 test_entity_manager: tests/LightningEntityManager.test.cpp Source/Script/LightningEntityManager.cpp Source/Script/LightningEntityRegistry.cpp Source/Script/LightningScriptContext.cpp Source/Script/LightningScriptParser.cpp Source/Audio/SoundManager.cpp Source/World/ZoneManager.cpp Source/Events/EventBus.cpp Source/Events/ObjectiveSystem.cpp Source/Log.cpp
-	$(COMP) $(TEST_FLAGS) $(RAYLIB_INC) -ISource $^ $(BUILD_DIR)/miniz.o -o $@ $(LDFLAGS) $(LDEXTRA)
+	$(COMP) $(TEST_FLAGS) $(RAYLIB_INC) -ISource $(TEST_SRCS) $(BUILD_DIR)/miniz.o -o $@ $(LDFLAGS) $(LDEXTRA)
 
 # OMEGA_PAWNSYSTEM_TEST opts LightningEntityManager.cpp back into the real
 # PawnSystem/raylib melee path (test_pawn_system links raylib + OzPawnSystem.cpp).
 # Without it the file compiles headless and the melee resolution is stubbed out.
 test_pawn_system: tests/OzPawnSystem.test.cpp Source/Pawn/OzPawnSystem.cpp Source/World/OzoneFrustum.cpp Source/World/ZoneManager.cpp Source/Audio/SoundManager.cpp Source/Physics/OzBsp.cpp Source/Physics/WorldChunk.cpp Source/Physics/PlayerPhysics.cpp Source/Log.cpp Source/Renderer/OzAssetMapper.cpp Source/Script/LightningEntityManager.cpp Source/Script/LightningEntityRegistry.cpp Source/Script/LightningScriptContext.cpp Source/Script/LightningScriptParser.cpp Source/Events/EventBus.cpp Source/Events/ObjectiveSystem.cpp Source/Renderer/Mesh/Mesh.cpp Source/Renderer/Mesh/SkeletalMesh.cpp Source/Renderer/Mesh/MeshCache.cpp Source/Renderer/Mesh/AnimatedMesh.cpp Source/Package/Anim/OzAnimFormat.cpp Source/Material/OzMaterial.cpp Source/Material/MaterialRegistry.cpp Source/Particle/OzParticleSimulationManager.cpp Source/Renderer/LitLightning.cpp Source/Renderer/rlights/rlights.cpp
-	$(COMP) $(TEST_FLAGS) -DOMEGA_PAWNSYSTEM_TEST $(RAYLIB_INC) -ISource $^ $(BUILD_DIR)/miniz.o -o $@ $(LDFLAGS) $(LDEXTRA)
+	$(COMP) $(TEST_FLAGS) -DOMEGA_PAWNSYSTEM_TEST $(RAYLIB_INC) -ISource $(TEST_SRCS) $(BUILD_DIR)/miniz.o -o $@ $(LDFLAGS) $(LDEXTRA)
 
 test_ozone_parser: tests/OzoneParser.test.cpp Source/World/OzoneParser.cpp Source/World/SurfaceFlags.cpp Source/Log.cpp
-	$(SERVER_CXX) $(TEST_FLAGS) -ISource $^ $(BUILD_DIR)/miniz.o -o $@
+	$(SERVER_CXX) $(TEST_FLAGS) -ISource $(TEST_SRCS) $(BUILD_DIR)/miniz.o -o $@
 
 # OZONE round-trip: the surface spellings the EXPORTER emits must actually parse,
 # the zone env enable flags, the skybox topTex split, the trigger/loader arity
@@ -425,36 +425,36 @@ test_ozone_parser: tests/OzoneParser.test.cpp Source/World/OzoneParser.cpp Sourc
 # AngelEd/Source/Subsystems/OzoneExport.cpp without the parser learning it.
 # Raylib-free, so headless.
 test_world_roundtrip: tests/WorldRoundTrip.test.cpp Source/World/OzoneParser.cpp Source/World/SurfaceFlags.cpp Source/Log.cpp
-	$(SERVER_CXX) $(TEST_FLAGS) -ISource $^ $(BUILD_DIR)/miniz.o -o $@
+	$(SERVER_CXX) $(TEST_FLAGS) -ISource $(TEST_SRCS) $(BUILD_DIR)/miniz.o -o $@
 
 # Surface flag registry + per-face surface props. Raylib-free, so headless.
 test_surface: tests/Surface.test.cpp Source/World/SurfaceFlags.cpp
-	$(SERVER_CXX) $(TEST_FLAGS) -ISource $^ -o $@
+	$(SERVER_CXX) $(TEST_FLAGS) -ISource $(TEST_SRCS) -o $@
 
 # CSG + collision queries. Raylib-free, so headless: OzBsp and WorldChunk are
 # plain math. Covers the per-brush split budget, the rotation-aware collision
 # AABB, and the XZ box query the obstacle test needs.
 test_csg: tests/Csg.test.cpp Source/Physics/OzBsp.cpp Source/Physics/WorldChunk.cpp
-	$(SERVER_CXX) $(TEST_FLAGS) -ISource $^ -o $@
+	$(SERVER_CXX) $(TEST_FLAGS) -ISource $(TEST_SRCS) -o $@
 
 # Triangle winding for the hand-built brush meshes. Header-only, so nothing to
 # link: BrushMesh.hpp is raylib-free precisely so this can exist. A cylinder
 # shipped with both caps inside-out and no test could see it (the builder needs a
 # GL context), which is what these assertions are for.
 test_brushmesh: tests/BrushMesh.test.cpp Source/World/BrushMesh.hpp
-	$(SERVER_CXX) $(TEST_FLAGS) -ISource $^ -o $@
+	$(SERVER_CXX) $(TEST_FLAGS) -ISource $(TEST_SRCS) -o $@
 
 # Game-mode taxonomy + ruleset data. Raylib-free; links the registry because
 # GameTypeInfoFromOverride resolves EntityType::GAMETYPE .ozls defs.
 test_gametype: tests/GameType.test.cpp Source/World/GameType.cpp Source/Script/LightningEntityRegistry.cpp Source/Script/LightningScriptParser.cpp Source/Script/LightningScriptContext.cpp Source/Log.cpp
-	$(SERVER_CXX) $(TEST_FLAGS) -ISource $^ $(BUILD_DIR)/miniz.o -o $@
+	$(SERVER_CXX) $(TEST_FLAGS) -ISource $(TEST_SRCS) $(BUILD_DIR)/miniz.o -o $@
 
 # AngelEd's editor event bus. Deliberately the ONLY AngelEd code in the test
 # link, and deliberately raylib-free + Win32-free: the 58 EditorPanelState
 # action* fields it replaces were reachable only from inside a WM_COMMAND handler
 # in a raylib frame loop, so none of that behaviour could be tested headlessly.
 test_editorbus: tests/EditorEventBus.test.cpp AngelEd/Source/Core/EditorEventBus.cpp
-	$(SERVER_CXX) $(TEST_FLAGS) -ISource $^ -o $@
+	$(SERVER_CXX) $(TEST_FLAGS) -ISource $(TEST_SRCS) -o $@
 
 # The two-root asset tree shared by the Model Browser and the Texture Manager. The
 # first automated coverage the asset browser has had: BuildAssetScope was implemented
@@ -465,11 +465,11 @@ test_editorbus: tests/EditorEventBus.test.cpp AngelEd/Source/Core/EditorEventBus
 # <string> and <vector> - which is the only reason this suite is possible.
 # No CI wiring needed: `make test` already runs in the Linux job.
 test_assetscope: tests/AssetScope.test.cpp AngelEd/Source/Resources/AssetScope.cpp AngelEd/Source/Resources/AssetScope.hpp
-	$(SERVER_CXX) $(TEST_FLAGS) -I. $^ -o $@
+	$(SERVER_CXX) $(TEST_FLAGS) -I. $(TEST_SRCS) -o $@
 
 # AutoConvex is raylib-free, so this suite builds headless with SERVER_CXX.
 test_autoconvex: tests/AutoConvex.test.cpp Source/Physics/AutoConvex.cpp
-	$(SERVER_CXX) $(TEST_FLAGS) -ISource $^ -o $@
+	$(SERVER_CXX) $(TEST_FLAGS) -ISource $(TEST_SRCS) -o $@
 
 # FrameProfiler is header-only and raylib-free, so this suite builds headless.
 # Deliberately names the .cpp instead of using $^: the header is a prerequisite
@@ -527,7 +527,7 @@ test_clientsettings: tests/ClientSettings.test.cpp Source/ClientSettingsSchema.h
 # pixels and no GL context. The baker and the runtime registry are covered by
 # building them, not by this suite.
 test_material: tests/Material.test.cpp Source/Material/OzMaterial.cpp Source/Material/OzMaterial.hpp
-	$(SERVER_CXX) $(TEST_FLAGS) -ISource $^ -o $@
+	$(SERVER_CXX) $(TEST_FLAGS) -ISource $(TEST_SRCS) -o $@
 
 # Static auditor for .ozone worlds: it links OzoneParser from the exact
 # single-source-of-truth source, then checks geometry bounds, lighting, mesh
@@ -543,13 +543,13 @@ worldcheck: tools/worldcheck.cpp Source/World/OzoneParser.cpp Source/World/Surfa
 # Phase-1 engine-generic systems: event bus, objectives, triggers. Raylib-free,
 # so the whole suite is headless.
 test_events: tests/Events.test.cpp Source/Events/EventBus.cpp Source/Events/ObjectiveSystem.cpp Source/Events/TriggerSystem.cpp
-	$(SERVER_CXX) $(TEST_FLAGS) -ISource $^ -o $@
+	$(SERVER_CXX) $(TEST_FLAGS) -ISource $(TEST_SRCS) -o $@
 
 # Phase-2 game hierarchy: registry -> GameManager over the real GameData/Game
 # defs. Needs RAYLIB_INC to compile the registry (PackageAssetLoader pulls
 # raylib.h) but links no raylib.
 test_game: tests/GameManager.test.cpp Source/Game/GameManager.cpp Source/Events/ObjectiveSystem.cpp Source/Events/EventBus.cpp Source/Script/LightningEntityRegistry.cpp Source/Script/LightningScriptParser.cpp Source/Script/LightningScriptContext.cpp Source/Log.cpp
-	$(SERVER_CXX) $(TEST_FLAGS) $(RAYLIB_INC) -ISource $^ $(BUILD_DIR)/miniz.o -o $@
+	$(SERVER_CXX) $(TEST_FLAGS) $(RAYLIB_INC) -ISource $(TEST_SRCS) $(BUILD_DIR)/miniz.o -o $@
 
 test_join_uri: tests/JoinUri.test.cpp Source/Client/JoinUri.hpp
 	$(SERVER_CXX) $(TEST_FLAGS) -ISource tests/JoinUri.test.cpp -o $@
@@ -557,21 +557,21 @@ test_master: tests/Master.test.cpp Source/Network/MasterProtocol.hpp
 	$(SERVER_CXX) $(TEST_FLAGS) -ISource tests/Master.test.cpp -o $@
 
 test_network: tests/Network.test.cpp Source/Network/Network.cpp Source/Log.cpp
-	$(SERVER_CXX) $(TEST_FLAGS) -ISource $^ -o $@ $(SERVER_LIBS)
+	$(SERVER_CXX) $(TEST_FLAGS) -ISource $(TEST_SRCS) -o $@ $(SERVER_LIBS)
 
 # Client.cpp + PlayerProfile.cpp are raylib-free (Client.hpp only pulls
 # Network.hpp), so the pickup round-trip cases drive the REAL client handler and
 # the REAL auth handshake over loopback rather than a hand-rolled stub.
 test_game_state: tests/GameState.test.cpp Source/Server/GameState.cpp Source/World/GameType.cpp Source/World/OzoneParser.cpp Source/World/SurfaceFlags.cpp Source/Network/Network.cpp Source/Log.cpp Source/Script/LightningEntityRegistry.cpp Source/Script/LightningScriptParser.cpp Source/Script/LightningScriptContext.cpp Source/Game/GameManager.cpp Source/Events/ObjectiveSystem.cpp Source/Events/EventBus.cpp Source/Client/Client.cpp Source/PlayerProfile.cpp
-	$(SERVER_CXX) $(TEST_FLAGS) -ISource $^ $(BUILD_DIR)/miniz.o -o $@ $(SERVER_LIBS)
+	$(SERVER_CXX) $(TEST_FLAGS) -ISource $(TEST_SRCS) $(BUILD_DIR)/miniz.o -o $@ $(SERVER_LIBS)
 
 test_ozanim: tests/OzAnim.test.cpp Source/Package/Anim/OzAnimFormat.cpp
-	$(SERVER_CXX) $(TEST_FLAGS) -ISource $^ -o $@
+	$(SERVER_CXX) $(TEST_FLAGS) -ISource $(TEST_SRCS) -o $@
 
 # .ozls write path (AngelEd Property Window). Links the parser too because the
 # round-trip cases assert that what the writer emits parses back identically.
 test_ozls_writer: tests/OzlsWriter.test.cpp Source/Script/OzlsWriter.cpp Source/Script/LightningScriptParser.cpp
-	$(SERVER_CXX) $(TEST_FLAGS) -ISource $^ -o $@
+	$(SERVER_CXX) $(TEST_FLAGS) -ISource $(TEST_SRCS) -o $@
 
 # The suites, in the order they run. ONE list: the `test` target's prerequisites
 # and its runner both read it, so adding a suite cannot leave it built-but-not-run
@@ -609,6 +609,15 @@ TEST_FAIL_FILE := $(BUILD_DIR)/failed_suites.txt
 # exit 0xC0000409 with a green log, and a CI step that greps for `FAIL` cannot see a
 # crash by construction. The summary below makes a crash fail the build exactly the
 # way an assertion does, WITHOUT giving up on running the remaining suites.
+# Test suites compile their sources straight into the executable (no objects,
+# so no -MMD .d files), which meant a HEADER edit never rebuilt a suite: changing
+# Source/Server/WeaponMagazines.hpp left test_game_state green against the old
+# table. Every suite now depends on every engine header (cheap: suites build in
+# seconds) and the recipes pass only the real sources to the compiler.
+TEST_HEADERS := $(shell find Source tools -name '*.hpp' -o -name '*.h' 2>/dev/null | grep -v -e raygui -e plmpeg -e miniz)
+TEST_SRCS = $(filter-out %.hpp %.h,$^)
+$(TEST_SUITES) worldcheck: $(TEST_HEADERS)
+
 # Several suites (and worldcheck) link $(BUILD_DIR)/miniz.o by name in their
 # recipe without listing it as a prerequisite, so a parallel `make -j test` from a
 # clean tree raced and failed with "cannot find build/miniz.o". Order-only, so it

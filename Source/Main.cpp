@@ -660,6 +660,12 @@ static void HandleConsoleInput() {
     }
 }
 
+// The server sizes its per-player weapon arrays and bounds-checks WEAPON_AMMO /
+// save records against net::kWeaponSlots; a client hotbar of a different size
+// would send slots the server silently drops.
+static_assert(LightningEntityManager::HOTBAR_SIZE == net::kWeaponSlots,
+              "client hotbar and server weapon slots must agree (Network.hpp kWeaponSlots)");
+
 // Final-blit post shaders set their uniforms every frame; GetShaderLocation is a
 // string lookup in the driver, so cache the (program, literal) -> location pair.
 // `name` must be a string literal (compared by pointer). A reloaded program gets

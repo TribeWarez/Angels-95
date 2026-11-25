@@ -200,6 +200,7 @@ const char* AutoConvexFailName(AutoConvexFail f) {
         case AutoConvexFail::DEGENERATE_GRID:return "the geometry has no extent";
         case AutoConvexFail::GRID_TOO_BIG:   return "the voxel grid exceeds 4096 cells on an axis";
         case AutoConvexFail::OVER_BUDGET:    return "the mesh needs more proxies than the box budget";
+        case AutoConvexFail::APPEND_FAILED:  return "a proxy could not be added to the world (rolled back, nothing kept)";
     }
     return "unknown";
 }

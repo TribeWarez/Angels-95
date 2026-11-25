@@ -51,6 +51,11 @@ constexpr uint16_t PROTOCOL_VERSION = 2;
 constexpr uint32_t kAuthSizeV1 = sizeof(uint32_t);
 constexpr size_t MAX_MESSAGE_SIZE = 1024;
 constexpr int HEARTBEAT_INTERVAL = 5;
+// Weapon/hotbar slots per player. The server's per-player arrays
+// (SERVER_WEAPON_SLOTS), its WEAPON_AMMO / save-file bounds checks and the
+// client's LightningEntityManager::HOTBAR_SIZE must all agree; they used to be
+// three spellings of a literal 8. The client static_asserts against this.
+constexpr int kWeaponSlots = 8;
 constexpr int TIMEOUT_INTERVAL = 30;
 constexpr int DISCOVERY_PORT = 27100;
 constexpr int MAX_PLAYERS = 32;

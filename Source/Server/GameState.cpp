@@ -1729,7 +1729,7 @@ static void load_player_record(ServerPlayer& player, const std::string& gamedata
             int slot = -1, wammo = 0, wmag = 0;
             char def[64] = {0};
             if (sscanf(line.c_str(), "WEAP,%d,%63[^,],%d,%d", &slot, def, &wammo, &wmag) == 4 &&
-                slot >= 0 && slot < 8) {
+                slot >= 0 && slot < SERVER_WEAPON_SLOTS) {
                 strncpy(player.weapon_def[slot], def, sizeof(player.weapon_def[slot]) - 1);
                 player.weapon_def[slot][sizeof(player.weapon_def[slot]) - 1] = '\0';
                 player.weapon_ammo[slot] = wammo;

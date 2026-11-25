@@ -107,10 +107,29 @@ static bool IsEntityPrimitive(OzonePrimitiveType t) {
 // intensity / radius / color / position / target can never be moved by editing
 // the def: those are positional on every light line, and a def that could
 // override them would silently retune every already saved level.
+// Resolve a light's def by name, falling back from a dotted placement name to
+// its base: `Light.Point` -> `Light`. The editor's GameEngine.Light leaves name
+// placed lights `Light.Point` / `Light.Spot` / `Light.Directional`, and those are
+// what the saved worlds carry (TestMap, BuildTestJungle) - but only `Light.ozls`
+// ships, so every such light silently skipped the defaults layer. A specific
+// `Light.Spot.ozls` still wins when one exists.
+static const EntityDef* FindLightDef(const std::string& name) {
+    auto& reg = LightningEntityRegistry::Instance();
+    std::string key = name;
+    while (!key.empty()) {
+        const EntityDef* def = reg.Find(key);
+        if (def && def->type == EntityType::LIGHT) return def;
+        const size_t dot = key.rfind('.');
+        if (dot == std::string::npos) break;
+        key.resize(dot);
+    }
+    return nullptr;
+}
+
 static void ApplyLightDefDefaults(LightNode& node, const OzonePrimitive& prim) {
     if (node.name.empty()) return;
-    const EntityDef* def = LightningEntityRegistry::Instance().Find(node.name);
-    if (!def || def->type != EntityType::LIGHT) return;
+    const EntityDef* def = FindLightDef(node.name);
+    if (!def) return;
 
     const auto& S = def->stats;
     auto stat = [&](const char* key, float& dst, bool authored) {
@@ -2573,7 +2592,8 @@ int OzoneLoader::AppendAutoConvexCollision(const float* verts, int vertFloatCoun
         return 0;
     }
 
-    int appended = 0;
+    std::vector<int> added;
+    added.reserve((size_t)n);
     for (int i = 0; i < n; i++) {
         const ConvexBox& b = boxes[i];
         Vector3 size = {b.maxX - b.minX, b.maxY - b.minY, b.maxZ - b.minZ};
@@ -2584,18 +2604,24 @@ int OzoneLoader::AppendAutoConvexCollision(const float* verts, int vertFloatCoun
         // CsgProcessor treats as additive - see CsgOp in OzBsp.hpp.
         const int idx = AddBrushRenderable((int)OzonePrimitiveType::BOX, center, size,
                                            0.0f, 1.0f, (int)CsgOp::SOLID, SURF_COLLISION_PROXY);
-        if (idx >= 0) appended++;
+        if (idx < 0) {
+            // ALL-OR-NOTHING, the same contract maxBoxes already keeps: a hull
+            // with a missing box is a hole the player falls through, which is
+            // worse than no hull at all (the author can see "refused" and react;
+            // a hole only shows up in play). Roll back what this call appended -
+            // newest first, so each index is still valid when it is removed.
+            for (auto it = added.rbegin(); it != added.rend(); ++it) RemoveRenderable(*it);
+            OZ_WARN("AutoConvex: proxy %d of %d was rejected by AddBrushRenderable - "
+                    "rolled back all %zu appended, nothing kept", i + 1, n, added.size());
+            if (failOut) *failOut = AutoConvexFail::APPEND_FAILED;
+            return 0;
+        }
+        added.push_back(idx);
     }
+    const int appended = (int)added.size();
 
     RebuildCollisionVolumes();
 
-    // A rejected append leaves a HOLE in the hull. Reporting "n proxies" while
-    // some were dropped contradicts the "never a partial hull" contract, so say
-    // so and report the number actually added.
-    if (appended != n) {
-        OZ_WARN("AutoConvex: only %d of %d proxies were added - the hull has HOLES "
-                "and the player can fall through them", appended, n);
-    }
     OZ_INFO("AutoConvex: appended %d collision proxies (%zu total renderables)",
             appended, m_renderables.size());
     return appended;

@@ -50,6 +50,7 @@ enum class AutoConvexFail {
     DEGENERATE_GRID,  // the source has no extent, so no cell can be generated
     GRID_TOO_BIG,     // more than 4096 cells along an axis
     OVER_BUDGET,      // would emit more than params.maxBoxes
+    APPEND_FAILED,    // the boxes were built but the world rejected one; nothing was kept
 };
 
 const char* AutoConvexFailName(AutoConvexFail f);

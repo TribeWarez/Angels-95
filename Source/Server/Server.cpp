@@ -11,6 +11,7 @@
 #include "../Game/GameOpcodes.hpp"
 #include "../Script/LightningEntityRegistry.hpp"
 #include "../Log.hpp"
+#include "WeaponMagazines.hpp"
 #include "../IniConfig.hpp"
 #include "../Version.hpp"
 #include "Master/MasterClient.hpp"
@@ -126,35 +127,8 @@ static void send_pickup_respawn_msg(const net::NetworkPlayer& player,
     g_game_server->send_message(const_cast<net::NetworkPlayer&>(player), msg);
 }
 
-// Magazine size the server records when a player collects a weapon pickup.
-//
-// The server has NO weapon-def loader: `magazine` lives in the client's `.ozls`
-// and the network layer only ever carries the def NAME. This table is therefore
-// the server's copy of the defs' authored magazines, and it silently drifts if a
-// weapon is retuned on the client. It used to be two strcmps inline at the
-// collect site (automag 12, selenite_blade 0, everything else 12), so a rifle
-// collected in multiplayer was tracked as a 12-round magazine while the client
-// fired 30 - every reload disagreed with the server's accounting.
-//
-// A melee weapon has no magazine (0). Unknown defs keep the old 12.
-static int DefaultMagazineForWeapon(const char* defName) {
-    struct Entry { const char* name; int magazine; };
-    static const Entry kWeapons[] = {
-        { "pistol_01",     15 },   // Pistol_01.ozls
-        { "rifle_01",      30 },   // Rifle_01.ozls
-        { "smg_01",        32 },   // SMG_01.ozls
-        { "shotgun_01",     6 },   // Shotgun_01.ozls
-        { "automag",       12 },   // automag.ozls
-        { "flux_carbine",  24 },   // flux_carbine.ozls
-        { "selenite_blade", 0 },   // melee
-        { "etheral_waver",  0 },   // melee
-    };
-    if (!defName) return 12;
-    for (const Entry& e : kWeapons) {
-        if (strcmp(defName, e.name) == 0) return e.magazine;
-    }
-    return 12;
-}
+// DefaultMagazineForWeapon lives in WeaponMagazines.hpp so tests/GameState.test.cpp
+// can check it against the shipped weapon .ozls defs.
 
 // Re-send EVERY pickup in one world to a single player, active or not. This is
 // the self-heal path: pickups are otherwise only sent on join and on respawn, so
@@ -666,13 +640,13 @@ static void on_server_message(const net::NetworkMessage& msg,
             else if (wad.magazine > 999) wad.magazine = 999;
             wad.player_id = sender.id;
             ServerPlayer* sp = g_game_state.get_player(sender.id);
-            if (sp && wad.slot >= 0 && wad.slot < 8) {
+            if (sp && wad.slot >= 0 && wad.slot < SERVER_WEAPON_SLOTS) {
                 if (wad.action == 0) { // fire
                     sp->weapon_ammo[wad.slot] = wad.ammo;
                 } else if (wad.action == 1) { // reload
                     sp->weapon_ammo[wad.slot] = wad.ammo;
                 } else if (wad.action == 2) { // full sync
-                    if (wad.slot < 8) {
+                    if (wad.slot < SERVER_WEAPON_SLOTS) {
                         sp->weapon_ammo[wad.slot] = wad.ammo;
                         sp->weapon_magazine[wad.slot] = wad.magazine;
                     }
