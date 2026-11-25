@@ -1086,8 +1086,9 @@ EditorSelection PasteOne(const ClipEntry& e, float off) {
                 d->texOffsetU = c.texOffsetU;
                 d->texOffsetV = c.texOffsetV;
                 d->surface = c.surface;
-                // surface.def owns the derived mirrors; re-derive after the copy.
-                DeriveLegacyRenderable(*d);
+                // surface.def owns the derived mirrors; CommitRenderable re-derives
+                // them and refreshes bounds + both face caches after the copy.
+                OzoneLoader::Instance().CommitRenderable(*d);
                 OzoneLoader::Instance().RebuildSurfaceMeshes(idx);
             }
             out = { SelType::BRUSH, idx, e.name, c.pos };

@@ -343,6 +343,11 @@ public:
     // collision rebuild is deliberately deferred to drag end), so without this
     // the selected brush is culled against its OLD box while being moved.
     void RefreshRenderableBounds(int idx);
+    // Call after ANY write to a renderable's surface/transform/texture: re-derives
+    // the legacy surface mirror, the culling bounds and both face caches in one
+    // step (see the .cpp). RefreshRenderableBounds stays the cheap per-frame
+    // variant for gizmo drags, which move a brush but change nothing else.
+    void CommitRenderable(OzoneRenderable& r);
     bool GetDrawCollisionProxies() const { return m_drawCollisionProxies; }
 
     // Apply UV transform to a renderable's mesh (updates texcoords on GPU)

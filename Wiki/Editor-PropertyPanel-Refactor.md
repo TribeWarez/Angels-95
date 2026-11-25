@@ -438,6 +438,12 @@ alters pixels.
 - **Map round-trip:** load `TestMap`, right-click the Map row, edit Game Mode /
   Skybox / Weather, Apply, save, reopen → values intact and the `levelinfo` /
   `particles` lines are correct.
+  The save/open half is now scriptable: `AngelEd --roundtrip-check
+  GameData/Worlds/<World>/World.ozone` opens the world, exports it, rebuilds the
+  scene from that text through the undo path, exports again and exits 0 only if
+  the two are byte-identical (diff written to `System/roundtrip_{a,b}.ozone`).
+  Needs a real GL context, so it is not in CI; run it over every shipped world
+  after touching the exporter or the loader.
 - **Zone env:** select a zone, set fog/ambient/reverb → the viewport preview
   changes, surface-flagged brushes follow (not stuck at 0.1), and the exported
   zone line carries the values.

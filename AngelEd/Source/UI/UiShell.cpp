@@ -187,7 +187,7 @@ static void LoadPanelLayouts() {
 void SavePanelLayouts() {
     // A benchmark run must not overwrite the user's [Layout]/[Views]/[Options]
     // with the forced single-view (or --bench-views) layout it measured.
-    if (oz::diag::Bench().active) return;
+    if (oz::diag::Bench().active || g_editorPanels.noIniWrites) return;
     IniConfig cfg;
     cfg.Load(kEditorIniPath);   // keep every unrelated section
 

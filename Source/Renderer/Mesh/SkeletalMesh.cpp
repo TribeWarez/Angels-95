@@ -37,6 +37,21 @@ bool SkeletalMesh::LoadSkeletal(const std::string& meshPath, const std::string& 
                 meshPath.c_str(), OZ_MODEL_BONE_COUNT(m_model));
     }
 
+    // See m_skinnedMeshes: collect the submeshes raylib can CPU-skin safely.
+    m_skinnedMeshes.clear();
+    m_hasUnskinnedMesh = false;
+    for (int i = 0; i < m_model.meshCount; i++) {
+        const ::Mesh& mm = m_model.meshes[i];
+        const bool skinned = OZ_MESH_BONE_INDICES(mm) != nullptr && mm.boneWeights != nullptr &&
+                             mm.animVertices != nullptr;
+        if (skinned) m_skinnedMeshes.push_back(mm);
+        else m_hasUnskinnedMesh = true;
+    }
+    if (m_hasUnskinnedMesh) {
+        OZ_INFO("SkeletalMesh: '%s' has %d of %d submeshes skinned - posing only those",
+                meshPath.c_str(), (int)m_skinnedMeshes.size(), m_model.meshCount);
+    }
+
     int count = 0;
     m_anims = LoadModelAnimations(m_diskPath.c_str(), &count);
     m_animCount = (m_anims && count > 0) ? count : 0;
@@ -114,7 +129,14 @@ void SkeletalMesh::ApplyPose(int clipIndex, float timeSeconds, float fps) const 
     if (fps <= 0.0f) fps = kSkeletalClipFps;
     float frame = std::fmod(timeSeconds * fps, (float)frames);
     if (frame < 0.0f) frame += (float)frames;
-    UpdateModelAnimation(m_model, anim, frame);
+    if (!m_hasUnskinnedMesh) {
+        UpdateModelAnimation(m_model, anim, frame);
+    } else if (!m_skinnedMeshes.empty()) {
+        ::Model posed = m_model;   // shallow: shares skeleton, bones, buffers
+        posed.meshes = const_cast<::Mesh*>(m_skinnedMeshes.data());
+        posed.meshCount = (int)m_skinnedMeshes.size();
+        UpdateModelAnimation(posed, anim, frame);
+    }
 }
 
 bool SkeletalMesh::NeedsShaderSkinning() const {

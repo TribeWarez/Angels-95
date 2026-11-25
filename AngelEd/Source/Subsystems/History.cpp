@@ -4,6 +4,8 @@
 #include "LevelState.hpp"
 #include "OzoneExport.hpp"
 
+#include <chrono>
+
 // Subsystems/History.cpp
 //
 // Document undo/redo via ExportToOzone snapshots, plus ApplyMapProperties.
@@ -86,22 +88,43 @@ void HistoryRestore(const std::string& text) {
     MarkWorldGraphDirty();
 }
 
-void HistoryUndo() {
-    if (g_histUndo.empty()) return;
-    g_histRedo.push_back(HistoryCapture());
-    TrimHistory(g_histRedo);
-    std::string snap = g_histUndo.back();
-    g_histUndo.pop_back();
-    HistoryRestore(snap);
-    EditorLog("Undo (%zu undo / %zu redo)", g_histUndo.size(), g_histRedo.size());
+// Undo/redo cost is MEASURED, not assumed: a restore rebuilds the whole scene
+// (every brush mesh, face mesh and the CSG pass), so on a large world it may be
+// the editor's slowest interaction. The log line carries capture + restore time
+// and the snapshot size; read it on Sektor-class worlds before deciding whether
+// an incremental restore is worth its complexity (review plan E12).
+using HistClock = std::chrono::steady_clock;
+static double HistMs(HistClock::time_point a, HistClock::time_point b) {
+    return std::chrono::duration<double, std::milli>(b - a).count();
 }
 
-void HistoryRedo() {
-    if (g_histRedo.empty()) return;
-    g_histUndo.push_back(HistoryCapture());
-    TrimHistory(g_histUndo);
-    std::string snap = g_histRedo.back();
-    g_histRedo.pop_back();
+// Shared body of undo/redo: `from` is the stack being stepped back through and
+// `to` receives the current document.
+static bool HistoryStep(std::vector<std::string>& from, std::vector<std::string>& to,
+                        const char* what) {
+    if (from.empty()) return false;
+    const auto t0 = HistClock::now();
+    std::string current = HistoryCapture();
+    std::string snap = std::move(from.back());
+    from.pop_back();
+    // A step whose snapshot equals the live document would rebuild the whole
+    // scene and change nothing visible; skip over it so one keypress is always
+    // one visible change.
+    while (snap == current && !from.empty()) {
+        snap = std::move(from.back());
+        from.pop_back();
+    }
+    to.push_back(std::move(current));
+    TrimHistory(to);
+    const auto t1 = HistClock::now();
     HistoryRestore(snap);
-    EditorLog("Redo (%zu undo / %zu redo)", g_histUndo.size(), g_histRedo.size());
+    const auto t2 = HistClock::now();
+    EditorLog("%s (%zu undo / %zu redo) - capture %.1f ms, restore %.1f ms, %zu KB",
+              what, g_histUndo.size(), g_histRedo.size(),
+              HistMs(t0, t1), HistMs(t1, t2), snap.size() / 1024);
+    return true;
 }
+
+void HistoryUndo() { HistoryStep(g_histUndo, g_histRedo, "Undo"); }
+
+void HistoryRedo() { HistoryStep(g_histRedo, g_histUndo, "Redo"); }

@@ -1,5 +1,6 @@
 #pragma once
 #include "Mesh.hpp"
+#include <vector>
 
 namespace oz {
 
@@ -68,6 +69,16 @@ private:
     // ApplyPose is const (apply-pose-then-draw from a shared asset), so the
     // "this clip can never play" warning is latched through a mutable flag.
     mutable bool m_invalidWarned = false;
+    // raylib 5.5's UpdateModelAnimation (the version CI and the releases pin)
+    // CPU-skins EVERY mesh of the model and dereferences boneWeights/boneIds/
+    // animVertices without a NULL check, so a rigged asset with even one
+    // unskinned submesh (Watcher_of_the_Hollow_Eye.glb - the Brute) segfaults on
+    // its first posed draw. ApplyPose therefore poses a shallow copy of the model
+    // whose mesh list holds only the skinned submeshes. Mesh structs are copied
+    // by value but every buffer they point at is shared, so the pose lands in the
+    // real meshes. Empty = every mesh is skinned, pose m_model directly.
+    std::vector<::Mesh> m_skinnedMeshes;
+    bool m_hasUnskinnedMesh = false;
 };
 
 // True when every vertex boneId across every submesh fits the ONE skeleton

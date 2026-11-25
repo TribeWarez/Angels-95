@@ -222,6 +222,36 @@ static void SetPaneViewport(const ed::viewport::VpRect& r) {
 // -----------------------------------------------------------------------------
 // main()
 // -----------------------------------------------------------------------------
+// --roundtrip-check: export the open document, rebuild the scene from that
+// text through the undo path (HistoryRestore: LoadString + InjectOzoneEntities +
+// RebuildCollisionVolumes + levelinfo), export again and compare. A difference
+// means a save/open cycle changes the level. Writes both texts beside the log
+// on failure so the diff can be inspected.
+static bool RunRoundTripCheck(const fs::path& doc) {
+    if (doc.empty()) {
+        EditorLog("RoundTrip: FAIL - no world was opened");
+        return false;
+    }
+    const std::string first = HistoryCapture();
+    HistoryRestore(first);
+    const std::string second = HistoryCapture();
+    if (first == second) {
+        EditorLog("RoundTrip: PASS '%s' (%zu bytes, export -> restore -> export identical)",
+                  doc.string().c_str(), first.size());
+        return true;
+    }
+    size_t at = 0;
+    while (at < first.size() && at < second.size() && first[at] == second[at]) ++at;
+    size_t line = 1;
+    for (size_t i = 0; i < at && i < first.size(); ++i) if (first[i] == '\n') ++line;
+    EditorLog("RoundTrip: FAIL '%s' - exports differ from line %zu (%zu vs %zu bytes); "
+              "see System/roundtrip_a.ozone / roundtrip_b.ozone",
+              doc.string().c_str(), line, first.size(), second.size());
+    std::ofstream("System/roundtrip_a.ozone", std::ios::binary) << first;
+    std::ofstream("System/roundtrip_b.ozone", std::ios::binary) << second;
+    return false;
+}
+
 int main(int argc, char **argv){
     // Engine-side OZ_* lines get their own file; System/angels95.log belongs to
     // the client and was truncated whenever the editor started (Log::set_file_name).
@@ -244,6 +274,17 @@ int main(int argc, char **argv){
     bool benchRequested = false;
     for (int i = 1; i < argc; ++i)
         if (strncmp(argv[i], "--bench", 7) == 0) { benchRequested = true; break; }
+    // --roundtrip-check [World.ozone]: open the world, then prove the editor's
+    // save path is a fixed point (export -> restore -> export is byte-identical)
+    // and exit 0/1 without entering the frame loop. This is the scripted half of
+    // the "Map round-trip" manual check in Wiki/Editor-PropertyPanel-Refactor.md:
+    // every silent data-loss bug in AGENTS.md (flags= never written, cyl/pyr
+    // drifting half a height per save, texSlot dropped, levelinfo lost after an
+    // undo) shows up here as a diff.
+    bool roundtripRequested = false;
+    for (int i = 1; i < argc; ++i)
+        if (strcmp(argv[i], "--roundtrip-check") == 0) { roundtripRequested = true; break; }
+    if (roundtripRequested) g_editorPanels.noIniWrites = true;
 
     EditorLog("=== AngelEd starting ===");
     // RESIZABLE: the viewport, toolbar and docked stats sidebar all lay out from
@@ -258,7 +299,7 @@ int main(int argc, char **argv){
     SetWindowMinSize(1024, 640);
     CreateEditorMenuBar();
     SetTraceLogLevel(LOG_WARNING);
-    if (!benchRequested) {
+    if (!benchRequested && !roundtripRequested) {
         InitAudioDevice();
         SetTargetFPS(60);   // a benchmark measures the uncapped frame
     }
@@ -291,6 +332,8 @@ int main(int argc, char **argv){
         } else if (strcmp(arg, "--bench-views") == 0 && i + 1 < argc) {
             bench.active = true;
             bench.views = std::clamp(atoi(argv[++i]), 0, 3);
+        } else if (strcmp(arg, "--roundtrip-check") == 0) {
+            // handled by the pre-scan above
         } else if (strcmp(arg, "--bench-no-overlays") == 0) {
             bench.active = true;
             g_editorPanels.perfOverlay = false;
@@ -413,7 +456,12 @@ int main(int argc, char **argv){
     auto& benchSession = oz::diag::Bench();
     int benchFrame = 0;
 
-    while (!WindowShouldClose())
+    int exitCode = 0;
+    if (roundtripRequested) {
+        exitCode = RunRoundTripCheck(g_documentPath) ? 0 : 1;
+    }
+
+    while (!roundtripRequested && !WindowShouldClose())
     {
         // Profiler frame boundary. Header-only and always-on; the overlay is
         // what the toolbar toggles. RAII so a future early `continue` cannot
@@ -3364,8 +3412,9 @@ AngelTechEditor.DrawModel = false;
 #ifdef _WIN32
     DestroyAllEditorWindows();
 #endif
-    CloseAudioDevice();
+    if (IsAudioDeviceReady()) CloseAudioDevice();
     CloseWindow();
+    return exitCode;
 }
 
 // =====================================================================

@@ -1371,8 +1371,7 @@ bool OzoneLoader::LoadPrimitives(std::vector<OzonePrimitive>& primitives,
             // `r->texPath` / `surfaceFlags` (what ExportToOzone and the draw
             // filters read) agree with the owner. Hand-assigning surfaceFlags
             // here was the one writer going the wrong direction.
-            DeriveLegacyRenderable(sb);
-            UpdateRenderableBounds(sb);
+            CommitRenderable(sb);
             m_renderables.push_back(sb);
             continue;
         }
@@ -1431,7 +1430,7 @@ r.csgOp = prim.csgOp;
     StoreCylinderShape(r, prim);
     // Apply texture override if set
     if (r.texSlot > 0) ApplyTexSlotToModel(r.model, r.texSlot);
-    UpdateRenderableBounds(r);
+    CommitRenderable(r);
     m_renderables.push_back(r);
     // Apply optional texture UV scaling/offset
     if (prim.texScaleU != 1.0f || prim.texScaleV != 1.0f ||
@@ -2551,9 +2550,7 @@ int OzoneLoader::AddBrushRenderable(int primType, const Vector3& pos,
     // against 16 and wrote a literal `flags=0`, i.e. a proxy that collided but was
     // then drawn in game on the next reload.
     r.surface.def.flags = (uint32_t)surfaceFlags;
-    DeriveLegacyRenderable(r);
-    UpdateRenderableBounds(r);
-    InvalidateFaceFlagCache();
+    CommitRenderable(r);
     m_renderables.push_back(r);
     return (int)m_renderables.size() - 1;
 }
@@ -2732,8 +2729,7 @@ bool OzoneLoader::ApplyRenderableTexture(int idx, const char* path) {    OzoneRe
     // the mesh, and setting a non-default path makes NeedsPerFaceDraw() true so
     // the lazy draw path builds the sub-meshes if they do not exist yet.
     r->surface.def.texPath = path ? path : "";
-    DeriveLegacyRenderable(*r);
-    InvalidateFaceTexCache(*r);
+    CommitRenderable(*r);
 
     r->model.materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = tex;
     if (GetLitFogShader().id > 0)
@@ -2887,9 +2883,7 @@ void OzoneLoader::SetRenderableFace(int idx, oz::surface::SurfaceFace face,
     // brush-wide UV fields from r->texScaleU/V and suppresses `surfTex=` when
     // r->texPath is non-empty, so re-deriving the flag bit alone would discard a
     // brush-wide texture or UV edit on save. See DeriveLegacySurfaceMirror.
-    DeriveLegacyRenderable(*r);
-    InvalidateFaceTexCache(*r);
-    InvalidateFaceFlagCache();
+    CommitRenderable(*r);
     // Brush-wide U/V scale and offset live in surface.def but the MESH texcoords
     // are what actually get sampled, so a brush-wide UV edit has to be pushed into
     // the mesh too. Per-face UV is handled by RebuildSurfaceMeshes: each face
@@ -2906,9 +2900,7 @@ void OzoneLoader::ResetRenderableSurface(int idx) {
     OzoneRenderable* r = Get(idx);
     if (!r) return;
     r->surface.ResetToDefault();
-    DeriveLegacyRenderable(*r);
-    InvalidateFaceTexCache(*r);
-    InvalidateFaceFlagCache();
+    CommitRenderable(*r);
     RebuildSurfaceMeshes(idx);
 }
 
@@ -2921,9 +2913,7 @@ void OzoneLoader::ResetRenderableSurfaceDefault(int idx) {
     OzoneRenderable* r = Get(idx);
     if (!r) return;
     r->surface.def = oz::surface::SurfaceProps{};
-    DeriveLegacyRenderable(*r);
-    InvalidateFaceTexCache(*r);
-    InvalidateFaceFlagCache();
+    CommitRenderable(*r);
     // def's UVs are back at 1/0, so re-tile the mesh from the pristine snapshot.
     ApplyRenderableUV(idx, 1.0f, 1.0f, 0.0f, 0.0f);
     RebuildSurfaceMeshes(idx);
@@ -3064,9 +3054,7 @@ void OzoneLoader::UpdateBrushRenderable(int idx, const Vector3& pos, const Vecto
     // Update transform
     r->position = pos;
     r->rotation = rot * DEG2RAD; // caller passes degrees; store radians
-    UpdateRenderableBounds(*r);
-    InvalidateFaceTexCache(*r);
-    InvalidateFaceFlagCache();
+    CommitRenderable(*r);
 }
 
 void OzoneLoader::SetWorldAmbient(float r, float g, float b, float a) {
@@ -3307,6 +3295,21 @@ void OzoneLoader::Unload() {
 OzoneRenderable* OzoneLoader::Get(int index) {
     if (index < 0 || index >= (int)m_renderables.size()) return nullptr;
     return &m_renderables[index];
+}
+
+// The ONE post-write step for a renderable. Four derived states hang off a
+// renderable and each used to be a separate "every writer must remember to call
+// X" rule (AGENTS.md): the legacy surface mirror (DeriveLegacyRenderable), the
+// culling AABB (UpdateRenderableBounds - forget it and culling silently dies),
+// the per-face texture handles and the world-wide portal/glow/backdrop flag scan.
+// A writer that missed one failed silently (stale texture, a portal that did not
+// draw until the next edit). All four are cheap, so every writer refreshes all
+// four through here instead of picking.
+void OzoneLoader::CommitRenderable(OzoneRenderable& r) {
+    DeriveLegacyRenderable(r);
+    UpdateRenderableBounds(r);
+    InvalidateFaceTexCache(r);
+    InvalidateFaceFlagCache();
 }
 
 void OzoneLoader::RefreshRenderableBounds(int idx) {

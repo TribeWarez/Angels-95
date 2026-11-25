@@ -227,6 +227,8 @@ struct EditorPanelState {
     // on-screen panel. Persisted in [Options] perf_overlay, unlike the ablation
     // switches in Diagnostics/PerfToggles.hpp.
     bool perfOverlay = true;
+    // Set by non-interactive runs (--roundtrip-check): never write System/AngelEd.ini.
+    bool noIniWrites = false;
     bool perfOverlayExpanded = false;
     // Secondary (non-active) panes draw level geometry only. Props/NPCs are the
     // expensive half of a pane and a reference view does not need them; a 2x2
