@@ -1,0 +1,162 @@
+# AGENTS - Network, server, master and runtime config
+
+Part of the agent rule set; the index is the repo-root `AGENTS.md`. These sections were moved here VERBATIM from AGENTS.md when it outgrew a single read (268 KB). They are rules, not background: read this file before changing anything it covers.
+
+## Runtime config (verified)
+- **Client:** reads/writes `System/Angels95.ini` for real (loaded via
+  `LoadClientSettings()` before `InitWindow` so window size/VSync/MSAA apply at
+  creation; saved on exit by a static dtor in `Main.cpp`). Settings are grouped
+  by concern under `[AngelTech.Window]`, `[AngelTech.Render]`,
+  `[AngelTech.Audio]`, `[AngelTech.Gameplay]`, `[AngelTech.Input]`,
+  `[AngelTech.HUD]` and `[AngelTech.Debug]` (constants in
+  `ClientSettings.hpp`); bindings stay in `[Keybinds]`. A legacy flat
+  `[Settings]` block is still read per key and is migrated into those sections
+  on the next save. The parser is `Source/IniConfig.hpp`.
+  `SaveClientSettings` loads the file before writing and uses
+  `IniConfig::SaveOrdered`, because the plain `Save()` walks unordered_maps
+  (the file reshuffles on every exit) and writes only the keys it was given
+  (which used to delete `[MasterServers]` on every quit). The build scripts'
+  template ini is only a fallback. `[MasterServers]` (keys `Master`, `Master1`..)
+  lists internet master URLs (http:// or https://), read by
+  `Source/Server/Master/MasterList.hpp`. Default when unset:
+`https://angels95.tribewarez.com/master`. TLS uses WinHTTP (Windows) / `curl`
+(Linux) — see `Source/Server/Master/MasterHttp.hpp`; Windows links `-lwinhttp`.
+  `IniConfig` strips a leading UTF-8 BOM. PowerShell's
+  `Set-Content -Encoding UTF8` (the build scripts and CI) and Notepad both write
+  one, and its bytes are not in the whitespace trim set — so before this the
+  FIRST section of `System/Angels95.ini` never parsed and every key in it was
+  dropped. Harmless while that section was the unused `[Video]` template block;
+  a real bug once it holds settings.
+- **Server:** `System/OzServer.ini` is a template written by build scripts -
+  never read at runtime. Server behavior is controlled entirely by CLI flags
+  (`--port`, `--http-port`, `--dir`, `--master`, `--master-http`, `--public-ip`,
+  `--server-name`).
+- `AngelEd` reads its INI (`g_config.Load("System/AngelEd.ini")`).
+- **Player profiles:** `System/PlayerProfiles.ini`, written by
+  `Source/PlayerProfile.{hpp,cpp}` (`PlayerProfileManager::Instance()`). Holds
+  player slots (`displayName`, `modelPath`, `voiceSet`, `team`) edited in the
+  title menu's Character pane (`Source/Menu/TitleMenu.hpp`). Loaded once in
+  `AngelTechInit()` and re-saved on every mutation (no exit hook), so reopening
+  the pane never discards edits. The struct is **raylib-free** so AngelEd and the
+  server can read the same file; `SetPath()` redirects it for tests. One
+  `[Profiles]` section with `Profile<N>_*` keys — **not** one section per profile,
+  because `IniConfig` stores sections in an `unordered_map` and per-profile
+  sections would come back in arbitrary order. Writing bypasses `IniConfig::Save`
+  (unordered) to keep the file hand-editable; loading still uses `IniConfig`.
+- **Profile over the wire (protocol v2):** the active profile is attached to
+  `CLIENT_AUTH` as `net::ClientAuthPayload` (packed, with a `structSize`
+  forward-compat field so optional fields can be appended without another bump).
+  `PROTOCOL_VERSION` went 1->2 and is now actually sent and checked - it was a
+  dead constant before, so there had been **no** version negotiation on the wire.
+  A payload shorter than `kAuthSizeV2` is a v1 peer and is still accepted with
+  generated defaults; an unrecognised `protocolVersion` is **rejected** rather
+  than guessed at, because a misparse here assigns the wrong identity to a player.
+  **Trust model - every field in that payload is client-claimed.** The server
+  sanitises with `net::SanitizeDisplayName` (strips C0/DEL, keeps UTF-8),
+  `net::SanitizeAssetRef` (ASCII only, **rejects `..` path segments**) and
+  `net::ClampRequestedTeam` (out of range -> 0, never clamps onto a real team).
+  `modelPath`/`voiceSet` are **opaque strings the server never opens or
+  resolves** - if a future server-side loader ever consumes `modelPath` it must
+  treat it as untrusted input. Display names are de-duplicated via
+  `net::MakeUniqueName` because GameState persists save data keyed by name, so
+  two players sharing one would collide. The server replies `PROFILE_STATE` so the
+  client learns what was actually accepted instead of assuming its own values
+  were honoured.
+  **Team is NOT trusted and NOT assigned yet - the server has no team concept at
+  all.** `ServerPlayer::team` (server-owned, always 0 today) is the only field
+  gameplay may read; `requested_team` is the untrusted client hint, recorded for
+  a future team system. Nothing may score or match on `requested_team`.
+  Covered by `tests/Network.test.cpp` (profile round-trip and de-duplication run
+  over a real loopback socket).
+
+## Build identity, master listing and TDM teams
+
+- **`Source/Version.hpp` is the ONE build identity.** `OZ_BUILD_VERSION` is
+  injected by the build (`make BUILD_VERSION=b100`, CI sets it to
+  `${{ github.ref_name }}`) and falls back to `"dev"`. It feeds the AngelServ
+  startup log, `--version`, the heartbeat `gamever`, `/status`, LAN discovery,
+  the title footer and About. The old `"build b58"` literal and the `"0.2.1"`
+  heartbeat/`/status` constants were hand-edited and never changed: every build
+  claimed the same version. **`gamever` is a build id; `proto` is the enforced
+  wire id (`net::PROTOCOL_VERSION`).** Do not put the protocol number only in
+  `gamever` — a client cannot compare a string.
+- **`proto` is an optional heartbeat/JSON field** (`MasterProtocol.hpp`) and is
+  in `/status` too; 0 means a legacy master that omitted it. The browser shows
+  `Build:`/`Protocol:` and refuses a non-zero mismatch with the real reason
+  (the server drops a mismatched `CLIENT_AUTH` and the client would only see a
+  timeout).
+- **The heartbeat limiter keys on the announced `ip:port`, not the source IP.**
+  `HeartbeatLimiter` (`MasterProtocol.hpp`, unit-tested) also has a coarse
+  per-source cap (10/s) and is pruned. The old per-source-only limit meant four
+  servers on one `network_mode: host` VPS could never all be listed; the
+  membership was decided by phase drift. `MasterUplink` also jitters its first
+  send and its 30 s cadence, and logs a non-2xx HTTP heartbeat at **WARN**
+  (`HttpRequest` returns true for a 400, so rate limiting used to log as INFO).
+- **`publicip` is trusted only from a PRIVATE source** (`ResolveAnnouncedIp`).
+  A public source already is the listed address; trusting its claim lets any
+  host poison the list. The private case is the LAN / local reverse-proxy /
+  Docker-DNAT case, where the claimed public address is the only usable one.
+- **The advertised `maxplayers` is the world's `levelinfo maxPlayers`**
+  (`GameState::max_players()`), not `net::MAX_PLAYERS` (32). The shipped levels
+  author 8; the browser used to show 24 phantom slots. `on_player_join` now
+  acts on `add_player` returning nothing: it sends "server is full" and kicks,
+  instead of leaving a ghost connected at the network layer.
+- **TDM friendly fire is enemy-only.** The projectile PvP loop skips a
+  same-team target when `m_gameTypeInfo.teamBased`, and `register_kill` refuses
+  to score a team kill even if a future caller reaches it directly. With
+  `friendlyFire=1` (the deployed mode worlds) the old code was all-vs-all AND
+  awarded the killer's team a point for a teammate kill.
+- **`--bind` now binds both sockets on both daemons.** `NetworkServer::init`
+  takes the bind address (AngelServ's game UDP used to be INADDR_ANY while only
+  the HTTP listener honoured `--bind`), and AngelMaster's `http_listen` uses
+  the resolved `--bind` too. The master also reads the full HTTP request body
+  (Content-Length) instead of one `recv`.
+- **Release pipeline:** b95/b96 exist as git tags but have **no GitHub
+  Releases** because the CI b95/b96 runs fail at `make test`; the infra
+  auto-updater polls `releases/latest`, so it stayed on b94. The failure was
+  the bare `Angels95` ignore pattern swallowing `GameData/Game/Angels95/`:
+  a fresh checkout had no `: game` defs and `test_game`/`test_game_state`
+  failed at `gm.Loaded()`. `.gitignore` now anchors the root binaries
+  (`/Angels95`, `/AngelServ`, …) and the 25 hierarchy files are tracked.
+  **b97 was tagged before that fix and also failed; b98 carried the fixes but
+  its Linux job then failed at miniz (`ftello`/`fseeko` under `-std=c99`), so
+  its release is Windows-only; b100 pins the Linux runner to `ubuntu-24.04`
+  and gates GLIBC <= 2.39, and is the first USABLE release.** b99 had all
+  assets but was built on the new `ubuntu-latest`/glibc 2.43: `sqrtf`/`atan2f`
+  required `GLIBC_2.43`, every AngelServ container died on the `ubuntu:24.04`
+  image, and the public fleet went down. Do not rewrite the pushed b97 tag.
+  Fixing the Linux `make test` job is what unblocks the infra, not a master
+  rebuild alone (`Master.cpp` is unchanged since b77).
+
+## Networked pickups (`PickupPawns` + `PawnSystem::ApplyPickupNetState`)
+Three lists exist and confusing any two of them is what made pickups look broken:
+1. the **server's** `ServerPickup` (authoritative, `GameState::m_worlds`),
+2. the **client's shadow** `ClientPickup` (`OmegaClient::m_pickups`) — the client's view of the server,
+3. the **drawn** `PickupNode` (`PawnSystem::m_pickups`) — what you actually see.
+- **(2) drives (3), via `netId`.** `OmegaClient::set_on_pickups_changed` fires from a *copy* taken under `m_msg_mutex`; `Main.cpp` converts it and calls `PawnSystem::ApplyPickupNetState(net, world_index)`. Previously the collect flipped `active` on **(2)** only, so the mesh never vanished and every walk back re-requested an already-consumed pickup.
+- **`PickupNode::netId` is the file-order index of the `pickup` line in `World.ozone`,** matching `seed_world_entities`' `nextPickupId++`. Both sides must keep enumerating the parsed primitives in file order or a collect targets the wrong physical pickup. `tests/GameState.test.cpp` pins the server side by re-reading the file independently.
+- Matching is on `netId`, **not** `id` — `PickupNode::id` is a local handle from a counter shared with every other entity type.
+- **`netId == -1` means "not the server's"** (e.g. a script `spawn_pickup`); `ApplyPickupNetState` leaves those alone rather than hiding a scripted pickup MP never owned. A drawn node with a `netId` but *no* server entry is left alone and **reported** — hiding on a partial snapshot is how a whole level disappears.
+- **Nothing about a refused collect is silent.** `GameState::collect_pickup` returns a `PickupReject` (`UNKNOWN_PLAYER`/`WRONG_WORLD`/`UNKNOWN_WORLD`/`NOT_FOUND`/`OUT_OF_RANGE`), logged by the server, which then answers with a re-sync snapshot of the player's own world. Previously all four paths were a bare `return false` with no log and no reply, which turned the bug into a four-way guess.
+- **Three ways state re-syncs:** the join snapshot, the server's 15 s per-player/own-world resync (UDP gives no delivery guarantee, so one lost `PICKUP_RESPAWN` used to strand a pickup permanently), and `PICKUP_RESYNC` (client-initiated, `PickupPawns` fires it when it has local pickups but no server state for the world).
+- **`PickupRespawnData::typeName` is an OPTIONAL TRAILING FIELD.** Gate on `net::kPickupRespawnSizeBase`, never `sizeof()`. Requiring `sizeof()` made a client drop every message from a server predating the field — silently, a whole world's pickups at once. Same forward-compatible tail pattern as `ClientAuthPayload::structSize`; **no `PROTOCOL_VERSION` bump**, and `PICKUP_RESYNC = 26` is a new `MessageType` which is compatible by definition.
+- **The snapshot must carry INACTIVE pickups too, and `active` is a second optional tail.** `send_pickup_snapshot` (join, re-sync answer, 15 s loop) uses `GameState::for_each_pickup`, not `for_each_active_pickup`. The client draws its own copy of every `pickup` line from `World.ozone`, so a pickup another player had already taken was absent from the snapshot, stayed **drawn forever**, and every walk-over was refused `NOT_FOUND` — the server had nothing to tell it. `PickupRespawnData::active` (gate on `kPickupRespawnSizeWithActive`; a shorter message means ACTIVE, because a legacy server only ever sent live pickups) makes the client apply `p.active = false`. Pinned by `test_pickup_snapshot_carries_inactive_state`.
+- **`scan_worlds` must SORT `g_world_list`.** Plain co-op places every joiner in world 0, and the list came straight from `FindFirstFile`/`readdir`: Windows returns index order, Linux returns directory-hash order, so the same build started in a different world per host — the deployed fleet kept landing in `Dessert_Dreams` and the scene handshake then moved every joining client there. The sort makes world 0 deterministic (and keeps `current_map_name`/`/map` in agreement with the actual join world).
+- **`g_network_world_index` must never be `-1`.** `-1` makes `PickupPawns`' `p.world_index != local_world` filter reject every pickup *and* the server's world check reject every collect, with nothing sent and nothing logged. A parse miss now keeps the previous value and warns.
+- `OmegaClient::on_disconnected` clears `m_pickups`, `m_pending_collects` and `m_scores`; they are per-session server state.
+
+## World routing (`REQUEST_WORLD` / `WORLD_CHANGE`)
+- **`ServerPlayer::world_index` was written ONCE at creation and never updated**, so it was permanently `0`. There was no server-side world-switch mechanism at all, which made three authoritative checks compare against 0 forever: `collect_pickup`'s `WRONG_WORLD` reject, `MELEE_HIT`'s world match, and the 15 s per-player pickup resync. Any server whose active world was not index 0 rejected **every** collect and dropped **every** melee hit — silently except for one `OZ_WARN` on the melee path. `tests/GameState.test.cpp` had a `FIXME` acknowledging it.
+- **`REQUEST_WORLD` (27) is client → server and the index is UNTRUSTED.** The client names a world by position in the server's own list, so the handler bounds-checks it against `GameState::world_count()` before it reaches anything that indexes `m_worlds`. A refused request **must be reported, not silent** — otherwise the client waits forever for a world it never got. It answers with the world the player is *actually* in, so the client reconciles rather than assuming it is lost. Re-requesting the current world still answers, so a client retrying after a lost datagram converges.
+- **`WORLD_CHANGE` (28) is server → client and is sent on JOIN as well as on request.** The client's request is advisory; it must learn the server's decision rather than assume its own took. `accepted == 0` means refused and `world_index` is then where the player remains. It is sent **before** the pickup snapshot on join, because that snapshot is scoped to the player's world and the client derives its own index from this message.
+- **Gate on `net::kWorldChangeSizeBase`, never `sizeof()`.** The tails are optional for the same reason `PickupRespawnData::typeName` is: requiring the full size made a client drop every message from a server predating the field. **No `PROTOCOL_VERSION` bump** — a new `MessageType` is forward/backward compatible by definition, the same reasoning as `SCORE_STATE` and `PICKUP_RESYNC`. 
+  - `kWorldChangeSizeBase = offsetof(WorldChangeData, spawnX)` gates the world/accepted fields only.
+  - `kWorldChangeSizeWithSpawn = offsetof(WorldChangeData, mission)` gates the spawn tail.
+  - `kWorldChangeSizeWithMission = sizeof(WorldChangeData)` gates the mission tail (`mission[40]`). The client MUST read each tail only when its gate is satisfied (memcpy into a zero-initialised struct and NUL-terminate the string), and the callback is fired **after** the lock is released (accessors are not re-entrant on a non-recursive mutex). `send_world_change` truncates overlong mission names with `OZ_WARN`. The mission name is used only for co-op `mission.start`/`mission.complete` beats and is **not** bound into `GameManager` (a multiplayer session must not overwrite `Campaign.sav`). `test_world_change_roundtrip` and `test_world_change_without_spawn_tail` pin the sizes and boundaries.
+- **A protocol with no caller is not a fix.** `request_world()` and `set_on_world_changed` shipped alongside the handler, and the two places that actually change the client's world still did not use them, so the client and server still disagreed after a portal. The client-side world changes are: the **portal** path (`Core.hpp`, `UpdateEntitiesSim`) and the scene handshake's `active_world` (`Main.cpp`). The portal path must call `NetworkRequestWorld(NetworkWorldIndexByName(target))`; the handshake path must **not**, because the server is the one telling us to switch. `NetworkWorldIndexByName` returns **-1** on a miss — never 0, which is a real world — so an offline single-player portal to an unloaded world still works.
+- **The portal path needs the hook because Core.hpp cannot see `OmegaClient`.** Core.hpp is textually included before Main.cpp's statics exist, which is exactly why `NetworkSession.hpp` declares `extern` globals rather than exposing the client. `NetworkRequestWorld` / `NetworkWorldIndexByName` follow that same pattern: declared in the header, defined in `Main.cpp` next to `g_client`.
+- **`set_on_world_changed` must write `g_network_world_index`, not just record a field.** The pickup filter (`ApplyPickupNetState`), the `m_pending_collects` path and `WeaponBehaviour`'s NPC-damage reports all read `g_network_world_index`, so if the callback only updates client-internal state the drawn world and the stamped index stay wrong. It also triggers `request_pickup_resync()`, because a world change means the current snapshot is for the wrong world.
+- **The server's world is a THIRD index, distinct from the client's local one.** `OmegaClient::server_world_index()` is what the server last *told* us (`m_serverWorldIndex`, `-1` = not yet known); `g_network_world_index` is the client's own view of what it renders. They can disagree — a client that switches worlds locally without asking the server has collects the server will reject. `on_disconnected` resets both, because a stale `0` is indistinguishable from a real world 0.
+- **`WeaponBehaviour` no longer reports NPC damage at all — the server is authoritative for both weapon kinds.** It used to run a second client-side NPC raycast and call `send_npc_damage` (`NPC_DAMAGE`) on top of the real path, so every trigger dealt damage TWICE: melee already goes through `FireSelectedWeapon` → `ResolveMeleeTarget` → `ReportMeleeHit` → `MELEE_HIT` (server re-validates world, reach cap, stamina, damage cap), and ranged already spawns a server projectile from `PLAYER_ACTION` that `tick_projectiles` damages. The duplicate `NPC_DAMAGE` leg validated only distance and rate — no world check, no damage cap. Both loops are gone; `WeaponBehaviour::FireWeapon` now only sends `send_weapon_fire` for ranged (melee sends nothing, `MELEE_HIT` already went out). `NPC_DAMAGE` remains client-reachable, so it is **hardened server-side on its own**: it now rejects `world_index != attacker->world_index` (as `MELEE_HIT` does) and clamps damage to `net::NPC_MAX_DAMAGE` with range `net::NPC_MAX_RANGE` (`Server.cpp` NPC_DAMAGE case).
+- **The server IGNORES client-originated `NPC_STATE_UPDATE`.** It used to apply the client's values to `GameState` and re-broadcast them verbatim, with no ownership/range/world/rate check — unlike both neighbouring handlers. Any client could set `health = 0, active = false` on any `npc_index` in any world. No legitimate client sends it (the shipped client only *receives* it, and its NPCs are `networkControlled`), so the handler was attack surface with no caller; it is gone, and the now-dead `GameState::update_npc_state` with it. A legitimate client→server NPC report belongs on a NEW message type with real validation.
+
