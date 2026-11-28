@@ -899,48 +899,197 @@ static void test_sanitize_character_id() {
 // broadcast out of ONE interface, so a VPN / Hyper-V / WSL adapter silently
 // swallows it and the server is invisible on the real LAN (measured on this
 // machine: the only answer came back from the WSL adapter, 172.17.208.x, while
-// the LAN is 192.168.2.x). start() therefore also resolves one subnet-directed
-// broadcast per local IPv4 address, which the routing table delivers out of the
-// matching interface.
+// the LAN is 192.168.2.x). The per-interface address is taken from the OS
+// (SIO_GET_INTERFACE_LIST / getifaddrs), never guessed from a /24 mask.
 static void test_discovery_broadcast_targets() {
     test_count++;
     printf("  TEST discovery broadcast targets... ");
 
     net::NetworkDiscovery discovery;
-    if (!discovery.init("Angels95", "test", 27015)) { printf("FAIL: init\n"); return; }
-    if (!discovery.start()) { printf("FAIL: start\n"); return; }
+    // A private discovery port: a real AngelServ owning 27100 must not make this
+    // test fail (and the failure must not be hidden either).
+    if (!discovery.init("Angels95", "test", 27015, 27176)) { printf("FAIL: init\n"); return; }
+    if (!discovery.start()) {
+        printf("FAIL: start (%s)\n", discovery.last_error().c_str());
+        return;
+    }
 
-    const auto& targets = discovery.broadcast_targets();
-    if (targets.empty()) { printf("FAIL: no targets\n"); discovery.stop(); return; }
-
-    // The global broadcast is always first, and on the discovery port.
-    if (targets[0].sin_family != AF_INET ||
-        targets[0].sin_addr.s_addr != INADDR_BROADCAST ||
-        targets[0].sin_port != htons(net::DISCOVERY_PORT)) {
-        printf("FAIL: first target is not 255.255.255.255:%u\n",
-               (unsigned)net::DISCOVERY_PORT);
+    const auto& targets = discovery.targets();
+    if (targets.size() < 2) {
+        printf("FAIL: expected global + loopback, got %zu\n", targets.size());
         discovery.stop();
         return;
     }
 
-    // Every additional target is a /24 subnet broadcast: last octet .255, never
-    // loopback or link-local.
-    for (size_t i = 1; i < targets.size(); ++i) {
-        const uint32_t a = ntohl(targets[i].sin_addr.s_addr);
-        const uint32_t b0 = (a >> 24) & 0xFFu;
-        const uint32_t b1 = (a >> 16) & 0xFFu;
-        if ((a & 0xFFu) != 0xFFu) { printf("FAIL: target %zu is not a .255 address\n", i); discovery.stop(); return; }
-        if (b0 == 127u || (b0 == 169u && b1 == 254u)) { printf("FAIL: target %zu is loopback/link-local\n", i); discovery.stop(); return; }
-        if (targets[i].sin_port != htons(net::DISCOVERY_PORT)) { printf("FAIL: target %zu wrong port\n", i); discovery.stop(); return; }
+    // The global broadcast is always first; loopback is always present so a
+    // same-host client (and this suite) does not depend on broadcast delivery.
+    if (std::strcmp(targets[0].address, "255.255.255.255") != 0) {
+        printf("FAIL: first target is '%s', expected 255.255.255.255\n", targets[0].address);
+        discovery.stop();
+        return;
+    }
+    bool haveLoopback = false;
+    for (const auto& t : targets)
+        if (std::strcmp(t.address, "127.0.0.1") == 0) haveLoopback = true;
+    if (!haveLoopback) {
+        printf("FAIL: loopback target missing\n");
+        discovery.stop();
+        return;
+    }
+
+    // No target may be loopback-flagged unless it IS 127.0.0.1, and no target may
+    // be an APIPA/link-local address: probing 169.254.x.y reaches one host.
+    for (const auto& t : targets) {
+        const bool isLoop = std::strcmp(t.address, "127.0.0.1") == 0;
+        if (t.loopback != isLoop) {
+            printf("FAIL: target %s has loopback=%d\n", t.address, (int)t.loopback);
+            discovery.stop();
+            return;
+        }
+        if (std::strncmp(t.address, "169.254.", 8) == 0) {
+            printf("FAIL: target %s is link-local\n", t.address);
+            discovery.stop();
+            return;
+        }
     }
 
     // A probe must leave the socket at least once.
-    if (!discovery.send_request()) { printf("FAIL: send_request reported no send\n"); discovery.stop(); return; }
+    if (!discovery.send_request()) {
+        printf("FAIL: send_request (%s)\n", discovery.last_error().c_str());
+        discovery.stop();
+        return;
+    }
+    if (!discovery.probe_left_host()) {
+        printf("FAIL: probe_left_host() false after a successful send\n");
+        discovery.stop();
+        return;
+    }
 
-    const size_t targetCount = targets.size();   // stop() clears the vector
+    const size_t targetCount = targets.size();
     discovery.stop();
     pass_count++;
     printf("PASS (%zu target(s))\n", targetCount);
+}
+
+// The end-to-end case the shape test cannot see: a real server-mode discovery
+// answers a real client-mode probe, and the client records the server with the
+// right name/port/tail. Loopback is one of the targets, so this is deterministic
+// on one machine and does not depend on broadcast delivery.
+static void test_discovery_probe_reply_roundtrip() {
+    test_count++;
+    printf("  TEST discovery probe/reply roundtrip... ");
+
+    // A private discovery port: a real AngelServ on 27100 must not answer for us.
+    const uint16_t dport = 27177;
+    const uint16_t gamePort = 27099;
+
+    net::NetworkDiscovery server;
+    if (!server.init("Roundtrip", "9.9.9", gamePort, dport)) { printf("FAIL: server init\n"); return; }
+    if (!server.start()) {
+        printf("FAIL: server start (%s)\n", server.last_error().c_str());
+        return;
+    }
+    server.set_player_count(2, 8);
+    server.set_server_info(8081, "TestMap", true);
+
+    net::NetworkDiscovery client;
+    if (!client.init("Angels95", "0.2.1", 0, dport)) { printf("FAIL: client init\n"); server.stop(); return; }
+    if (!client.start()) {
+        printf("FAIL: client start (%s)\n", client.last_error().c_str());
+        server.stop();
+        return;
+    }
+    client.BeginScan(0.0);
+
+    std::vector<net::DiscoveredServer> found;
+    for (int i = 0; i < 200 && found.empty(); ++i) {
+        if (i % 5 == 0) client.send_request();
+        server.update();     // reads the probe, unicasts the reply back
+        client.update();     // reads the reply
+        client.poll_discovered(found);
+        if (found.empty())
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+
+    // The server is reachable through every local address its socket answers on
+    // (127.0.0.1, the LAN broadcast, each virtual adapter), so one machine can
+    // legitimately report several entries for the same server. Every entry must
+    // describe the SAME server.
+    if (found.empty()) {
+        printf("FAIL: no server discovered (%u probe(s) sent, %u send failure(s), %s)\n",
+               client.probes_sent(), client.send_failures(),
+               client.last_error().empty() ? "no error" : client.last_error().c_str());
+        server.stop();
+        client.stop();
+        return;
+    }
+    for (const auto& s : found) {
+        if (s.name != "Roundtrip" || s.version != "9.9.9" || s.port != gamePort ||
+            s.cur_players != 2 || s.max_players != 8) {
+            printf("FAIL: base fields (name='%s' ver='%s' port=%u %u/%u)\n",
+                   s.name.c_str(), s.version.c_str(), (unsigned)s.port,
+                   s.cur_players, s.max_players);
+            server.stop(); client.stop();
+            return;
+        }
+        if (s.map != "TestMap" || s.http_port != 8081 || !s.password) {
+            printf("FAIL: tail fields (map='%s' http=%u pw=%d)\n",
+                   s.map.c_str(), (unsigned)s.http_port, (int)s.password);
+            server.stop(); client.stop();
+            return;
+        }
+    }
+    if (client.replies_seen() < 1) { printf("FAIL: reply counter is 0\n"); server.stop(); client.stop(); return; }
+    if (client.TickScan(1.0, 5.0) != net::NetworkDiscovery::ScanState::Found) {
+        printf("FAIL: TickScan did not report Found\n");
+        server.stop(); client.stop();
+        return;
+    }
+
+    const size_t addresses = found.size();
+    server.stop();
+    client.stop();
+    pass_count++;
+    printf("PASS (%zu address(es) for one server)\n", addresses);
+}
+
+// A scan must END. "Scanning the LAN..." forever is how a silent failure looks
+// like a UI bug.
+static void test_discovery_scan_is_bounded() {
+    test_count++;
+    printf("  TEST discovery scan timeout... ");
+
+    net::NetworkDiscovery idle;
+    if (idle.TickScan(10.0, 5.0) != net::NetworkDiscovery::ScanState::Idle) {
+        printf("FAIL: an unstarted scan is not Idle\n");
+        return;
+    }
+
+    net::NetworkDiscovery c;
+    if (!c.init("Angels95", "test", 0, 27178)) { printf("FAIL: init\n"); return; }
+    if (!c.start()) { printf("FAIL: start (%s)\n", c.last_error().c_str()); return; }
+    c.BeginScan(100.0);
+    if (c.TickScan(100.0, 5.0) != net::NetworkDiscovery::ScanState::Scanning) {
+        printf("FAIL: not Scanning at t=0\n"); c.stop(); return;
+    }
+    if (c.TickScan(104.9, 5.0) != net::NetworkDiscovery::ScanState::Scanning) {
+        printf("FAIL: timed out before the deadline\n"); c.stop(); return;
+    }
+    if (c.TickScan(105.0, 5.0) != net::NetworkDiscovery::ScanState::TimedOut) {
+        printf("FAIL: no TimedOut at the deadline\n"); c.stop(); return;
+    }
+    // BeginScan resets the clock and the counters.
+    c.BeginScan(200.0);
+    if (c.TickScan(200.1, 5.0) != net::NetworkDiscovery::ScanState::Scanning) {
+        printf("FAIL: restart did not reset the clock\n"); c.stop(); return;
+    }
+    if (c.probes_sent() != 0 || c.replies_seen() != 0) {
+        printf("FAIL: counters survived BeginScan\n"); c.stop(); return;
+    }
+
+    c.stop();
+    pass_count++;
+    printf("PASS\n");
 }
 
 static void test_discovery_tail() {
@@ -1118,6 +1267,8 @@ int main() {
     test_world_change_without_spawn_tail();
     test_discovery_tail();
     test_discovery_broadcast_targets();
+    test_discovery_probe_reply_roundtrip();
+    test_discovery_scan_is_bounded();
     test_directed_message_attribution();
     test_player_state_payload_size();
     test_send_record_zeroes_tail();

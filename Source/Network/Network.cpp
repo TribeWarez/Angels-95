@@ -1,4 +1,5 @@
 #include "Network.hpp"
+#include "../Log.hpp"
 #include "../Version.hpp"
 #include <algorithm>
 #include <cctype>
@@ -48,13 +49,17 @@ static double now_monotonic_s() {
     return duration<double>(steady_clock::now().time_since_epoch()).count();
 }
 
-static void fd_set_nonblocking(int fd) {
+// Returns 0 on success, -1 on failure (callers that do not care may ignore it;
+// a socket that is NOT non-blocking makes update() block forever, so the
+// discovery path reports it).
+static int fd_set_nonblocking(int fd) {
 #ifdef _WIN32
     u_long mode = 1;
-    ioctlsocket(TO_SOCK(fd), FIONBIO, &mode);
+    return ioctlsocket(TO_SOCK(fd), FIONBIO, &mode) == 0 ? 0 : -1;
 #else
     int flags = fcntl(fd, F_GETFL, 0);
-    fcntl(fd, F_SETFL, flags | O_NONBLOCK);
+    if (flags < 0) return -1;
+    return fcntl(fd, F_SETFL, flags | O_NONBLOCK) == 0 ? 0 : -1;
 #endif
 }
 
@@ -995,127 +1000,229 @@ bool NetworkClient::send_message(const NetworkMessage& msg) {
 // NetworkDiscovery
 // ---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
+// Discovery diagnostics helpers
+// ---------------------------------------------------------------------------
+static std::string SocketErrorText(int code) {
+    char buf[160];
+#ifdef _WIN32
+    snprintf(buf, sizeof(buf), "WSA error %d", code);
+#else
+    // strerror_r's signature differs by libc, so use the GNU/BSD-agnostic path.
+    const char* s = std::strerror(code);
+    snprintf(buf, sizeof(buf), "%s (errno %d)", s ? s : "unknown", code);
+#endif
+    return std::string(buf);
+}
+
+static int LastSocketError() {
+#ifdef _WIN32
+    return WSAGetLastError();
+#else
+    return errno;
+#endif
+}
+
+// ---------------------------------------------------------------------------
 // Broadcast destinations
 // ---------------------------------------------------------------------------
 // 255.255.255.255 alone is not enough. Windows sends a global broadcast out of
-// ONE interface - whichever the routing table picks - so a VPN, a Hyper-V/WSL
-// adapter or a second NIC silently swallows it and the server is invisible on
-// the LAN even though it is listening on the right port.
+// ONE interface - whichever the routing table picks - so a VPN, Hyper-V/WSL or
+// a second NIC silently swallows it and the server is invisible on the LAN even
+// though it is listening on the right port (measured: the only reply came back
+// from the WSL adapter while the LAN was a different subnet).
 //
-// Each local IPv4 address therefore also gets its own subnet broadcast, which
-// the routing table delivers out of the MATCHING interface. The mask is assumed
-// /24: gethostname/getaddrinfo expose no prefix length, and a wrong guess is
-// harmless (the packet reaches one host instead of the subnet). Dependency-free
-// on purpose - GetAdaptersAddresses/GetIpAddrTable would need iphlpapi linked
-// into every target that links Network.cpp, including the test suites.
-static void CollectBroadcastTargets(std::vector<struct sockaddr_in>& out) {
-    out.clear();
+// The real per-interface broadcast address is used, NOT a /24 guess: Windows
+// exposes it through SIO_GET_INTERFACE_LIST (ws2_32, no iphlpapi dependency)
+// and POSIX through getifaddrs()/ifa_broadaddr. Loopback is always included so
+// a server on the SAME host is discoverable (and so the round-trip test does
+// not depend on broadcast delivery at all).
+static bool CollectDiscoveryTargets(
+    uint16_t port,
+    std::vector<struct sockaddr_in>& addrs,
+    std::vector<net::NetworkDiscovery::TargetInfo>& info,
+    std::string& err) {
+    addrs.clear();
+    info.clear();
+    err.clear();
 
-    struct sockaddr_in global;
-    memset(&global, 0, sizeof(global));
-    global.sin_family = AF_INET;
-    global.sin_addr.s_addr = INADDR_BROADCAST;
-    global.sin_port = htons(DISCOVERY_PORT);
-    out.push_back(global);
+    auto add = [&](uint32_t addr_be, const char* iface, bool loopback) {
+        for (const auto& a : addrs)
+            if (a.sin_addr.s_addr == addr_be) return;   // dedup
+        struct sockaddr_in s;
+        memset(&s, 0, sizeof(s));
+        s.sin_family = AF_INET;
+        s.sin_addr.s_addr = addr_be;
+        s.sin_port = htons(port);
+        addrs.push_back(s);
 
-    char host[256] = {0};
-    if (gethostname(host, sizeof(host) - 1) != 0) return;
+        net::NetworkDiscovery::TargetInfo t;
+        inet_ntop(AF_INET, &s.sin_addr, t.address, sizeof(t.address) - 1);
+        if (iface) {
+            std::strncpy(t.iface, iface, sizeof(t.iface) - 1);
+            t.iface[sizeof(t.iface) - 1] = '\0';
+        }
+        t.loopback = loopback;
+        info.push_back(t);
+    };
 
-    struct addrinfo hints;
-    memset(&hints, 0, sizeof(hints));
-    hints.ai_family = AF_INET;
-    struct addrinfo* res = nullptr;
-    if (getaddrinfo(host, nullptr, &hints, &res) != 0 || !res) return;
+    add(INADDR_BROADCAST, "global", false);
+    // INADDR_LOOPBACK is a HOST-order constant (0x7F000001): storing it raw in
+    // sin_addr on a little-endian machine yields 1.0.0.127 on the wire.
+    add(htonl(INADDR_LOOPBACK), "loopback", true);
 
-    for (struct addrinfo* it = res; it; it = it->ai_next) {
-        if (it->ai_family != AF_INET || !it->ai_addr || !it->ai_addrlen) continue;
-        const uint32_t a = ntohl(((struct sockaddr_in*)it->ai_addr)->sin_addr.s_addr);
-        const uint32_t b0 = (a >> 24) & 0xFFu;
-        const uint32_t b1 = (a >> 16) & 0xFFu;
-        // 127/8 loopback and 169.254/16 link-local are never a useful LAN target.
-        if (b0 == 127u || (b0 == 169u && b1 == 254u)) continue;
-        const uint32_t directed = (a & 0xFFFFFF00u) | 0xFFu;
-        if (directed == a) continue;   // already a .255 host, nothing to add
-
-        bool dup = false;
-        for (const auto& s : out)
-            if (s.sin_addr.s_addr == htonl(directed)) { dup = true; break; }
-        if (dup) continue;
-
-        struct sockaddr_in d;
-        memset(&d, 0, sizeof(d));
-        d.sin_family = AF_INET;
-        d.sin_addr.s_addr = htonl(directed);
-        d.sin_port = htons(DISCOVERY_PORT);
-        out.push_back(d);
+#ifdef _WIN32
+    SOCKET probe = socket(AF_INET, SOCK_DGRAM, 0);
+    if (probe == INVALID_SOCKET) {
+        err = "socket() for the interface list failed: " +
+              SocketErrorText(LastSocketError());
+        return false;
     }
-    freeaddrinfo(res);
+    INTERFACE_INFO list[32];
+    DWORD bytes = 0;
+    if (WSAIoctl(probe, SIO_GET_INTERFACE_LIST, nullptr, 0,
+                 list, sizeof(list), &bytes, nullptr, nullptr) != 0) {
+        err = "SIO_GET_INTERFACE_LIST failed: " + SocketErrorText(LastSocketError());
+        closesocket(probe);
+        return false;
+    }
+    closesocket(probe);
+    const int n = (int)(bytes / sizeof(INTERFACE_INFO));
+    for (int i = 0; i < n; ++i) {
+        if (!(list[i].iiFlags & IFF_UP)) continue;
+        if (list[i].iiFlags & IFF_LOOPBACK) continue;      // already added
+        if (!(list[i].iiFlags & IFF_BROADCAST)) continue;  // point-to-point
+        // Do NOT use iiBroadcastAddress: Windows fills it with 255.255.255.255
+        // for every adapter (measured), which is the very value that gets
+        // swallowed by the wrong interface. The netmask is real, so derive the
+        // directed broadcast from it: (addr & mask) | ~mask.
+        const uint32_t a = ntohl(list[i].iiAddress.AddressIn.sin_addr.s_addr);
+        const uint32_t m = ntohl(list[i].iiNetmask.AddressIn.sin_addr.s_addr);
+        if (m == 0) continue;
+        if (((a >> 16) & 0xFFFFu) == 0xA9FEu) continue;    // 169.254/16 APIPA
+        add(htonl((a & m) | ~m), "directed", false);
+    }
+#else
+    struct ifaddrs* head = nullptr;
+    if (getifaddrs(&head) != 0) {
+        err = "getifaddrs() failed: " + SocketErrorText(LastSocketError());
+        return false;
+    }
+    for (struct ifaddrs* p = head; p; p = p->ifa_next) {
+        if (!p->ifa_addr || p->ifa_addr->sa_family != AF_INET) continue;
+        if (!(p->ifa_flags & IFF_UP)) continue;
+        if (p->ifa_flags & IFF_LOOPBACK) continue;         // already added
+        const uint32_t a = ntohl(((struct sockaddr_in*)p->ifa_addr)->sin_addr.s_addr);
+        if (((a >> 16) & 0xFFFFu) == 0xA9FEu) continue;    // 169.254/16 APIPA
+        if (p->ifa_flags & IFF_BROADCAST && p->ifa_broadaddr) {
+            add(((struct sockaddr_in*)p->ifa_broadaddr)->sin_addr.s_addr,
+                p->ifa_name, false);
+        } else if (p->ifa_netmask) {
+            // No broadaddr: same derivation as Windows. (addr & mask) | ~mask.
+            const uint32_t m = ntohl(((struct sockaddr_in*)p->ifa_netmask)->sin_addr.s_addr);
+            if (m != 0) add(htonl((a & m) | ~m), p->ifa_name, false);
+        }
+    }
+    freeifaddrs(head);
+#endif
+    return true;
 }
+
 
 NetworkDiscovery::NetworkDiscovery() {}
 NetworkDiscovery::~NetworkDiscovery() { stop(); }
 
 bool NetworkDiscovery::init(const char* game_name, const char* game_version,
-                            uint16_t port) {
-    if (!winsock_init()) return false;
+                            uint16_t port, uint16_t discovery_port) {
+    if (!winsock_init()) {
+        m_last_error = "WSAStartup failed";
+        OZ_ERROR("Discovery: %s", m_last_error.c_str());
+        return false;
+    }
 
     m_game_name = game_name ? game_name : "Angels95";
     m_game_version = game_version ? game_version : oz::kBuildVersion;
     m_game_port = port;
+    m_discovery_port = discovery_port ? discovery_port : DISCOVERY_PORT;
     return true;
 }
 
 bool NetworkDiscovery::start() {
     if (m_running) return true;
+    m_last_error.clear();
 
     m_socket_fd = (int)socket(AF_INET, SOCK_DGRAM, 0);
     if (sock_fd_bad(m_socket_fd)) {
-        fprintf(stderr, "Discovery: socket creation failed\n");
+        m_last_error = "socket(): " + SocketErrorText(LastSocketError());
+        OZ_ERROR("Discovery: %s", m_last_error.c_str());
         return false;
     }
 
     int broadcast = 1;
-    setsockopt(TO_SOCK(m_socket_fd), SOL_SOCKET, SO_BROADCAST,
-               sock_set_opt(&broadcast, sizeof(broadcast)));
+    if (setsockopt(TO_SOCK(m_socket_fd), SOL_SOCKET, SO_BROADCAST,
+                   sock_set_opt(&broadcast, sizeof(broadcast))) != 0) {
+        m_last_error = "SO_BROADCAST: " + SocketErrorText(LastSocketError());
+        OZ_ERROR("Discovery: %s (probes cannot be broadcasts)", m_last_error.c_str());
+        close_sock(m_socket_fd);
+        m_socket_fd = -1;
+        return false;
+    }
 
+#ifndef _WIN32
+    // POSIX: allow a fast re-bind after a restart. On Windows this option lets a
+    // SECOND socket steal the same port silently, which is exactly the kind of
+    // hidden failure this class is supposed to surface - so it is not set
+    // there, and a second server's bind() fails loudly instead.
     int reuse = 1;
     setsockopt(TO_SOCK(m_socket_fd), SOL_SOCKET, SO_REUSEADDR,
                sock_set_opt(&reuse, sizeof(reuse)));
+#endif
 
     struct sockaddr_in bind_addr;
     memset(&bind_addr, 0, sizeof(bind_addr));
     bind_addr.sin_family = AF_INET;
     bind_addr.sin_addr.s_addr = INADDR_ANY;
-    // Server mode owns DISCOVERY_PORT; client mode binds an ephemeral port so
-    // unicast replies never contend with a server socket on the same host.
-    bind_addr.sin_port = htons(m_game_port != 0 ? DISCOVERY_PORT : 0);
-    bind(TO_SOCK(m_socket_fd), (struct sockaddr*)&bind_addr, sizeof(bind_addr));
-
-    memset(&m_broadcast_address, 0, sizeof(m_broadcast_address));
-    m_broadcast_address.sin_family = AF_INET;
-    m_broadcast_address.sin_addr.s_addr = INADDR_BROADCAST;
-    m_broadcast_address.sin_port = htons(DISCOVERY_PORT);
-
-    // Global broadcast plus one subnet-directed broadcast per local IPv4
-    // address, so a VPN/Hyper-V adapter cannot swallow the only probe.
-    CollectBroadcastTargets(m_broadcasts);
-    if (m_broadcasts.empty()) m_broadcasts.push_back(m_broadcast_address);
-    {
-        // One line per start: "the server is not visible on the LAN" has to be
-        // answerable from a log, not guessed at.
-        char line[512];
-        int used = snprintf(line, sizeof(line), "Discovery: broadcasting to");
-        for (size_t i = 0; i < m_broadcasts.size() &&
-                           used > 0 && used + 20 < (int)sizeof(line); ++i) {
-            char ip[32] = {0};
-            inet_ntop(AF_INET, &m_broadcasts[i].sin_addr, ip, sizeof(ip) - 1);
-            used += snprintf(line + used, sizeof(line) - used, " %s", ip);
-        }
-        fprintf(stderr, "%s\n", line);
+    // Server mode owns the discovery port; client mode binds an ephemeral port
+    // so unicast replies never contend with a server socket on the same host.
+    bind_addr.sin_port = htons(m_game_port != 0 ? m_discovery_port : 0);
+    if (bind(TO_SOCK(m_socket_fd), (struct sockaddr*)&bind_addr,
+             sizeof(bind_addr)) != 0) {
+        const int e = LastSocketError();
+        m_last_error = "bind UDP " + std::to_string(m_game_port != 0 ? m_discovery_port : 0) +
+                       ": " + SocketErrorText(e);
+        OZ_ERROR("Discovery: %s", m_last_error.c_str());
+        close_sock(m_socket_fd);
+        m_socket_fd = -1;
+        return false;
     }
 
-    fd_set_nonblocking(m_socket_fd);
+    // Global broadcast + loopback + the REAL per-interface broadcast address.
+    if (!CollectDiscoveryTargets(m_discovery_port, m_broadcasts, m_targets,
+                                 m_last_error)) {
+        // Not fatal: loopback and the global broadcast are already in the list.
+        OZ_WARN("Discovery: interface enumeration failed (%s); using the global "
+                "broadcast only", m_last_error.c_str());
+    }
+
+    // One line per start, naming every destination: "not visible on the LAN" has
+    // to be answerable from the log instead of guessed at.
+    {
+        std::string line = "Discovery: " +
+            std::string(m_game_port != 0 ? "server, bound UDP " : "client, bound ephemeral") +
+            (m_game_port != 0 ? std::to_string(m_discovery_port) : std::string()) +
+            ", targets:";
+        for (const auto& t : m_targets)
+            line += std::string(" ") + t.address +
+                    (t.iface[0] ? std::string("(") + t.iface + ")" : std::string());
+        OZ_INFO("%s", line.c_str());
+    }
+
+    if (fd_set_nonblocking(m_socket_fd) != 0) {
+        m_last_error = "non-blocking: " + SocketErrorText(LastSocketError());
+        OZ_WARN("Discovery: %s (the reader may block)", m_last_error.c_str());
+    }
+
     m_broadcast_warned = false;
+    m_partial_warned = false;
     m_running = true;
     return true;
 }
@@ -1124,6 +1231,7 @@ void NetworkDiscovery::stop() {
     if (!m_running) return;
     m_running = false;
     m_broadcasts.clear();
+    m_targets.clear();
     if (sock_fd_good(m_socket_fd)) {
         close_sock(m_socket_fd);
         m_socket_fd = -1;
@@ -1132,25 +1240,48 @@ void NetworkDiscovery::stop() {
 }
 
 bool NetworkDiscovery::send_request() {
-    if (sock_fd_bad(m_socket_fd)) {
-        start();
-    }
+    if (!m_running && !start()) return false;
 
     const char* magic = "OZDISCOVER";
     const size_t mlen = strlen(magic);
-    int sent = 0;
+    unsigned ok = 0, failed = 0;
+    int lastErr = 0;
     for (const auto& target : m_broadcasts) {
         if (sendto(TO_SOCK(m_socket_fd), sock_sendto_buf(magic, mlen), 0,
                    (struct sockaddr*)&target, sizeof(target)) ==
-            static_cast<ssize_t>(mlen))
-            ++sent;
+            static_cast<ssize_t>(mlen)) {
+            ++ok;
+        } else {
+            ++failed;
+            lastErr = LastSocketError();
+        }
     }
-    if (sent == 0 && !m_broadcasts.empty() && !m_broadcast_warned) {
-        m_broadcast_warned = true;
-        fprintf(stderr, "Discovery: no broadcast target accepted the probe "
-                        "(blocked by a firewall, or no route)\n");
+
+    m_probes_sent += ok;
+    m_send_failures += failed;
+    if (ok) m_probe_left_host = true;
+
+    if (ok == 0) {
+        // Every target refused. This is the "the server is invisible" case and
+        // it must say WHY, not fail silently.
+        m_last_error = "probe failed to all " + std::to_string(m_broadcasts.size()) +
+                       " target(s): " + SocketErrorText(lastErr);
+        if (!m_broadcast_warned) {
+            m_broadcast_warned = true;
+            OZ_WARN("Discovery: %s", m_last_error.c_str());
+        }
+        return false;
     }
-    return sent > 0;
+
+    // Partial failure is normal (a VPN-only adapter rejects a directed broadcast)
+    // but must still be visible once.
+    if (failed && !m_partial_warned) {
+        m_partial_warned = true;
+        OZ_INFO("Discovery: probe reached %u/%u target(s); %u failed (%s)",
+                ok, (unsigned)m_broadcasts.size(), failed,
+                SocketErrorText(lastErr).c_str());
+    }
+    return true;
 }
 
 bool NetworkDiscovery::parse_response(const char* response,
@@ -1260,14 +1391,21 @@ void NetworkDiscovery::handle_datagram(char* buf, size_t len, uint32_t sender_ad
             memset(&to, 0, sizeof(to));
             to.sin_family = AF_INET;
             to.sin_addr.s_addr = sender_addr;
-            to.sin_port = sender_port != 0 ? sender_port : htons(DISCOVERY_PORT);
-            sendto(TO_SOCK(m_socket_fd), sock_sendto_buf(reply, (size_t)rlen), 0,
-                   (struct sockaddr*)&to, sizeof(to));
+            to.sin_port = sender_port != 0 ? sender_port : htons(m_discovery_port);
+            if (sendto(TO_SOCK(m_socket_fd), sock_sendto_buf(reply, (size_t)rlen), 0,
+                       (struct sockaddr*)&to, sizeof(to)) != (ssize_t)rlen) {
+                OZ_WARN("Discovery: reply to a probe failed: %s",
+                        SocketErrorText(LastSocketError()).c_str());
+            }
         }
         return;
     }
 
     if (std::strncmp(buf, "OZRESPONSE", 10) == 0) {
+        // Client mode ONLY: a server must not record its own announce/reply (it
+        // probes its own targets, including loopback).
+        if (m_game_port != 0) return;
+        m_replies++;
         // Client mode: record the responder.
         DiscoveredServer entry;
         uint32_t cur = 0, max = 0;
@@ -1316,6 +1454,31 @@ void NetworkDiscovery::poll_discovered(std::vector<DiscoveredServer>& out) {
     out = m_discovered;
 }
 
+// ---------------------------------------------------------------------------
+// Client scan bookkeeping
+// ---------------------------------------------------------------------------
+// The UI used to show "Scanning the LAN..." forever, which is indistinguishable
+// from "nothing is out there". A scan now ends in Found or TimedOut, and the
+// caller can report how many addresses were probed and what went wrong.
+void NetworkDiscovery::BeginScan(double now) {
+    m_discovered.clear();
+    m_probes_sent = 0;
+    m_send_failures = 0;
+    m_replies = 0;
+    m_probe_left_host = false;
+    m_last_error.clear();
+    m_scan_start = now;
+    m_scan_started = true;
+}
+
+NetworkDiscovery::ScanState NetworkDiscovery::TickScan(double now,
+                                                      double timeout_seconds) {
+    if (!m_scan_started) return ScanState::Idle;
+    if (!m_discovered.empty()) return ScanState::Found;
+    if (now - m_scan_start >= timeout_seconds) return ScanState::TimedOut;
+    return ScanState::Scanning;
+}
+
 void NetworkDiscovery::update() {
     if (!m_running && sock_fd_bad(m_socket_fd)) return;
 
@@ -1340,28 +1503,41 @@ void NetworkDiscovery::update() {
     // Server mode only: periodic announce (also acts as a probe for peers).
     if (m_game_port == 0) return;
 
-    static double last_announce = 0;
     double now = now_seconds();
-    if (now - last_announce > 3.0) {
+    if (now - m_last_announce > 3.0) {
         char announce[160];
         int len = snprintf(announce, sizeof(announce),
                            "OZDISCOVER:%s:%s:%u:%u/%u",
                            m_game_name.c_str(), m_game_version.c_str(),
                            (unsigned)m_game_port,
                            m_current_players, m_max_players);
-        int sent = 0;
-        for (const auto& target : m_broadcasts) {
+        unsigned ok = 0, failed = 0;
+        int lastErr = 0;
+        for (size_t i = 0; i < m_broadcasts.size(); ++i) {
+            // Loopback is a PROBE target (same-host clients), not an announce
+            // target: a server announcing to itself is noise.
+            if (i < m_targets.size() && m_targets[i].loopback) continue;
             if (sendto(TO_SOCK(m_socket_fd), sock_sendto_buf(announce, (size_t)len), 0,
-                       (struct sockaddr*)&target, sizeof(target)) ==
-                static_cast<ssize_t>(len))
-                ++sent;
+                       (struct sockaddr*)&m_broadcasts[i], sizeof(m_broadcasts[i])) ==
+                static_cast<ssize_t>(len)) {
+                ++ok;
+            } else {
+                ++failed;
+                lastErr = LastSocketError();
+            }
         }
-        if (sent == 0 && !m_broadcasts.empty() && !m_broadcast_warned) {
+        if (ok == 0 && !m_broadcast_warned) {
             m_broadcast_warned = true;
-            fprintf(stderr, "Discovery: announce rejected by every target "
-                            "(blocked by a firewall, or no route)\n");
+            m_last_error = "announce rejected by every target: " +
+                           SocketErrorText(lastErr);
+            OZ_WARN("Discovery: %s (firewall or no route)", m_last_error.c_str());
+        } else if (failed && !m_partial_warned) {
+            m_partial_warned = true;
+            OZ_INFO("Discovery: announce reached %u/%u target(s); %u failed (%s)",
+                    ok, (unsigned)m_broadcasts.size() - 1, failed,
+                    SocketErrorText(lastErr).c_str());
         }
-        last_announce = now;
+        m_last_announce = now;
     }
 }
 

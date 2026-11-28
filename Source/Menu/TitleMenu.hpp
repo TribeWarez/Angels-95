@@ -421,6 +421,7 @@ private:
     std::vector<std::string> m_masters;
     master::InternetBrowser m_internet;
     net::NetworkDiscovery m_lanDiscovery;
+    net::NetworkDiscovery::ScanState m_lanState = net::NetworkDiscovery::ScanState::Idle;
     bool m_lanScanning = false;
     double m_lastLanProbe = 0.0;
     std::vector<net::DiscoveredServer> m_lanServers;
@@ -711,15 +712,32 @@ private:
     void LanStart() {
         if (!m_lanDiscovery.is_running())
             m_lanDiscovery.init("Angels95", "0.2.1", 0);
-        m_lanDiscovery.start();
+        if (!m_lanDiscovery.start()) {
+            // A dead discovery socket used to look exactly like "no servers".
+            OZ_WARN("LAN scan: discovery socket unavailable: %s",
+                    m_lanDiscovery.last_error().c_str());
+            m_lanScanning = false;
+            m_lanState = net::NetworkDiscovery::ScanState::TimedOut;
+            return;
+        }
+        m_lanDiscovery.BeginScan(GetTime());
+        m_lanState = net::NetworkDiscovery::ScanState::Scanning;
         m_lanDiscovery.send_request();
         m_lastLanProbe = GetTime();
         m_lanScanning = true;
+        {
+            std::string list;
+            for (const auto& t : m_lanDiscovery.targets())
+                list += std::string(" ") + t.address +
+                        (t.iface[0] ? std::string("(") + t.iface + ")" : std::string());
+            OZ_INFO("LAN scan: probing%s", list.c_str());
+        }
     }
 
     void LanStop() {
         if (m_lanDiscovery.is_running()) m_lanDiscovery.stop();
         m_lanScanning = false;
+        m_lanState = net::NetworkDiscovery::ScanState::Idle;
         m_lanServers.clear();
     }
 
@@ -732,6 +750,20 @@ private:
             m_lastLanProbe = now;
         }
         m_lanDiscovery.poll_discovered(m_lanServers);
+
+        // A scan ENDS. "Scanning..." forever is how a silent failure reads as a
+        // UI bug; five seconds without a reply is a definite empty result, and
+        // the counters say what was tried.
+        m_lanState = m_lanDiscovery.TickScan(now, 5.0);
+        if (m_lanState == net::NetworkDiscovery::ScanState::TimedOut) {
+            m_lanScanning = false;
+            OZ_INFO("LAN scan: no reply in 5s - %u probe(s) sent, %u send failure(s), "
+                    "%d target(s)%s%s",
+                    m_lanDiscovery.probes_sent(), m_lanDiscovery.send_failures(),
+                    (int)m_lanDiscovery.targets().size(),
+                    m_lanDiscovery.last_error().empty() ? "" : ", error: ",
+                    m_lanDiscovery.last_error().c_str());
+        }
     }
 
     void PumpNetwork() {
@@ -1744,16 +1776,39 @@ private:
         EndScissorMode();
 
         if (visibleRows.empty()) {
-            const char* msg;
-            if (m_filter.source == angelsmenu::ServerFilter::Lan)
-                msg = m_lanScanning ? "Scanning the LAN..." : "No LAN servers. Press Scan LAN.";
-            else if (m_filter.source == angelsmenu::ServerFilter::Favorites)
+            std::string msg;
+            if (m_filter.source == angelsmenu::ServerFilter::Lan) {
+                // Say what actually happened: still probing, found nothing after
+                // the timeout (and how much was tried), or a dead socket.
+                switch (m_lanState) {
+                    case net::NetworkDiscovery::ScanState::Scanning: {
+                        char buf[160];
+                        snprintf(buf, sizeof(buf),
+                                 "Scanning the LAN... (%d address%s probed)",
+                                 (int)m_lanDiscovery.targets().size(),
+                                 m_lanDiscovery.targets().size() == 1 ? "" : "es");
+                        msg = buf;
+                    } break;
+                    case net::NetworkDiscovery::ScanState::TimedOut:
+                        if (!m_lanDiscovery.last_error().empty())
+                            msg = "LAN scan failed: " + m_lanDiscovery.last_error();
+                        else
+                            msg = "No LAN servers answered in 5s. Check that the host "
+                                  "allows AngelServ through the Windows firewall, and "
+                                  "that both machines are on the same subnet.";
+                        break;
+                    default:
+                        msg = "No LAN servers. Press Scan LAN.";
+                        break;
+                }
+            } else if (m_filter.source == angelsmenu::ServerFilter::Favorites) {
                 msg = "No favourite servers in the current list.";
-            else
+            } else {
                 msg = m_internet.IsScanning() ? "Querying masters..." :
                       (!m_internet.HasResult() ? "Not scanned. Press Scan Internet."
                                                : "No servers match the filter.");
-            DrawText(msg, (int)(left.x + FS(10)), (int)(y + FS(10)), FS(11),
+            }
+            DrawText(msg.c_str(), (int)(left.x + FS(10)), (int)(y + FS(10)), FS(11),
                      (Color){150, 170, 190, 210});
         }
         if (!m_internet.Error().empty() &&

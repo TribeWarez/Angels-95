@@ -858,7 +858,10 @@ public:
 
     // Server mode: pass the game port (announces presence + answers probes).
     // Client mode: pass 0 (sends probes, collects OZRESPONSE replies).
-    bool init(const char* game_name, const char* game_version, uint16_t port);
+    // `discovery_port` defaults to DISCOVERY_PORT; tests pin an unusual one so a
+    // real server on the host cannot answer for the one under test.
+    bool init(const char* game_name, const char* game_version, uint16_t port,
+              uint16_t discovery_port = DISCOVERY_PORT);
     bool start();
     void stop();
     void update();
@@ -892,25 +895,55 @@ public:
 
     bool is_running() const { return m_running; }
 
-    // The broadcast destinations resolved by the last start(): the global
-    // 255.255.255.255 plus one subnet-directed address per local IPv4 interface.
-    // Exposed so tests/Network.test.cpp can assert the shape.
-    const std::vector<struct sockaddr_in>& broadcast_targets() const { return m_broadcasts; }
+    // ---- diagnostics ------------------------------------------------------
+    // A scan that finds nothing is a RESULT, not an endless "scanning..." state.
+    // Everything below exists so "I don't see the server" can be answered from
+    // the log or the UI instead of guessed at.
+    struct TargetInfo {
+        char address[32] = {0};   // "255.255.255.255", "127.0.0.1", "192.168.2.255"
+        char iface[32]   = {0};   // adapter name when the OS reports one
+        bool loopback    = false;
+    };
+    enum class ScanState { Idle, Scanning, Found, TimedOut };
+
+    const std::vector<TargetInfo>& targets() const { return m_targets; }
+    const std::string& last_error() const { return m_last_error; }
+    unsigned probes_sent()   const { return m_probes_sent; }
+    unsigned send_failures() const { return m_send_failures; }
+    unsigned replies_seen()  const { return m_replies; }
+    bool probe_left_host()   const { return m_probe_left_host; }
+    int      discovered_count() const { return (int)m_discovered.size(); }
+
+    // Client: start a scan. Clears results and counters; `now` is the caller's
+    // clock (GetTime in the menu) so TickScan uses the same one.
+    void BeginScan(double now);
+    // Client: what the UI should show. Ends in Found (something answered) or
+    // TimedOut (nothing did) instead of scanning forever.
+    ScanState TickScan(double now, double timeout_seconds = 5.0);
+    int found_count() const { return (int)m_discovered.size(); }
 
 private:
     void handle_datagram(char* buf, size_t len, uint32_t sender_addr, uint16_t sender_port);
 
     bool        m_winsock_initialized = false;
     int         m_socket_fd = -1;
-    struct sockaddr_in m_broadcast_address;
-    // Every destination a probe/announce goes to: 255.255.255.255 plus one
-    // subnet-directed broadcast per local IPv4 address. A single global
-    // broadcast leaves through ONE interface (Windows picks by routing table),
-    // so a VPN or Hyper-V/WSL adapter silently swallowed it and the server was
-    // invisible on the real LAN.
+    // Every destination a probe/announce goes to: the global broadcast, loopback
+    // and one REAL per-interface broadcast (SIO_GET_INTERFACE_LIST / getifaddrs -
+    // no /24 guess). Index i of m_broadcasts corresponds to index i of m_targets.
     std::vector<struct sockaddr_in> m_broadcasts;
+    std::vector<TargetInfo> m_targets;
+    std::string m_last_error;
+    unsigned    m_probes_sent = 0;
+    unsigned    m_send_failures = 0;
+    unsigned    m_replies = 0;
+    bool        m_probe_left_host = false;
     bool        m_broadcast_warned = false;
+    bool        m_partial_warned = false;
     bool        m_running = false;
+    uint16_t    m_discovery_port = DISCOVERY_PORT;
+    double      m_scan_start = 0.0;
+    bool        m_scan_started = false;
+    double      m_last_announce = 0.0;
     std::string m_game_name;
     std::string m_game_version;
     uint16_t    m_game_port = 0;
