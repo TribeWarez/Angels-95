@@ -1918,6 +1918,41 @@ static int test_server_refuses_empty_world_list() {
     PASS(); return 0; END_TEST();
 }
 
+static int test_spawn_grace_adopts_first_update() {
+    TEST("a server-side spawn lets the client's first position update through once");
+    GameState gs;
+    gs.init_worlds("GameData", {"Northwind_Refinery"});
+    CHECK(gs.get_world(0) != nullptr);
+
+    const uint32_t id = gs.add_player(5, "Grace");
+    ServerPlayer* p = gs.get_player(id);
+    CHECK(p != nullptr);
+    p->world_index = 0;
+
+    // What send_world_change()/respawn_dead_player() leave behind: a position the
+    // client may not have adopted, plus a short window.
+    p->position = {0.0f, 1.0f, 0.0f};
+    p->has_position = true;
+    p->position_grace_until = (double)time(nullptr) + 10.0;
+
+    // Far away: adopted instead of clamping the player out of every relay.
+    CHECK(gs.update_player_position(id, 150.0f, 2.0f, 74.0f, 0.0f, 0.0f));
+    CHECK_APROX(p->position.x, 150.0f, 0.001f);
+    CHECK(p->position_grace_until == 0.0);          // one shot only
+
+    // The next big jump is a real teleport again.
+    CHECK(!gs.update_player_position(id, 400.0f, 2.0f, 200.0f, 0.0f, 0.0f));
+    CHECK_APROX(p->position.x, 150.0f, 0.001f);
+
+    // And with no window the clamp behaves exactly as before.
+    p->position_grace_until = 0.0;
+    CHECK(!gs.update_player_position(id, 300.0f, 2.0f, 60.0f, 0.0f, 0.0f));
+
+    // Small moves are always fine.
+    CHECK(gs.update_player_position(id, 152.0f, 2.0f, 74.0f, 0.0f, 0.0f));
+    PASS(); return 0; END_TEST();
+}
+
 int main() {
     // Unbuffered: when a suite dies without a summary line, a piped stdout keeps
     // the last "TEST:" line in the log, which is what names the culprit (the
@@ -1968,6 +2003,7 @@ int main() {
     failures += test_eight_players_get_eight_spawns();
     failures += test_respawn_uses_a_chosen_pad();
     failures += test_server_refuses_empty_world_list();
+    failures += test_spawn_grace_adopts_first_update();
     failures += test_starting_mission_flag_roundtrip();
     failures += test_starting_mission_pins_frontier();
     // The integration test inits the real hierarchy (LightningEntityRegistry::

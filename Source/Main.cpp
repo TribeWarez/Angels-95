@@ -104,6 +104,11 @@ static struct InventoryClientBinder {
     }
 } g_inventoryClientBinder;
 int g_network_world_index = -1;
+// True until the first WORLD_CHANGE of a session has been acted on. The server's
+// spawn used to be applied only when the world actually changed, so a join into
+// an already-loaded world (the `--host` flow) silently kept the old position -
+// and the server's 25-unit teleport clamp then rejected every update.
+static bool g_joinSpawnPending = true;
 
 // The server's world list, as sent in the scene handshake. Kept so the portal path —
 // which knows a world by NAME, from an OZONE `portal <WorldName>` line — can turn that
@@ -1092,6 +1097,8 @@ ShowSpellbook = false;
     if (g_client.is_connected()) g_client.disconnect();
     g_network_enabled = false;
     g_network_world_index = -1;
+    g_joinSpawnPending = true;   // the server's spawn has not been applied yet this session
+    g_netJoinSpawnPending = false;
     g_serverWorldNames.clear();
     g_serverMissionName.clear();
     // UI overlays are Main.cpp statics, so the reset cannot live in Core.hpp.
@@ -1278,7 +1285,18 @@ ShowSpellbook = false;
                         g_portalSpawnPos = {sp.x, sp.y, sp.z};
                         g_portalTransitionPending = true;
                     }
+                    g_joinSpawnPending = false;   // consumed by the load path
                     SetSceneFlag = true;
+                } else if (g_joinSpawnPending && g_client.has_world_spawn()) {
+                    // The world is already loaded (the usual `--host` flow: play
+                    // the map, then host it), or a SCENE_UPDATE has a load queued
+                    // that would clobber a teleport made here. Either way, hand
+                    // the position to the main loop, which applies it after the
+                    // scene block - once per session.
+                    net::NetVec3 sp = g_client.world_spawn();
+                    g_netJoinSpawn = {sp.x, sp.y + PLAYER_EYE_HEIGHT, sp.z};
+                    g_netJoinSpawnPending = true;
+                    g_joinSpawnPending = false;
                 }
             }
         } else if (!accepted) {

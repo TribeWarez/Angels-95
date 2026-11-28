@@ -76,6 +76,11 @@ bool g_skipMenu = false;
 // UpdateEntities, consumed right after LoadWorld() repositions the player.
 bool g_portalTransitionPending = false;
 Vector3 g_portalSpawnPos = {0, 20, 0};
+// One-shot: the server told us where to stand on join and the world was already
+// loaded (or a SCENE_UPDATE has a load queued, which would clobber an immediate
+// teleport). Applied after the scene block, once.
+bool g_netJoinSpawnPending = false;
+Vector3 g_netJoinSpawn = {0, 20, 0};
 float g_portalCooldown = 0.0f;
 
 // Bidirectional portals: remember where we came from so a reverse portal can
@@ -2826,6 +2831,19 @@ if (inSkyZone)
             else g_returnPortalId = -1;
         }
         SetSceneFlag = false;
+    }
+
+    // The server's join spawn, applied AFTER any scene load this frame: a
+    // SCENE_UPDATE queues the load, and LoadWorld() places the player on the
+    // level's own playerstart, which would clobber an immediate teleport. Only
+    // the server's own pad may win, and only once per session.
+    if (g_netJoinSpawnPending)
+    {
+        AngelTechData.MainCamera.position = g_netJoinSpawn;
+        SnapCameraFeetToGround(AngelTechData.MainCamera);
+        g_netJoinSpawnPending = false;
+        OZ_INFO("Network: adopted the server spawn (%.1f, %.1f, %.1f)",
+                g_netJoinSpawn.x, g_netJoinSpawn.y, g_netJoinSpawn.z);
     }
 
     if (SetCameraFlag)

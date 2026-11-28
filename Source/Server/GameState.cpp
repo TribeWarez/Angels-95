@@ -697,7 +697,9 @@ ServerPlayer* GameState::get_player(uint32_t id) {
 // Choke point for ALL position updates (network handler, bots, cheats).
 // Returns false and does not apply the update if the player is unknown,
 // the inputs are malformed (NaN/Inf), or the move exceeds the per-update
-// teleport limit. First update from a player always establishes a baseline.
+// teleport limit. The first update always establishes a baseline, and the first
+// one after a SERVER-side placement is exempt from the clamp (see
+// ServerPlayer::position_grace_until).
 bool GameState::update_player_position(uint32_t id, float x, float y, float z,
                                        float yaw, float pitch) {
     ServerPlayer* p = get_player(id);
@@ -717,9 +719,33 @@ bool GameState::update_player_position(uint32_t id, float x, float y, float z,
         float dz = fabsf(z - p->position.z);
         if (dx > kMaxMovePerUpdate || dy > kMaxMovePerUpdate ||
             dz > kMaxMovePerUpdate) {
-            OZ_WARN("update_player_position(id=%u): teleport delta (%.1f,%.1f,%.1f) dropped",
-                    id, dx, dy, dz);
-            return false;
+            // A placement the SERVER made is not a cheat: the client may not have
+            // adopted the spawn (it only applies one when it loads a new world),
+            // and rejecting every subsequent update wedged the player out of
+            // everyone's view. Adopt the client's position once, as the new
+            // baseline, inside a short window - and if the disagreement persists
+            // past that window, resynchronise instead of rejecting forever.
+            const double now = (double)time(nullptr);
+            constexpr int kMaxConsecutiveRejects = 30;
+            if (now < p->position_grace_until) {
+                OZ_INFO("update_player_position(id=%u): adopting the client position "
+                        "after a server-side spawn (delta %.1f,%.1f,%.1f)",
+                        id, dx, dy, dz);
+                p->position_grace_until = 0.0;
+                p->position_rejects = 0;
+            } else if (++p->position_rejects >= kMaxConsecutiveRejects) {
+                OZ_WARN("update_player_position(id=%u): %d consecutive rejects - "
+                        "resyncing to the client position (delta %.1f,%.1f,%.1f). "
+                        "Relaying was stopped for this player until now.",
+                        id, p->position_rejects, dx, dy, dz);
+                p->position_rejects = 0;
+            } else {
+                OZ_WARN("update_player_position(id=%u): teleport delta (%.1f,%.1f,%.1f) dropped",
+                        id, dx, dy, dz);
+                return false;
+            }
+        } else {
+            p->position_rejects = 0;
         }
     }
 
@@ -1262,11 +1288,15 @@ bool GameState::respawn_dead_player(ServerPlayer& player) {
         player.yaw = spawn.yaw * 0.017453292519943295f;
         player.pitch = 0.0f;
         player.has_position = true;
+        // Same rule as the join path: the client follows the teleport, but if it
+        // misses it the first update must not be clamped forever.
+        player.position_grace_until = (double)time(nullptr) + 10.0;
     } else if (ws->has_spawn) {
         player.position = {ws->spawn_x, ws->spawn_y, ws->spawn_z};
         player.yaw = 0.0f;
         player.pitch = 0.0f;
         player.has_position = true;
+        player.position_grace_until = (double)time(nullptr) + 10.0;
     }
     player.dead = false;
     player.respawn_at = 0.0;

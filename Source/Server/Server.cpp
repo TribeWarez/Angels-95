@@ -253,7 +253,8 @@ static void send_player_profile_to(const net::NetworkPlayer& target, const Serve
     g_game_server->send_message(target, msg);
 }
 
-static void send_world_change(net::NetworkPlayer& player, int world_index, bool accepted) {    net::WorldChangeData wcd{};
+static void send_world_change(net::NetworkPlayer& player, int world_index, bool accepted,
+                              bool place = false) {    net::WorldChangeData wcd{};
     wcd.world_index = world_index;
     wcd.accepted = accepted ? 1 : 0;
     wcd.spawnX = 0.0f;
@@ -263,25 +264,39 @@ static void send_world_change(net::NetworkPlayer& player, int world_index, bool 
     // origin, plus the mission this world implements (co-op narrative beats; see
     // WorldChangeData::mission).
     //
-    // The spawn is PER PLAYER now: choose_spawn avoids pads other living players
-    // are standing on, so eight players in an eight-pad deathmatch map land on
-    // eight different tiles. The server's own copy is moved here too, because
-    // that is what makes the NEXT joiner's occupancy test correct.
+    // `place` is what separates a PLACEMENT from a RE-ANSWER. A re-sync for the
+    // world the player is already in (a repeated REQUEST_WORLD, the auth replay
+    // that fires on_player_join twice) must NOT re-roll the pad: doing so moved
+    // the server's copy to a different pad while the client, which only adopts a
+    // spawn once per session, stayed put - 146 units apart, so every position
+    // update was clamped and the player was invisible to everyone.
     if (world_index >= 0 && world_index < g_game_state.world_count()) {
         const auto& ws = g_game_state.worlds()[(size_t)world_index];
+        ServerPlayer* sp = g_game_state.get_player(player.id);
         oz::spawn::Point spawn;
-        if (accepted &&
+        if (accepted && place &&
             g_game_state.choose_spawn(world_index, player.id, spawn)) {
             wcd.spawnX = spawn.x;
             wcd.spawnY = spawn.y;
             wcd.spawnZ = spawn.z;
-            if (ServerPlayer* sp = g_game_state.get_player(player.id)) {
+            if (sp) {
                 sp->world_index = world_index;
                 sp->position = NetVec3{spawn.x, spawn.y, spawn.z};
                 sp->yaw = spawn.yaw * 0.017453292519943295f;
                 sp->pitch = 0.0f;
                 sp->has_position = true;
+                sp->position_rejects = 0;
+                // The client is only told to load this world if it was not
+                // already there; when it is, it will not adopt this spawn and its
+                // first update will be far away. Let that one through (see
+                // update_player_position's grace window).
+                sp->position_grace_until = (double)time(nullptr) + 10.0;
             }
+        } else if (sp && sp->has_position) {
+            // Re-answer / refusal: tell the truth about where they are.
+            wcd.spawnX = sp->position.x;
+            wcd.spawnY = sp->position.y;
+            wcd.spawnZ = sp->position.z;
         } else if (ws.has_spawn) {
             wcd.spawnX = ws.spawn_x;
             wcd.spawnY = ws.spawn_y;
@@ -385,6 +400,10 @@ static void on_player_join(net::NetworkPlayer& player) {
     // first LoadWorld, WORLD_CHANGE is its authoritative view.
     ServerPlayer* sp = joined;
     const int wi = sp ? sp->world_index : 0;
+    // Place only on the FIRST join. The auth handshake can call this twice for
+    // the same id, and a second placement re-rolls the pad - the client adopts a
+    // spawn once per session, so it would stay put while the server moved.
+    const bool first_placement = (sp == nullptr) || !sp->has_position;
 
     // Cosmetic profile: the auth payload's modelPath is a roster id (legacy
     // clients may still send a path). Sanitize it before it reaches a client;
@@ -412,7 +431,7 @@ static void on_player_join(net::NetworkPlayer& player) {
     // that is scoped to it. Order matters: the client derives its own world index
     // from this message, and a pickup for world N arriving before the client knows
     // it is in world N is filtered out by the pickup draw path.
-    send_world_change(player, wi, /*accepted=*/true);
+    send_world_change(player, wi, /*accepted=*/true, /*place=*/first_placement);
 
     send_pickup_snapshot(player, wi);
 
@@ -772,10 +791,11 @@ static void on_server_message(const net::NetworkMessage& msg,
             }
 
             // Already there: still answer, so a client that re-requests after a lost
-            // datagram converges instead of waiting.
+            // datagram converges instead of waiting. NOT a placement: re-rolling
+            // the pad here moved the server's copy while the client stayed put.
             if (sp->world_index == want) {
                 send_world_change(const_cast<net::NetworkPlayer&>(sender), want,
-                                  /*accepted=*/true);
+                                  /*accepted=*/true, /*place=*/false);
                 break;
             }
 
@@ -802,7 +822,7 @@ static void on_server_message(const net::NetworkMessage& msg,
                         other->world_index = want;
                         other->position = NetVec3{ 0.0f, 0.0f, 0.0f };
                         send_world_change(const_cast<net::NetworkPlayer&>(np), want,
-                                          /*accepted=*/true);
+                                          /*accepted=*/true, /*place=*/true);
                         send_pickup_snapshot(np, want);
                     }
                 }
@@ -820,7 +840,7 @@ static void on_server_message(const net::NetworkMessage& msg,
 
             OZ_INFO("Player %u moved world %d -> %d", sender.id, previous, want);
             send_world_change(const_cast<net::NetworkPlayer&>(sender), want,
-                              /*accepted=*/true);
+                              /*accepted=*/true, /*place=*/true);
             // The pickup snapshot is scoped to the player's world, so it must be
             // re-sent after the move — otherwise the new world arrives empty and
             // PickupPawns has nothing to draw until the 15 s resync.

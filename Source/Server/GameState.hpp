@@ -57,6 +57,18 @@ struct ServerPlayer {
     int world_index = 0;
     double last_seen;
     bool has_position = false;           // first validated PLAYER_UPDATE received
+    // Grace deadline for the teleport clamp. Set when the SERVER places the
+    // player (join / world change / respawn) so the first update after it is
+    // adopted as the new baseline instead of being rejected. Without it a client
+    // that did not adopt the server's spawn (e.g. the world was already loaded)
+    // was clamped forever: every update rejected, nothing relayed, so the player
+    // was invisible to everyone and remote_players() stayed empty.
+    double position_grace_until = 0.0;
+    // Consecutive rejected updates. A client that keeps disagreeing with the
+    // server's copy (a missed teleport, a spawn it never adopted) must be
+    // RESYNCHRONISED rather than blackholed: every rejected update is also a
+    // relay the other players never see, which reads as an invisible player.
+    int position_rejects = 0;
 
     bool connected = false;
     int health_ticks = 0; // for regen
