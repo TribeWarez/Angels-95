@@ -20,6 +20,7 @@
 // ---------------------------------------------------------------------------
 
 #include "raylib.h"
+#include "SpatialAudio.hpp"
 #include "../World/ZoneManager.hpp"
 
 #include <string>
@@ -153,6 +154,29 @@ public:
     // handles stay reserved for UI/menu audio that has no .ozls owner.
     bool PlayStatSound(const std::string& path, float volume = 1.0f, float pitch = 1.0f);
 
+    // --- 3D one-shots (other players' gunshots / footsteps) ----------------
+    //
+    // raylib's `Sound` is non-positional, so "3D" here is synthesised: distance
+    // attenuation plus a stereo pan against the listener. The listener is set
+    // once per frame by the host (`SetListener3D`) rather than passed on every
+    // call, because the network layer that raises these has no camera.
+    void SetListener3D(Vector3 position, Vector3 right);
+
+    // `maxDistance` is where the sound becomes inaudible (<= 0 disables the
+    // call). Gain falls off quadratically to zero there, so there is no pop at
+    // the edge. Pan is the source's projection onto the listener's right
+    // vector, faded in over the first few units, so a source at the listener's
+    // feet does not slam into one ear.
+    //
+    // A 3D play NEVER reuses the shared PlayStatSound handle. That handle is
+    // also what the LOCAL player's weapon fires through, and PlaySound() on a
+    // busy handle restarts it - so panning a distant shot would cut the local
+    // player's own shot and replace it with someone else's, panned. Each path
+    // instead gets a small pool of LoadSoundAlias voices (shared sample data,
+    // independent playback state).
+    bool PlayStatSound3D(const std::string& path, Vector3 position,
+                         float maxDistance, float volume = 1.0f, float pitch = 1.0f);
+
     // Looping player addressed by key, so unrelated loops cannot stop each
     // other. The weapon view-model and the player footstep loop both need
     // this: StartWalkLoop/StopWalkLoop used to fight over a single global
@@ -213,6 +237,30 @@ private:
         float idle = 0.0f;
     };
     std::unordered_map<std::string, ScriptSound> m_scriptSounds;
+
+    // Base handle for a script/stat sound path, loading it on first use and
+    // refreshing its idle timer. nullptr when the asset is missing (warned once).
+    Sound* ScriptSoundHandle(const std::string& path);
+
+    // One alias voice of a path's 3D pool. Aliases share the base handle's
+    // sample data but have independent volume/pan/playback state.
+    struct Voice3D {
+        Sound sound;
+        float idle = 0.0f;
+    };
+    // Keyed by asset path. Bounded: 4 voices per path, and a path with no voice
+    // alive for kVoice3DIdle seconds is dropped entirely (with its aliases).
+    std::unordered_map<std::string, std::vector<Voice3D>> m_voices3D;
+    static constexpr int   kVoices3DPerPath = 4;
+    static constexpr float kVoice3DIdle     = 20.0f;
+    void PruneVoices3D(float dt);
+
+    // Listener for PlayStatSound3D. `m_listenerSet` stays false until the host
+    // supplies a camera, so a 3D call before the first frame is simply silent
+    // rather than panned against an arbitrary origin.
+    Vector3 m_listenerPos{0.0f, 0.0f, 0.0f};
+    Vector3 m_listenerRight{1.0f, 0.0f, 0.0f};
+    bool    m_listenerSet = false;
 
     // Data-driven loop slots (walk/run footsteps, weapon view-model loops).
     // Keyed rather than singular so one loop cannot stop another.

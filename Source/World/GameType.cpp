@@ -114,6 +114,23 @@ const std::vector<GameType>& AllGameTypes() {
     return kAll;
 }
 
+// The arena modes. ETHERAL_MATCH is the old id for Deathmatch and
+// ANGEL_TEAM_GAME / CAPTURE_THE_ORB the old ids for TDM / CTF (see the enum
+// comments), so both spellings of each mode must answer true - a level authored
+// with the legacy id is still a deathmatch.
+bool IsDeathmatchFamily(GameType t) {
+    switch (t) {
+        case GameType::DEATHMATCH:
+        case GameType::ETHERAL_MATCH:
+        case GameType::ANGEL_TEAM_GAME:
+        case GameType::CTF:
+        case GameType::CAPTURE_THE_ORB:
+            return true;
+        default:
+            return false;
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Match rules
 // ---------------------------------------------------------------------------

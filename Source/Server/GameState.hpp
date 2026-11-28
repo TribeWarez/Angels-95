@@ -51,6 +51,11 @@ struct ServerPlayer {
     int inventory[5] = {0, 0, 0, 0, 0};  // indices 0-4 match Objects 1-5
     int ammo = 0;                        // shared ammo pool (refilled by AMMO pickups)
     int score = 0;                       // match score (server-owned, from register_kill)
+    // Arena scoreboard totals. Kill and death counters are shown on the
+    // scoreboard; they are independent of `score`, which is what the mode's win
+    // condition watches.
+    uint32_t kills = 0;
+    uint32_t deaths = 0;
     // Defense score fed to oz::MitigateDamage. Mirrors the client's
     // LightningEntityManager::GetPlayerDefense() sum of equipped `defense`.
     float armor = 0.0f;
@@ -494,6 +499,14 @@ public:
     using PlayerStateFn = std::function<void(const ServerPlayer&, PlayerStateEvent, int damage)>;
     void set_on_player_state(PlayerStateFn fn) { m_onPlayerState = std::move(fn); }
 
+    // A projectile hit a PLAYER: `pos`/`dir` are the impact point and the shot's
+    // travel direction (engine space). The server decides who needs the effect
+    // (the attacker plus everyone near the impact); GameState only reports it,
+    // because the fan-out needs the socket.
+    using PlayerHitFn = std::function<void(const ServerPlayer& victim, uint32_t attacker,
+                                           const NetVec3& pos, const NetVec3& dir, int damage)>;
+    void set_on_player_hit(PlayerHitFn fn) { m_onPlayerHit = std::move(fn); }
+
     // Advance a world objective (COOP). Returns true if progress changed.
     bool AdvanceObjective(WorldState& ws, const std::string& id, int delta);
     // Advance every objective of a given type (kill / collect). A non-empty
@@ -627,6 +640,8 @@ private:
     std::vector<RespawnedPickupInfo> m_respawned_this_tick;
     // Set by the server (see set_on_player_state); may be empty in tests.
     PlayerStateFn m_onPlayerState;
+    // Set by the server (see set_on_player_hit); empty = no hit FX.
+    PlayerHitFn m_onPlayerHit;
 
     // `--mission <name>`: mark every world BEFORE the pinned starting mission
     // in the mission graph as mission_skipped. Runs at the end of init_worlds

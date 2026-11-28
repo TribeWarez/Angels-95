@@ -68,6 +68,23 @@ public:
     void PlayWalkLoop(bool sprinting);
     void StopWalkLoop();
 
+    // --- remote presence: footstep events ---------------------------------
+    //
+    // The LOCAL footstep sound is a continuous loop (PlayWalkLoop) and has no
+    // step phase at all, so there is nothing to transmit from it. This owns a
+    // separate stride accumulator and fires the injected sink once per step, so
+    // the other players hear individual footsteps placed in 3D instead of a
+    // silent avatar. The sink is injected by the host (Main.cpp) because this
+    // class deliberately owns no engine globals.
+    using FootstepFn = std::function<void(bool sprinting, float x, float y, float z)>;
+    void set_on_footstep(FootstepFn fn) { m_onFootstep = std::move(fn); }
+
+    // Advance the stride and fire the sink once per step. Call EVERY frame with
+    // the horizontal speed; `onGround == false` and a standing player both reset
+    // the phase, so a jump cannot land a step in mid-air.
+    void UpdateFootsteps(float dt, float speed, bool onGround, bool sprinting,
+                         const Camera3D& cam);
+
     // Draws the "3 deaths" game-over overlay. Returns true when the overlay is
     // shown (caller should EndDrawing + continue). `restartWorld` re-loads the
     // world on Restart.
@@ -79,4 +96,6 @@ public:
 private:
     PlayerController() = default;
     double m_moveAccumulator = 0.0;
+    FootstepFn m_onFootstep;
+    float m_stepPhase = 0.0f;
 };

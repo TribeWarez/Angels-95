@@ -1953,6 +1953,51 @@ static int test_spawn_grace_adopts_first_update() {
     PASS(); return 0; END_TEST();
 }
 
+static int test_kill_and_death_counters() {
+    TEST("kill/death counters feed the scoreboard (killer +1 kill, victim +1 death)");
+    GameState gs;
+    // A deathmatch world: register_kill only scores in arena modes.
+    gs.init_worlds("GameData", {"Northwind_Refinery"});
+    WorldState* ws = gs.get_world(0);
+    CHECK(ws != nullptr);
+    CHECK(oz::gametype::IsDeathmatchFamily(ws->gameTypeInfo.id));
+
+    const uint32_t killerId = gs.add_player(1, "Killer");
+    const uint32_t victimId = gs.add_player(2, "Victim");
+    ServerPlayer* killer = gs.get_player(killerId);
+    ServerPlayer* victim = gs.get_player(victimId);
+    CHECK(killer != nullptr && victim != nullptr);
+    killer->world_index = 0;
+    victim->world_index = 0;
+    victim->health = 10.0f;
+    victim->max_health = 100.0f;
+
+    const int scoreBefore = killer->score;
+    gs.damage_player(*victim, 50, killerId, oz::gametype::DamageSource::PLAYER);
+
+    CHECK(victim->dead);
+    CHECK_EQ(victim->deaths, 1u);          // the scoreboard's D column
+    CHECK_EQ(killer->kills, 1u);           // the K column
+    CHECK(killer->score > scoreBefore);
+
+    // A second hit on a dead player changes nothing (damage_player early-outs).
+    gs.damage_player(*victim, 50, killerId, oz::gametype::DamageSource::PLAYER);
+    CHECK_EQ(victim->deaths, 1u);
+    CHECK_EQ(killer->kills, 1u);
+
+    // Suicide: a death, no kill credit for anyone.
+    ServerPlayer* reckless = gs.get_player(gs.add_player(3, "Reckless"));
+    CHECK(reckless != nullptr);
+    reckless->world_index = 0;
+    reckless->health = 5.0f;
+    const uint32_t killsBefore = reckless->kills;
+    gs.damage_player(*reckless, 50, reckless->id, oz::gametype::DamageSource::PLAYER);
+    CHECK(reckless->dead);
+    CHECK_EQ(reckless->deaths, 1u);
+    CHECK_EQ(reckless->kills, killsBefore);
+    PASS(); return 0; END_TEST();
+}
+
 int main() {
     // Unbuffered: when a suite dies without a summary line, a piped stdout keeps
     // the last "TEST:" line in the log, which is what names the culprit (the
@@ -2004,6 +2049,7 @@ int main() {
     failures += test_respawn_uses_a_chosen_pad();
     failures += test_server_refuses_empty_world_list();
     failures += test_spawn_grace_adopts_first_update();
+    failures += test_kill_and_death_counters();
     failures += test_starting_mission_flag_roundtrip();
     failures += test_starting_mission_pins_frontier();
     // The integration test inits the real hierarchy (LightningEntityRegistry::

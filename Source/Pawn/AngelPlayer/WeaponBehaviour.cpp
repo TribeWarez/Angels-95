@@ -157,6 +157,19 @@ void WeaponBehaviour::FireWeapon(Camera3D& cam) {
                 origin.x, origin.y, origin.z,
                 forward.x, forward.y, forward.z,
                 1, volleyDamage);
+
+            // Gunshot audio for everyone else. Sent SEPARATELY from the trigger
+            // because PLAYER_ACTION is about the projectile (and a melee swing
+            // sends none at all), while this is about the sound: the other
+            // clients cannot derive it - only this client knows the trigger broke
+            // and which weapon def fired. The DEF NAME travels, not the path, so
+            // each peer resolves the same authored fire_sound and the same
+            // fallback, and an over-long/odd field cannot make them load a file
+            // of the sender's choosing.
+            EntityInstance* firing = LightningEntityManager::Instance().SelectedEntity();
+            m_client->send_player_sound(
+                net::PLAYER_SOUND_FIRE, origin.x, origin.y, origin.z,
+                (firing && firing->def) ? firing->def->name.c_str() : nullptr);
         }
     }
 }

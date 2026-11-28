@@ -102,6 +102,8 @@ const char* message_type_string(MessageType type) {
         case MessageType::PARTY_STATE:      return "PARTY_STATE";
 case MessageType::REQUEST_CHUNK:    return "REQUEST_CHUNK";
         case MessageType::WEAPON_AMMO:      return "WEAPON_AMMO";
+        case MessageType::PLAYER_HIT:       return "PLAYER_HIT";
+        case MessageType::PLAYER_SOUND:     return "PLAYER_SOUND";
         case MessageType::SERVER_CHALLENGE: return "SERVER_CHALLENGE";
         case MessageType::CLIENT_AUTH:      return "CLIENT_AUTH";
         default: return "UNKNOWN";

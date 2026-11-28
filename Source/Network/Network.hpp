@@ -176,6 +176,25 @@ enum class MessageType : uint32_t {
     // definition (an older client hits `default` and ignores it), so
     // PROTOCOL_VERSION stays at 2 - the same reasoning as SCORE_STATE.
     PLAYER_STATE = 34,
+    // Server -> client(s): a projectile hit a PLAYER. Sent to the attacker and to
+    // every client near the impact, so the blood/impact FX is visible to the
+    // shooter AND to spectators. NPC hits only ever draw on the shooter's own
+    // client, so a PvP hit had no feedback anywhere. Additive: no
+    // PROTOCOL_VERSION bump (same reasoning as PLAYER_PROFILE / PLAYER_STATE).
+    PLAYER_HIT = 35,
+    // Server -> client(s): a one-shot sound another player made (gunshot,
+    // footstep), with the position it came from so the receiver can place it in
+    // 3D - distance attenuation plus a stereo pan - against its own camera.
+    // Gunshots cannot be derived locally (only the shooter knows the trigger
+    // broke and which weapon def fired); footsteps ride the same message so a
+    // remote player's stride is audible instead of silent.
+    //
+    // The ASSET PATH never travels: the payload names a def and the receiving
+    // client resolves the sound from its own copy of the content, so an older or
+    // differently-packed client still agrees, and a hostile client cannot make
+    // its peers load an arbitrary file. Additive MessageType: no
+    // PROTOCOL_VERSION bump.
+    PLAYER_SOUND = 36,
 };
 
 // Melee stamina: the server keeps its own pool per player so a swinging client
@@ -634,10 +653,83 @@ struct ScoreStateData {
     uint8_t  matchOver;
 };
 
+// Optional tail on SCORE_STATE: the scoreboard's own columns. Servers that do
+// not fill it (and clients that predate it) keep the base record, so this is the
+// usual additive-tail shape and NOT a PROTOCOL_VERSION bump. A client must gate
+// on `msg.size >= kScoreStateSizeWithTotals` before reading name/kills/deaths,
+// exactly like WorldChangeData's spawn/mission tails.
+//
+// The wire layout is `ScoreStateData` followed immediately by `ScoreStateTotals`
+// (built by memcpy in Server.cpp), NOT one struct: the base has tail padding, so
+// a combined struct's field offset depends on the compiler while the reader
+// slices by sizeof(ScoreStateData). Keep the two sizes explicit.
+constexpr size_t kScoreStateSizeBase = sizeof(ScoreStateData);
+
+struct ScoreStateTotals {
+    char     name[24];      // display name; "" when the server does not send it
+    uint16_t kills;
+    uint16_t deaths;
+};
+constexpr size_t kScoreStateSizeWithTotals = kScoreStateSizeBase + sizeof(ScoreStateTotals);
+
 struct CommandData {
     char cmd[64];
     char args[256];
 };
+
+// S->C: one player-on-player projectile hit. `x,y,z` is the projectile's impact
+// point and `dir_*` the OUTWARD normal there (the shot's travel reversed, the
+// same vector the local NPC-hit path computes as normalize(-velocity)), so the
+// receiver sprays the impact/blood with the exact calls an NPC hit uses. The
+// client draws it gated on the Gore setting.
+struct PlayerHitData {
+    uint32_t victim_id;
+    uint32_t attacker_id;   // UINT32_MAX when nothing owns the shot
+    float    x, y, z;
+    float    dir_x, dir_y, dir_z;
+    int32_t  damage;
+};
+
+// Kind of a PLAYER_SOUND event. The sound itself is resolved on the receiving
+// client from the DEF named in the payload, so the wire carries no asset path.
+enum PlayerSoundKind : uint8_t {
+    PLAYER_SOUND_FIRE      = 0,   // def = weapon def -> fire_sound / _volume / _pitch
+    PLAYER_SOUND_STEP_WALK = 1,   // def = ""       -> Player walk_sound
+    PLAYER_SOUND_STEP_RUN  = 2,   // def = ""       -> Player run_sound
+};
+constexpr int kPlayerSoundKindCount = 3;
+
+// C->S: the sender made a sound at (x,y,z); the server overwrites player_id.
+// S->C: relayed to the other players in the SAME WORLD. `def` is a def NAME
+// (not a path) and is validated by the server: printable, no separators, and
+// shorter than the field.
+struct PlayerSoundData {
+    uint32_t player_id;
+    uint8_t  kind;          // PlayerSoundKind
+    uint8_t  reserved[3];
+    float    x, y, z;       // engine space (Y up)
+    char     def[32];
+};
+constexpr size_t kPlayerSoundDefMax = sizeof(PlayerSoundData::def);
+
+// Is `def` usable as a def NAME? Printable ASCII, no path separators and no
+// drive/URL colon, and short enough to fit `maxLen` (NUL included). An EMPTY
+// name is valid: it means "the Player def" (footsteps).
+//
+// This is the trust boundary between what a client claims and what its peers
+// resolve against their own content, so it lives next to the payload it guards
+// and is unit-tested, instead of being an inline loop in one handler.
+inline bool IsDefNameToken(const char* def, size_t maxLen) {
+    if (!def) return false;
+    size_t n = 0;
+    for (const char* c = def; *c; ++c, ++n) {
+        if (n + 1 >= maxLen) return false;          // would need truncation
+        const unsigned char u = (unsigned char)*c;
+        if (u < 0x20 || u == 0x7F) return false;    // control characters
+        if (*c == '/' || *c == '\\' || *c == ':') return false;
+    }
+    return true;
+}
 
 struct SceneUpdateData {
     uint32_t data_size;

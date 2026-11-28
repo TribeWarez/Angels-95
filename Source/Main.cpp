@@ -197,6 +197,57 @@ static Color unpack_color(uint32_t packed) {
     };
 }
 
+// ---------------------------------------------------------------------------
+// 3D sound for other players
+// ---------------------------------------------------------------------------
+// How far a sound carries. A gunshot has to reach across a yard so you can tell
+// where a fight is happening; a footstep is only worth hearing nearby.
+static constexpr float kGunshotAudible = 130.0f;
+static constexpr float kFootstepAudible = 22.0f;
+
+// Resolve a sound stat (asset path + volume + pitch) from an entity DEF NAME.
+//
+// This is the mirror of WeaponBehaviour::PlayWeaponSound, which reads the same
+// keys off the LOCAL selected weapon entity. A remote player's gunshot has to
+// sound identical to your own, so both resolve through the authored stats and
+// the same hardcoded fallback rather than one of them hardcoding a file. `def`
+// is whatever the sender claimed; an unknown name simply falls through to the
+// fallback, which is what keeps a mismatched content version audible.
+static bool ResolveDefSound(const char* defName, const char* pathKey,
+                            const char* volKey, const char* pitchKey,
+                            const char* fallbackPath,
+                            std::string& outPath, float& outVol, float& outPitch) {
+    outPath.clear();
+    outVol = 1.0f;
+    outPitch = 1.0f;
+
+    // The stats parser stores values verbatim (no quote handling, and an
+    // embedded space truncates), so trim exactly like the local path does.
+    auto trim = [](const std::string& in) -> std::string {
+        const size_t b = in.find_first_not_of(" \t\r\n\"");
+        if (b == std::string::npos) return "";
+        const size_t e = in.find_last_not_of(" \t\r\n\"");
+        return in.substr(b, e - b + 1);
+    };
+
+    const EntityDef* def = (defName && defName[0])
+        ? LightningEntityRegistry::Instance().Find(defName) : nullptr;
+    if (def) {
+        auto sit = def->stats.strings.find(pathKey);
+        if (sit != def->stats.strings.end()) outPath = trim(sit->second);
+        if (volKey) {
+            auto fit = def->stats.floats.find(volKey);
+            if (fit != def->stats.floats.end()) outVol = fit->second;
+        }
+        if (pitchKey) {
+            auto pit = def->stats.floats.find(pitchKey);
+            if (pit != def->stats.floats.end()) outPitch = pit->second;
+        }
+    }
+    if (outPath.empty() && fallbackPath && fallbackPath[0]) outPath = fallbackPath;
+    return !outPath.empty();
+}
+
 // Best-effort damage source for the directional indicator. PLAYER_HURT carries
 // no attacker id or position (`PlayerHurtData` is victim/damage/health only), so
 // the nearest live hostile is the best attribution the client can make. If no
@@ -308,11 +359,25 @@ void DrawRemotePlayers3D(Shader litShader) {
             DrawSphere({pos.x, pos.y + height, pos.z}, radius * 0.8f, col);
         }
 
-        // Facing indicator — kept in both paths so players stay distinguishable.
-        DrawLine3D({pos.x, pos.y + g_playerMovement.Height * 0.6f, pos.z},
-                   {pos.x + sinf(rp.yaw) * 3.0f, pos.y + g_playerMovement.Height * 0.6f,
-                    pos.z + cosf(rp.yaw) * 3.0f},
-                   col);
+        // Facing AND aim indicator. Yaw alone says which way the body is turned
+        // but not where the player is looking: pitch is transmitted and used to
+        // be thrown away here, so someone scanning the catwalk from the floor
+        // looked identical to someone staring at their own feet. The line starts
+        // at the chest and follows the transmitted pitch, exactly like their
+        // camera (Client::update sends asinf(fwd.y) as `pitch`), with a dot at
+        // the tip so it reads as a direction rather than a wire.
+        {
+            const float aimLen = 3.0f;
+            const float cp = cosf(rp.pitch);
+            const Vector3 chest = {pos.x, pos.y + g_playerMovement.Height * 0.6f, pos.z};
+            const Vector3 tip = {
+                chest.x + sinf(rp.yaw) * cp * aimLen,
+                chest.y + sinf(rp.pitch) * aimLen,
+                chest.z + cosf(rp.yaw) * cp * aimLen
+            };
+            DrawLine3D(chest, tip, col);
+            DrawSphere(tip, 0.07f, col);
+        }
     }
 }
 
@@ -1175,7 +1240,13 @@ ShowSpellbook = false;
             // The server has already moved ITS copy to the world spawn; follow it,
             // or every later PLAYER_UPDATE is measured against the death spot and
             // the 25-unit teleport clamp rejects them.
-            AngelTechData.MainCamera.position = {x, y, z};
+            //
+            // The wire carries the spawn's FEET (the authored playerstart). The
+            // camera is an EYE, so it has to be lifted before the ground snap -
+            // without it SnapCameraFeetToGround subtracts the eye a second time,
+            // casts down from 2 units UNDER the floor, finds nothing and leaves
+            // the player buried.
+            AngelTechData.MainCamera.position = {x, y + PLAYER_EYE_HEIGHT, z};
             SnapCameraFeetToGround(AngelTechData.MainCamera);
         }
 
@@ -1195,6 +1266,91 @@ ShowSpellbook = false;
     g_client.set_on_weapon_collected([](const char* weapon_def_name) {
         InventoryBehaviour::Instance().OnWeaponCollected(weapon_def_name);
     });
+
+    // Player-hit blood. The server decides who sees it (the attacker and anyone
+    // near the impact); this draws exactly what the NPC path draws, so a PvP hit
+    // reads like shooting a Walker. `dir` is the impact's OUTWARD normal (the
+    // shot reversed), which is the same vector the NPC projectile path passes.
+    g_client.set_on_player_hit([](uint32_t victim, uint32_t attacker,
+                                  float x, float y, float z,
+                                  float dx, float dy, float dz, int damage) {
+        (void)victim; (void)attacker; (void)damage;
+        if (!g_goreEnabled) return;
+        Vector3 pos = {x, y, z};
+        Vector3 dir = {dx, dy, dz};
+        if (Vector3Length(dir) < 0.0001f) dir = Vector3{0, 1, 0};
+        else dir = Vector3Normalize(dir);
+        CombatFX::Instance().SpawnImpact(pos, dir, Color{200, 30, 30, 255}, 10, 4.0f);
+        CombatFX::Instance().SpawnBlood(pos, dir, 12, 1.0f);
+    });
+
+    // Another player's gunshot / footstep, placed in 3D against our own camera.
+    // The server scopes it to our world and to plausible positions; SoundManager
+    // applies the distance attenuation and stereo pan from the listener it gets
+    // once per frame.
+    g_client.set_on_player_sound([](uint8_t kind, float x, float y, float z,
+                                    const char* def) {
+        auto& sm = SoundManager::Instance();
+        const Vector3 pos = {x, y, z};
+        std::string path;
+        float vol = 1.0f, pitch = 1.0f;
+
+        switch (kind) {
+            case net::PLAYER_SOUND_FIRE:
+                // Same resolution as the local shot, including its fallback, so
+                // a PvP gunshot is the sound the shooter heard.
+                if (ResolveDefSound(def, "fire_sound", "fire_volume", "fire_pitch",
+                                    "GameData/Audio/Sounds/Guns/machgf3b.wav",
+                                    path, vol, pitch))
+                    sm.PlayStatSound3D(path, pos, kGunshotAudible, vol, pitch);
+                break;
+
+            case net::PLAYER_SOUND_STEP_WALK:
+            case net::PLAYER_SOUND_STEP_RUN: {
+                const bool run = (kind == net::PLAYER_SOUND_STEP_RUN);
+                // Footsteps live on the Player def (walk_sound / run_sound), which
+                // every client has. The local player's loop falls back to the
+                // preloaded WalkingSound when nothing is authored, so this does
+                // the same instead of going silent on an unauthored level.
+                if (ResolveDefSound("Player",
+                                    run ? "run_sound" : "walk_sound",
+                                    run ? "run_volume" : "walk_volume", nullptr,
+                                    "", path, vol, pitch)) {
+                    sm.PlayStatSound3D(path, pos, kFootstepAudible, vol, pitch);
+                } else {
+                    // The same asset the local footstep loop falls back to, so an
+                    // unauthored level sounds the same online as offline.
+                    sm.PlayStatSound3D(
+                        "GameData/Audio/Sounds/Entities/WalkingSound.mp3",
+                        pos, kFootstepAudible, 1.0f, run ? 1.15f : 1.0f);
+                }
+                break;
+            }
+            default:
+                break;   // unknown kind from a newer server: ignore
+        }
+
+        // One line per kind per session, because the first thing to check when
+        // someone reports "I cannot hear other players" is whether the event
+        // arrived and what it resolved to. Deliberately not per-sound.
+        static bool reported[net::kPlayerSoundKindCount] = {false, false, false};
+        if (kind < net::kPlayerSoundKindCount && !reported[kind]) {
+            reported[kind] = true;
+            OZ_DEBUG("Remote sound kind=%u def='%s' -> path='%s'",
+                     (unsigned)kind, (def && def[0]) ? def : "(player)", path.c_str());
+        }
+    });
+
+    // The local player's own steps, once per stride. Sent rather than derived by
+    // the receivers because the SENDER is the only side that knows its stride
+    // phase and gait; a receiver only sees 60 Hz position jumps.
+    PlayerController::Instance().set_on_footstep(
+        [](bool sprinting, float x, float y, float z) {
+            if (!g_network_enabled || !g_client.is_connected()) return;
+            g_client.send_player_sound(sprinting ? net::PLAYER_SOUND_STEP_RUN
+                                                 : net::PLAYER_SOUND_STEP_WALK,
+                                       x, y, z);
+        });
 
     // The server's pickup list drives the DRAWN PickupNodes. Without this the
     // networked collect only flipped `active` on OmegaClient's own copy of the
@@ -1562,8 +1718,14 @@ ShowSpellbook = false;
             continue;
         }
 
-        // Game-over overlay when player has died 3 times
-        if (PlayerController::Instance().DrawGameOver(AngelTechData.Deaths,
+        // Game-over overlay when player has died 3 times. Single-player only, and
+        // never in an arena mode: a deathmatch death is a respawn, not a run
+        // ending (see the arena gate on the local death block in Core.hpp).
+        const bool arenaMode = oz::gametype::IsDeathmatchFamily(
+            oz::gametype::GameTypeFromId(
+                PawnSystem::Instance().GetWorldInfo().settings.gameType));
+        if (!g_network_enabled && !arenaMode &&
+            PlayerController::Instance().DrawGameOver(AngelTechData.Deaths,
                 AngelTechData.BtnClicked, AngelTechData.BtnHover, AngelTechData.BtnNormal,
                 g_returnToMenu,
                 []() { LoadWorld(); })) {
@@ -1745,9 +1907,14 @@ ShowSpellbook = false;
         if (g_shot.active) {
             g_playerMovement.isNoClip = true;
             g_playerMovement.LookInit = true;
-            if (!g_shot.camApplied && g_shot.shotIndex < (int)g_shot.cams.size()) {
+            // Applied EVERY frame, not once. The camera used to be applied only
+            // while `!camApplied`, and anything that moves MainCamera afterwards
+            // - a multiplayer join placing the player on a spawn pad, a world load,
+            // --host - then captured that view instead of the requested one while
+            // still reporting a successful run. The benchmark camera below has
+            // always re-applied per frame for exactly this reason.
+            if (g_shot.shotIndex < (int)g_shot.cams.size()) {
                 ApplyShotCamera(AngelTechData.MainCamera, g_shot.cams[g_shot.shotIndex]);
-                g_shot.camApplied = true;
                 if (g_shot.startTime < 0.0)
                     g_shot.startTime = GetTime();
             }
@@ -1909,6 +2076,23 @@ ShowSpellbook = false;
                 LightningEntityManager::Instance().SetPlayerLevel(g_client.get_level());
                 LightningEntityManager::Instance().SetPlayerXP(g_client.get_xp());
                 LightningEntityManager::Instance().SetPlayerXPToNext(g_client.get_xp_to_next());
+
+                // OZ_SOUND_SELFTEST=1: send ONE remote-sound event the first frame
+                // after connecting, so the 3D playback path can be exercised by a
+                // two-client session with nobody pulling a trigger. The server
+                // never echoes a message back to its sender, so a single client
+                // cannot hear itself - the other client's log is the proof (it
+                // prints one "Remote sound kind=..." line per kind). Same idea as
+                // OZ_ADV_OPTS=1 opening the Advanced Options panel for --shot.
+                static bool s_soundSelfTestDone = false;
+                if (!s_soundSelfTestDone && std::getenv("OZ_SOUND_SELFTEST")) {
+                    s_soundSelfTestDone = true;
+                    const Camera3D& scam = AngelTechData.MainCamera;
+                    g_client.send_player_sound(net::PLAYER_SOUND_FIRE,
+                                               scam.position.x, scam.position.y, scam.position.z,
+                                               "Pistol_01");
+                    OZ_INFO("OZ_SOUND_SELFTEST: sent one PLAYER_SOUND (fire, Pistol_01)");
+                }
 
                 // Map each server NPC (world+partition+index) to the local pawn
                 // spawned for it. The previous code assumed pawn id == npc

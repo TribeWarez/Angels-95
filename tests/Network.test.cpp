@@ -1,5 +1,8 @@
 // Network packet serialization test — standalone, no raylib dependency
 #include "../Source/Network/Network.hpp"
+// The 3D one-shot placement maths. Header-only and raylib-free, which is why it
+// can be tested here alongside the PLAYER_SOUND payload that feeds it.
+#include "../Source/Audio/SpatialAudio.hpp"
 #include <cstdio>
 #include <cstring>
 #include <memory>
@@ -895,6 +898,164 @@ static void test_sanitize_character_id() {
     printf("PASS\n");
 }
 
+// SCORE_STATE's scoreboard tail: the base record stays valid on its own (an
+// older server sends base-only), and the totals are read only when the message
+// is long enough. This pins the strategy, not a compiler's padding.
+static void test_score_state_tail() {
+    test_count++;
+    printf("  TEST score state totals tail... ");
+
+    if (net::kScoreStateSizeWithTotals <= net::kScoreStateSizeBase) {
+        printf("FAIL: tail adds no bytes\n");
+        return;
+    }
+    if (net::kScoreStateSizeWithTotals !=
+        net::kScoreStateSizeBase + sizeof(net::ScoreStateTotals)) {
+        printf("FAIL: WithTotals is not base + totals\n");
+        return;
+    }
+
+    // Build exactly what Server.cpp builds (base memcpy, then the tail) and read
+    // it back the way the client must: base under kScoreStateSizeBase, tail only
+    // when the size allows.
+    uint8_t buf[net::kScoreStateSizeWithTotals];
+    net::ScoreStateData base{};
+    base.player_id = 7;
+    base.score = 12;
+    base.team = 1;
+    base.matchOver = 0;
+    net::ScoreStateTotals totals{};
+    std::strncpy(totals.name, "Player Seven", sizeof(totals.name) - 1);
+    totals.kills = 3;
+    totals.deaths = 5;
+    std::memcpy(buf, &base, sizeof(base));
+    std::memcpy(buf + sizeof(base), &totals, sizeof(totals));
+
+    // A base-only message (legacy server) still parses the score.
+    net::ScoreStateData legacy{};
+    std::memcpy(&legacy, buf, sizeof(legacy));
+    if (legacy.player_id != 7 || legacy.score != 12) {
+        printf("FAIL: base record does not survive\n");
+        return;
+    }
+    // Totals are read only under the gate.
+    if (net::kScoreStateSizeBase >= net::kScoreStateSizeWithTotals) {
+        printf("FAIL: base size would accept a base-only message as total\n");
+        return;
+    }
+    net::ScoreStateTotals read{};
+    std::memcpy(&read, buf + sizeof(legacy), sizeof(read));
+    if (std::strcmp(read.name, "Player Seven") != 0 || read.kills != 3 || read.deaths != 5) {
+        printf("FAIL: totals round-trip\n");
+        return;
+    }
+
+    // PLAYER_HIT must fit one datagram (it is a fixed payload, no tail).
+    if (sizeof(net::PlayerHitData) > net::MAX_MESSAGE_SIZE) {
+        printf("FAIL: PlayerHitData exceeds the payload\n");
+        return;
+    }
+
+    pass_count++;
+    printf("PASS\n");
+}
+
+// PLAYER_SOUND + the 3D placement maths it drives. The message carries a DEF
+// NAME and a position - never an asset path - and the gain/pan rules are the
+// ones SoundManager::PlayStatSound3D applies.
+static void test_player_sound_and_spatial_audio() {
+    test_count++;
+    printf("  TEST player sound payload + 3D gain/pan... ");
+
+    // The payload must fit one datagram, and its def field must be a plain name.
+    if (sizeof(net::PlayerSoundData) > net::MAX_MESSAGE_SIZE) {
+        printf("FAIL: PlayerSoundData exceeds the payload\n");
+        return;
+    }
+    if (net::kPlayerSoundDefMax < 8) {
+        printf("FAIL: def field too small for a weapon def name\n");
+        return;
+    }
+    if (net::kPlayerSoundKindCount != 3) {
+        printf("FAIL: kind count does not match the enum (fire/walk/run)\n");
+        return;
+    }
+
+    using namespace oz::audio;
+
+    // Directly in front, close: full-ish gain, centred.
+    {
+        SpatialGain g = ComputeSpatialGain(0, 0, 10,  0, 0, 0,  1, 0, 0,  100.0f);
+        if (!(g.gain > 0.7f && g.gain < 1.0f)) { printf("FAIL: near gain %.3f\n", g.gain); return; }
+        if (g.pan > 0.01f || g.pan < -0.01f) { printf("FAIL: front pan %.3f\n", g.pan); return; }
+    }
+    // To the listener's RIGHT (+X): hard right pan.
+    {
+        SpatialGain g = ComputeSpatialGain(10, 0, 0,  0, 0, 0,  1, 0, 0,  100.0f);
+        if (g.pan < 0.9f) { printf("FAIL: right pan %.3f\n", g.pan); return; }
+    }
+    // To the left: mirrored.
+    {
+        SpatialGain g = ComputeSpatialGain(-10, 0, 0,  0, 0, 0,  1, 0, 0,  100.0f);
+        if (g.pan > -0.9f) { printf("FAIL: left pan %.3f\n", g.pan); return; }
+    }
+    // Inside the pan-fade radius a full side offset is only PARTIALLY panned:
+    // that is what stops a sound at your feet slamming into one ear.
+    {
+        SpatialGain g = ComputeSpatialGain(2, 0, 0,  0, 0, 0,  1, 0, 0,  100.0f);
+        if (g.pan > 0.51f) { printf("FAIL: near pan fade %.3f\n", g.pan); return; }
+    }
+    // Gain falls off monotonically and quadratically, and is silent at the edge.
+    {
+        SpatialGain a = ComputeSpatialGain(0, 0, 50,  0, 0, 0,  1, 0, 0,  100.0f);
+        SpatialGain b = ComputeSpatialGain(0, 0, 25,  0, 0, 0,  1, 0, 0,  100.0f);
+        if (!(b.gain > a.gain)) { printf("FAIL: gain not monotonic\n"); return; }
+        if (std::fabs(a.gain - 0.25f) > 0.01f) { printf("FAIL: quadratic gain %.3f\n", a.gain); return; }
+        SpatialGain atEdge = ComputeSpatialGain(0, 0, 100,  0, 0, 0,  1, 0, 0,  100.0f);
+        // NB: not `far` - MinGW defines it as a legacy DOS keyword macro.
+        SpatialGain beyond = ComputeSpatialGain(0, 0, 140,  0, 0, 0,  1, 0, 0,  100.0f);
+        if (atEdge.gain != 0.0f || beyond.gain != 0.0f) { printf("FAIL: audible past maxDistance\n"); return; }
+    }
+    // A degenerate right vector centres instead of dividing by zero, and
+    // maxDistance <= 0 disables the call.
+    {
+        SpatialGain g = ComputeSpatialGain(10, 0, 0,  0, 0, 0,  0, 0, 0,  100.0f);
+        if (g.pan != 0.0f || !(g.gain > 0.0f)) { printf("FAIL: degenerate right\n"); return; }
+        SpatialGain off = ComputeSpatialGain(0, 0, 0,  0, 0, 0,  1, 0, 0,  0.0f);
+        if (off.gain != 0.0f) { printf("FAIL: maxDistance 0 not silent\n"); return; }
+    }
+    // A non-finite source must never produce a gain: NaN reaching SetSoundPan is
+    // undefined in the mixer.
+    {
+        const float nan = std::nanf("");
+        SpatialGain g = ComputeSpatialGain(nan, 0, 0,  0, 0, 0,  1, 0, 0,  100.0f);
+        if (g.gain != 0.0f || g.pan != 0.0f) { printf("FAIL: NaN produced a voice\n"); return; }
+    }
+
+    // The def NAME is the trust boundary: a client names a def, its peers resolve
+    // it against their own content. A path, a drive letter or a control byte must
+    // never be accepted; an EMPTY one is valid and means "the Player def".
+    {
+        const size_t cap = net::kPlayerSoundDefMax;
+        if (!net::IsDefNameToken("", cap))        { printf("FAIL: empty def rejected\n"); return; }
+        if (!net::IsDefNameToken("rifle_01", cap)){ printf("FAIL: plain def rejected\n"); return; }
+        if (net::IsDefNameToken("../../x.wav", cap)) { printf("FAIL: path traversal accepted\n"); return; }
+        if (net::IsDefNameToken("C:gun", cap))       { printf("FAIL: drive colon accepted\n"); return; }
+        if (net::IsDefNameToken("a/b", cap))         { printf("FAIL: separator accepted\n"); return; }
+        if (net::IsDefNameToken("a\\b", cap))        { printf("FAIL: backslash accepted\n"); return; }
+        if (net::IsDefNameToken("a\tb", cap))        { printf("FAIL: control byte accepted\n"); return; }
+        // One character over the field (NUL excluded) must be refused rather than
+        // silently truncated onto the wire.
+        std::string exactly(cap - 1, 'a');
+        std::string tooLong(cap, 'a');
+        if (!net::IsDefNameToken(exactly.c_str(), cap)) { printf("FAIL: full-length def rejected\n"); return; }
+        if (net::IsDefNameToken(tooLong.c_str(), cap))  { printf("FAIL: overlong def accepted\n"); return; }
+    }
+
+    pass_count++;
+    printf("PASS\n");
+}
+
 // LAN discovery has to reach MORE than 255.255.255.255. Windows sends a global
 // broadcast out of ONE interface, so a VPN / Hyper-V / WSL adapter silently
 // swallows it and the server is invisible on the real LAN (measured on this
@@ -1279,6 +1440,8 @@ int main() {
     test_discovery_broadcast_targets();
     test_discovery_probe_reply_roundtrip();
     test_discovery_scan_is_bounded();
+    test_score_state_tail();
+    test_player_sound_and_spatial_audio();
     test_directed_message_attribution();
     test_player_state_payload_size();
     test_send_record_zeroes_tail();

@@ -16,8 +16,29 @@ static double now_seconds() {
 }
 
 static uint32_t id_to_color_packed(uint32_t id) {
-    uint32_t c = id * 1234567u;
-    return (c & 0xFF) | ((c >> 8) & 0xFF00) | ((c >> 16) & 0xFF0000) | 0xFF000000u;
+    // Deterministic and well spread. This used to be `id * 1234567` with the
+    // channels shifted out of range: `(c >> 16) & 0xFF0000` keeps bits 32..39 of
+    // a 32-bit c, i.e. always 0, so EVERY player colour had a dead blue channel
+    // - and player 0 (whose c is 0) was pure black, which made the first player's
+    // facing indicator invisible on the dark hall floor.
+    // The bytes are AABBGGRR, matching unpack_color in Main.cpp.
+    const float hue = fmodf((float)id * 0.61803398875f, 1.0f);   // golden-ratio step
+    const float s = 0.68f, v = 1.0f;
+    const float h6 = hue * 6.0f;
+    const int   i  = (int)h6 % 6;
+    const float f  = h6 - floorf(h6);
+    const float p  = v * (1 - s), q = v * (1 - s * f), t = v * (1 - s * (1 - f));
+    float r = v, g = p, b = p;
+    switch (i) {
+        case 0: r = v; g = t; b = p; break;
+        case 1: r = q; g = v; b = p; break;
+        case 2: r = p; g = v; b = t; break;
+        case 3: r = p; g = q; b = v; break;
+        case 4: r = t; g = p; b = v; break;
+        default: r = v; g = p; b = q; break;
+    }
+    auto u8 = [](float x) { return (uint32_t)(x * 255.0f + 0.5f) & 0xFFu; };
+    return 0xFF000000u | (u8(b) << 16) | (u8(g) << 8) | u8(r);
 }
 
 // Cosmetic palette matching TEAM_COLORS in Menu/TitleMenu.hpp. Kept local so
@@ -195,6 +216,32 @@ void OmegaClient::send_weapon_fire(float ox, float oy, float oz,
     m_client.send_message(msg);
 }
 
+void OmegaClient::send_player_sound(uint8_t kind, float x, float y, float z,
+                                    const char* def) {
+    if (!m_client.is_connected()) return;
+    if (kind >= net::kPlayerSoundKindCount) return;
+
+    net::PlayerSoundData psd{};
+    psd.player_id = 0;                 // the server stamps the real id
+    psd.kind = kind;
+    psd.x = x; psd.y = y; psd.z = z;
+    if (def && def[0]) {
+        // A def NAME, never a path: bounded and truncated rather than rejected,
+        // because an over-long def is a content bug, not a reason to go silent.
+        std::strncpy(psd.def, def, sizeof(psd.def) - 1);
+    }
+
+    net::NetworkMessage msg{};
+    msg.magic = net::MAGIC;
+    msg.type = static_cast<uint32_t>(net::MessageType::PLAYER_SOUND);
+    msg.size = sizeof(psd);
+    msg.sequence = 0;
+    msg.timestamp = static_cast<uint32_t>(time(nullptr));
+    std::memcpy(msg.payload, &psd, sizeof(psd));
+
+    m_client.send_message(msg);
+}
+
 void OmegaClient::send_melee_hit(int world_index, int npc_index, int partition_index,
                                  int damage, float reach, float stamina_cost,
                                  float ox, float oy, float oz,
@@ -337,6 +384,31 @@ void OmegaClient::handle_message(const net::NetworkMessage& msg) {
                 cn.npc_type[sizeof(cn.npc_type) - 1] = '\0';
                 m_npcs.push_back(cn);
             }
+            break;
+        }
+        case net::MessageType::PLAYER_HIT: {
+            if (msg.size < sizeof(net::PlayerHitData)) break;
+            net::PlayerHitData phd{};
+            memcpy(&phd, msg.payload, sizeof(phd));
+            // Fire OUTSIDE the lock: the callback calls CombatFX (no client
+            // re-entry today, but the other callbacks here are locked for the
+            // same reason and a future accessor would deadlock on this mutex).
+            if (m_on_player_hit)
+                m_on_player_hit(phd.victim_id, phd.attacker_id,
+                                phd.x, phd.y, phd.z,
+                                phd.dir_x, phd.dir_y, phd.dir_z,
+                                (int)phd.damage);
+            break;
+        }
+        case net::MessageType::PLAYER_SOUND: {
+            if (msg.size < sizeof(net::PlayerSoundData)) break;
+            net::PlayerSoundData psd{};
+            memcpy(&psd, msg.payload, sizeof(psd));
+            // The field is not guaranteed NUL-terminated by a foreign sender.
+            psd.def[sizeof(psd.def) - 1] = '\0';
+            // Outside the lock: the callback resolves a def and plays audio.
+            if (m_on_player_sound)
+                m_on_player_sound(psd.kind, psd.x, psd.y, psd.z, psd.def);
             break;
         }
         case net::MessageType::PICKUP_RESPAWN: {
@@ -484,11 +556,20 @@ void OmegaClient::handle_message(const net::NetworkMessage& msg) {
             break;
         }
         case net::MessageType::SCORE_STATE: {
-            if (msg.size < sizeof(net::ScoreStateData)) break;
+            if (msg.size < net::kScoreStateSizeBase) break;
             const std::lock_guard<std::mutex> lock(m_msg_mutex);
-            net::ScoreStateData ss;
+            net::ScoreStateData ss{};
             memcpy(&ss, msg.payload, sizeof(ss));
             m_scores[ss.player_id] = ss;
+            // Optional scoreboard tail: name/kills/deaths. Absent from an older
+            // server (base-only message), which leaves the previous totals alone
+            // rather than zeroing a live table.
+            if (msg.size >= net::kScoreStateSizeWithTotals) {
+                net::ScoreStateTotals totals{};
+                memcpy(&totals, msg.payload + sizeof(ss), sizeof(totals));
+                totals.name[sizeof(totals.name) - 1] = '\0';
+                m_scoreTotals[ss.player_id] = totals;
+            }
             if (ss.matchOver) {
                 m_matchOver = true;
                 m_matchOverAt = now_seconds();
@@ -641,7 +722,10 @@ void OmegaClient::handle_message(const net::NetworkMessage& msg) {
             const std::lock_guard<std::mutex> lock(m_msg_mutex);
             net::WeaponFireData wfd;
             memcpy(&wfd, msg.payload, sizeof(wfd));
-            if (wfd.player_id == 0) break; // skip own actions
+            // No player_id==0 self-filter: the server never relays a client's own
+            // action back to it (`p.id != sender.id` in the server), and ids start
+            // at 0, so the check only made the FIRST player's shots invisible to
+            // everyone else. Same bug the PLAYER_UPDATE handler documents above.
 
             ClientProjectile proj;
             proj.origin = {wfd.origin_x, wfd.origin_y, wfd.origin_z};

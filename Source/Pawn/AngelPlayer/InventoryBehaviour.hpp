@@ -69,6 +69,10 @@ private:
     // Spawn a world pickup for a dropped item/weapon def in front of the player.
     void SpawnDroppedPickup(const char* typeName, const Camera3D& cam);
 
+    // Full arena scoreboard (hold F1). Draws only while the key is held; called
+    // from the end of DrawHud so it sits above every other HUD element.
+    void DrawScoreboard();
+
     class OmegaClient* m_client = nullptr;  // scoreboard rendering; not owned
 
     int m_selectedBpSlot = -1;

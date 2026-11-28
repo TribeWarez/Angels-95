@@ -668,6 +668,64 @@ static void on_server_message(const net::NetworkMessage& msg,
             }
             break;
         }
+        case net::MessageType::PLAYER_SOUND: {
+            if (msg.size < sizeof(net::PlayerSoundData)) return;
+            net::PlayerSoundData psd{};
+            memcpy(&psd, msg.payload, sizeof(psd));
+            psd.def[sizeof(psd.def) - 1] = '\0';
+
+            ServerPlayer* sp = g_game_state.get_player(sender.id);
+            if (!sp) return;
+            // A dead player makes no noise. The death cue and the respawn are both
+            // server-driven, so this also closes the "spam footsteps from a corpse"
+            // hole without needing a per-kind rule.
+            if (sp->dead) break;
+            if (psd.kind >= net::kPlayerSoundKindCount) break;
+            if (!std::isfinite(psd.x) || !std::isfinite(psd.y) || !std::isfinite(psd.z))
+                break;
+
+            // The position is UNTRUSTED but only used as a playback origin, so it
+            // is CLAMPED to the server's own copy of this player rather than
+            // rejected: 8 units covers a muzzle offset plus normal prediction
+            // error, and stops a client aiming a bogus sound across the map to
+            // bait someone. The def is untrusted too - it must be a plain NAME
+            // (net::IsDefNameToken), because that is the only shape a def token
+            // can have and it is the one thing a hostile client could otherwise
+            // use to make its peers resolve something odd. An unusable name
+            // becomes "" and the receiver falls back.
+            constexpr float kSoundPosSlack = 8.0f;
+            const float sx = std::max(sp->position.x - kSoundPosSlack,
+                             std::min(psd.x, sp->position.x + kSoundPosSlack));
+            const float sy = std::max(sp->position.y - kSoundPosSlack,
+                             std::min(psd.y, sp->position.y + kSoundPosSlack));
+            const float sz = std::max(sp->position.z - kSoundPosSlack,
+                             std::min(psd.z, sp->position.z + kSoundPosSlack));
+            if (!net::IsDefNameToken(psd.def, sizeof(psd.def)))
+                psd.def[0] = '\0';
+
+            net::PlayerSoundData out = psd;
+            out.player_id = sender.id;
+            out.x = sx; out.y = sy; out.z = sz;
+
+            net::NetworkMessage relay{};
+            relay.magic = net::MAGIC;
+            relay.type = static_cast<uint32_t>(net::MessageType::PLAYER_SOUND);
+            relay.size = sizeof(out);
+            relay.sequence = 0;
+            relay.timestamp = static_cast<uint32_t>(time(nullptr));
+            memcpy(relay.payload, &out, sizeof(out));
+
+            // Same world only: a sound is a place, and a player in another world is
+            // nowhere you can hear. (Their coordinates are unrelated to yours.)
+            for (const auto& p : g_game_server->players()) {
+                if (p.id == sender.id || !p.connected) continue;
+                ServerPlayer* other = g_game_state.get_player(p.id);
+                if (!other || other->world_index != sp->world_index) continue;
+                net::NetworkPlayer npp = p;
+                g_game_server->send_message(npp, relay);
+            }
+            break;
+        }
         case net::MessageType::WEAPON_AMMO: {
             if (msg.size < sizeof(net::WeaponAmmoData)) return;
             net::WeaponAmmoData wad;
@@ -1513,6 +1571,60 @@ int main(int argc, char** argv) {
         send_player_state(sp, ev == GameState::PlayerStateEvent::Respawn, damage);
     });
 
+    // Player-hit FX: the attacker and everybody near the impact get the point and
+    // direction, so the shooter sees the same blood an NPC hit gives them and a
+    // spectator sees it too. Radius rather than "everyone in the world" so a
+    // cross-map hit does not spray particles in someone's face, and scoped by
+    // world because every shipped world is authored near the origin.
+    g_game_state.set_on_player_hit([](const ServerPlayer& victim, uint32_t attacker,
+                                      const NetVec3& pos, const NetVec3& dir,
+                                      int damage) {
+        if (!g_game_server) return;
+        constexpr float kHitFxRadius = 40.0f;
+        constexpr float kHitFxRadius2 = kHitFxRadius * kHitFxRadius;
+
+        net::PlayerHitData phd{};
+        phd.victim_id = victim.id;
+        phd.attacker_id = attacker;
+        phd.x = pos.x; phd.y = pos.y; phd.z = pos.z;
+        // The OUTWARD surface normal, i.e. the shot's travel reversed - the same
+        // vector the local NPC-hit path derives (`normalize(-velocity)`), so the
+        // client can hand it straight to SpawnImpact/SpawnBlood and a PvP hit
+        // sprays like any other bullet impact. Normalised; magnitude is unused.
+        const float len = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
+        if (len > 0.0001f) {
+            phd.dir_x = -dir.x / len;
+            phd.dir_y = -dir.y / len;
+            phd.dir_z = -dir.z / len;
+        } else {
+            phd.dir_x = 0.0f; phd.dir_y = 1.0f; phd.dir_z = 0.0f;
+        }
+        phd.damage = (int32_t)damage;
+
+        net::NetworkMessage msg{};
+        msg.magic = net::MAGIC;
+        msg.type = static_cast<uint32_t>(net::MessageType::PLAYER_HIT);
+        msg.size = sizeof(phd);
+        msg.sequence = 0;
+        msg.timestamp = static_cast<uint32_t>(time(nullptr));
+        std::memcpy(msg.payload, &phd, sizeof(phd));
+
+        for (const auto& np : g_game_server->players()) {
+            if (!np.connected) continue;
+            const ServerPlayer* p = g_game_state.get_player(np.id);
+            if (!p || p->world_index != victim.world_index) continue;
+            bool send = (np.id == attacker) || (np.id == victim.id);
+            if (!send && p->has_position) {
+                const float dx = p->position.x - pos.x;
+                const float dy = p->position.y - pos.y;
+                const float dz = p->position.z - pos.z;
+                send = (dx * dx + dy * dy + dz * dz) <= kHitFxRadius2;
+            }
+            if (send)
+                g_game_server->send_message(const_cast<net::NetworkPlayer&>(np), msg);
+        }
+    });
+
     // --world is a plain-co-op placement pin. The campaign frontier owns join
     // placement, so combining them would be a silent contradiction.
     if (!g_world_pin.empty()) {
@@ -1681,32 +1793,56 @@ int main(int argc, char** argv) {
                 }
             }
 
-            // Broadcast score state (throttled to ~1 Hz, or immediately on change)
+            // Broadcast score state (throttled to ~1 Hz, or immediately on change).
+            //
+            // EVERY player's row goes to EVERY player. This used to send each row
+            // only to the player it named (`if (np.id != p.id) continue`), so a
+            // client's scoreboard could never contain a peer - it held exactly one
+            // entry, its own, which is why the table looked empty in multiplayer.
             {
                 static double lastScoreBroadcast = 0.0;
+                static bool lastMatchOverSeen = false;
                 double now = static_cast<double>(time(nullptr));
                 bool matchOver = g_game_state.match_over();
-                if (now - lastScoreBroadcast >= 1.0 || matchOver) {
-                    for (const auto& p : g_game_state.players()) {
-                        if (!p.connected) continue;
+                // `|| matchOver` used to re-send the whole table (and the "match
+                // ended" chat line) on EVERY TICK once a match finished, because
+                // `now` only moves once a second. That was rows x players datagrams
+                // per tick; fire on the transition instead.
+                bool matchJustEnded = matchOver && !lastMatchOverSeen;
+                if (now - lastScoreBroadcast >= 1.0 || matchJustEnded) {
+                    // One packet buffer per row, reused: base + the optional
+                    // scoreboard totals tail (see kScoreStateSizeWithTotals).
+                    uint8_t buf[net::kScoreStateSizeWithTotals];
+                    for (const auto& row : g_game_state.players()) {
+                        if (!row.connected) continue;
+
                         net::ScoreStateData ss{};
-                        ss.player_id = p.id;
-                        ss.score = p.score;
-                        ss.team = p.team;
+                        ss.player_id = row.id;
+                        ss.score = row.score;
+                        ss.team = row.team;
                         ss.winningTeam = matchOver ? g_game_state.winning_team() : -1;
                         ss.matchOver = matchOver ? 1 : 0;
+
+                        net::ScoreStateTotals totals{};
+                        std::strncpy(totals.name, row.name, sizeof(totals.name) - 1);
+                        totals.kills = (uint16_t)std::min<uint32_t>(row.kills, 0xFFFFu);
+                        totals.deaths = (uint16_t)std::min<uint32_t>(row.deaths, 0xFFFFu);
+
+                        std::memcpy(buf, &ss, sizeof(ss));
+                        std::memcpy(buf + sizeof(ss), &totals, sizeof(totals));
+
                         net::NetworkMessage msg{};
                         msg.magic = net::MAGIC;
                         msg.type = static_cast<uint32_t>(net::MessageType::SCORE_STATE);
-                        msg.size = sizeof(ss);
+                        msg.size = sizeof(buf);
                         msg.sequence = 0;
                         msg.timestamp = static_cast<uint32_t>(now);
-                        memcpy(msg.payload, &ss, sizeof(ss));
-                        // Look up the wire-level player to send to.
+                        std::memcpy(msg.payload, buf, sizeof(buf));
+
                         for (const auto& np : g_game_server->players()) {
-                            if (np.id != p.id) continue;
-                            g_game_server->send_message(const_cast<net::NetworkPlayer&>(np), msg);
-                            break;
+                            if (!np.connected) continue;
+                            g_game_server->send_message(
+                                const_cast<net::NetworkPlayer&>(np), msg);
                         }
                     }
 
@@ -1751,6 +1887,7 @@ int main(int argc, char** argv) {
                         g_game_server->broadcast_message(msg);
                     }
                     lastScoreBroadcast = now;
+                    lastMatchOverSeen = matchOver;
                 }
             }
 

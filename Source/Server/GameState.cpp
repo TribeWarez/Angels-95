@@ -1350,6 +1350,7 @@ void GameState::damage_player(ServerPlayer& player, int amount,
     if (player.health <= 0) {
         player.health = 0;
         player.dead = true;
+        player.deaths++;                            // scoreboard total
         player.respawn_at = time(nullptr) + 3.0;   // 3 s respawn (configurable later)
         if (attacker_id != UINT32_MAX && attacker_id != player.id)
             register_kill(attacker_id, player.id, source);
@@ -1401,6 +1402,7 @@ void GameState::register_kill(uint32_t killer_id, uint32_t victim_id,
     }
 
     killer->score += m_gameTypeInfo.killScore;
+    killer->kills++;                                // scoreboard total
     oz::gametype::MatchState::WinReason r;
     oz::gametype::ApplyScoreEvent(m_gameTypeInfo, m_match, killer->team,
                                   m_gameTypeInfo.killScore, &r);
@@ -1493,6 +1495,11 @@ void GameState::tick_projectiles(WorldState& ws, float dt) {
             float dist = sqrtf(dx*dx + dy*dy + dz*dz);
             if (dist < HIT_RADIUS) {
                 p.active = false;
+                // Hit FX first: damage_player may kill the victim and queue its
+                // respawn, and the effect must describe the impact, not the corpse.
+                if (m_onPlayerHit)
+                    m_onPlayerHit(player, p.owner_id, p.position, p.velocity,
+                                  (int)p.damage);
                 damage_player(player, (int)p.damage, p.owner_id,
                               oz::gametype::DamageSource::PLAYER);
                 break;

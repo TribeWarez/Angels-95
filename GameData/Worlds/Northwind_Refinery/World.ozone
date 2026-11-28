@@ -11,19 +11,30 @@
 #     the four yards are the open fights; the hall is the contested middle;
 #     the corridors are the flanks. Every yard sees two others, none sees all.
 #
+#   Routes (every space has at least two ways out, so nothing is a dead end):
+#     HALL - corridor - YARD              the direct door
+#     HALL - boiler room - WEST YARD      the indoor loop on the west flank
+#     NORTH YARD - pipe trench - EAST YARD  the long flank behind the walls
+#     HALL catwalk ring at 7              a third level, both perches and both
+#                                         bridges, reached by two stair runs
+#
 # Layout (Z-up, x=east, y=north, z=up)
 #
 #                 NORTH YARD - tank farm          (x -45..45,  y  50..120)
-#                        |
-#                   N corridor (x -6..6,  y 30..50)
-#                        |
-#   WEST YARD -- W corr -- CENTRAL HALL -- E corr -- EAST YARD
+#                        |         pipe trench (y 96..104 -> x 66..74) \
+#                   N corridor (x -6..6,  y 30..50)                     \
+#                        |                                              \
+#   WEST YARD -- W corr -- CENTRAL HALL -- E corr -- EAST YARD  <--------+
 #   loading      (y -6..6)  x -30..30    (y -6..6)   processing
-#   x -120..-50             y -30..30                x  50..120
-#                        |
-#                   S corridor (x -6..6, y -50..-30)
-#                        |
-#                 SOUTH YARD - furnace court       (x -45..45, y -120..-50)
+#   x -120..-50   [boiler]   y -30..30                x  50..120
+#                        |                             |
+#                   S corridor (x -6..6, y -50..-30)   |
+#                        |                             |
+#                 SOUTH YARD - furnace court       (cooling tower)
+#                 (x -45..45, y -120..-50)
+#
+#   "boiler" is the 20 x 24 room between the hall's west wall (x -30) and the
+#   west yard's east wall (x -50), y -30..-6, with a 6-high door on each side.
 #
 # GEOMETRY NOTES
 #   Box size args are <sx> <up> <sy> - the vertical size is the THIRD number,
@@ -57,8 +68,12 @@ add box -18 30 7 24 14 1 0 2
 add box 18 30 7 24 14 1 0 2
 add box -18 -30 7 24 14 1 0 2
 add box 18 -30 7 24 14 1 0 2
-# West and east walls, split around the side corridors.
-add box -30 -18 7 1 14 24 0 2
+# West and east walls, split around the side corridors. The west wall's south
+# run also carries the boiler-room door (y -24..-16), so the hall has a second
+# way into the loading yard.
+add box -30 -27 7 1 14 6 0 2
+add box -30 -11 7 1 14 10 0 2
+add box -30 -20 10 1 8 8 0 2
 add box -30 18 7 1 14 24 0 2
 add box 30 -18 7 1 14 24 0 2
 add box 30 18 7 1 14 24 0 2
@@ -76,7 +91,7 @@ add box 0 0 1.5 14 3 10 0 4
 add box -14 12 1 8 2 6 0 5
 add box 14 -12 1 8 2 6 0 5
 add box -20 -10 1 2 2 2 0 7
-add box 10 -18 1 2 2 2 0 7
+add box 8 -13 1 2 2 2 0 7
 
 # --- East catwalk: steps rise north along the east wall. Each tread is a solid
 #     block from the floor (a floating slab would be a low ceiling you can stand
@@ -88,7 +103,33 @@ add box 28 -24.5 2 4 4 1 0 5
 add box 28 -23.5 2.5 4 5 1 0 5
 add box 28 -22.5 3 4 6 1 0 5
 add box 28 -21.5 3.5 4 7 1 0 5
-add box 28 -0.5 6.75 4 0.5 41 0 4
+add box 28 0.75 6.75 4 0.5 43.5 0 4
+
+# --- West catwalk + stairs, the mirror of the east run. Two perches instead of
+#     one, so the machinery in the middle is cross-fired and neither catwalk is
+#     a free camp.
+add box -28 -27.5 0.5 4 1 1 0 5
+add box -28 -26.5 1 4 2 1 0 5
+add box -28 -25.5 1.5 4 3 1 0 5
+add box -28 -24.5 2 4 4 1 0 5
+add box -28 -23.5 2.5 4 5 1 0 5
+add box -28 -22.5 3 4 6 1 0 5
+add box -28 -21.5 3.5 4 7 1 0 5
+add box -28 0.75 6.75 4 0.5 43.5 0 4
+
+# --- Two bridges close the loop: a ring at 7 around the whole hall with the
+#     tree in the middle. Underside 6.5 is the clearance the catwalks already
+#     have, so the floor beneath both stays a normal place to walk AND jump.
+#     The north one is at y 20..24, clear of the tree: its bottom tier is a 2.4
+#     cone centred on y 15, and a bridge over it would have made the tier a
+#     3-high platform with 3.5 of headroom.
+add box 0 -19 6.75 52 0.5 4 0 4
+add box 0 22 6.75 52 0.5 4 0 4
+# Railings, so the ring reads as a catwalk instead of a ledge to walk off.
+add box 0 -21 7.35 52 0.7 0.3 0 4
+add box 0 -17 7.35 52 0.7 0.3 0 4
+add box 0 20 7.35 52 0.7 0.3 0 4
+add box 0 24 7.35 52 0.7 0.3 0 4
 
 # --- The tree. Trunk plus three cone tiers (cyl with rTop=0 is a cone); cz is
 #     the tip, so each tier spans [cz-h, cz].
@@ -102,6 +143,22 @@ add sph -1.6 15.9 2.4 0.18 8 flags=16384 surfGlow=(0.3,0.8,1)
 add sph 0.9 16.6 3.4 0.18 8 flags=16384 surfGlow=(1,0.85,0.3)
 add sph -1.1 14.2 4.4 0.18 8 flags=16384 surfGlow=(0.4,1,0.5)
 add sph 0.6 15.4 5.6 0.18 8 flags=16384 surfGlow=(1,0.5,0.6)
+# Star on top of the tree.
+add sph 0 15 6.95 0.35 10 flags=16384 surfGlow=(1,0.9,0.4)
+# Girder crane just under the roof, with its trolley. It has to sit at 12.1 and
+# not 11.5: the catwalk below tops out at 7, and a beam 5.0 above it is a
+# stand-but-cannot-jump trap (it needs 5.05).
+add box 0 -8 13.05 58 1.9 1 0 5
+add box 6 -8 11.9 4 1.4 1.6 0 7
+# Ceiling pipe runs. They hug the roof at 13.2 for the same reason - at 10 they
+# would leave 3.6 above the catwalk.
+add box 0 29 13.6 56 0.8 0.8 0 5
+add box 0 -29 13.6 56 0.8 0.8 0 5
+# More machinery at chest height, so the hall floor has lanes instead of one
+# open middle: the ring above and these below give three levels to fight on.
+add box -20 0 1.5 4 3 6 0 5
+add box 20 8 1.25 6 2.5 4 0 7
+add sph -20 0 3.3 0.3 8 flags=16384 surfGlow=(1,0.6,0.25)
 
 # Lintels: the corridor tunnels are 8 high but the hall wall openings and the
 # yard wall gaps are taller, so without these you see a slit of sky above each
@@ -136,31 +193,85 @@ add box 40 6 4 20 8 1 0 4
 add box 40 0 8.4 20 0.8 13 0 6
 
 # ============================================================================
+# Boiler room - the hall's second way into the loading yard
+# ============================================================================
+# A 20 x 24 annex wedged between the hall and the west yard, with a door on
+# each side, so the west flank is a loop instead of a dead end: corridor out,
+# boiler room back. 10 high, not 8 - the boiler is 4 tall and a roof at 8 would
+# have left it 4u of headroom, which is a stand-but-cannot-jump trap. The doors
+# are 6 high, over the 5.5 a jump needs.
+add box -40 -18 -0.4 20 0.8 24 0 4
+add box -40 -30 5 20 10 1 0 2
+add box -40 -18 10.4 21 0.8 25 0 6
+# The boiler, its header pipe, and the coal bunker.
+add cyl -43 -25 4 2.4 2.4 4 16 0 5
+add box -40 -28.4 6.6 18 0.8 0.8 0 5
+add cyl -32 -28.4 6.6 0.5 0.5 1.2 8 0 5
+add box -36 -10 0.75 3 1.5 3 0 7
+add box -47 -12 1 2 2 2 0 7
+light point -40 -20 7 255 190 120 0.8 17 effect=4
+
+# ============================================================================
+# Pipe trench - north yard to east yard, behind the walls
+# ============================================================================
+# An L of covered trench across the dead ground north-east of the plant: the
+# long way round, in cover, which connects the two northern yards without
+# crossing the hall. Interior 8 wide and 8 high with the floor at 0.
+# East-west leg, y 96..104. Its south wall stops at x 66, because the corner is
+# the turn into the north-south leg - running it to 74 sealed the junction.
+add box 59.5 100 -0.4 30 0.8 10 0 4
+add box 55 96 4 22 8 1 0 2
+add box 59.5 104 4 30 8 1 0 2
+add box 59.5 100 8.4 30 0.8 10 0 6
+# North-south leg, x 66..74.
+add box 70 74.5 -0.4 10 0.8 61 0 4
+add box 66 74.5 4 1 8 61 0 2
+add box 74 74.5 4 1 8 61 0 2
+add box 70 74.5 8.4 10 0.8 61 0 6
+# Wall pipe runs at 6.5: 6.1 of clearance under them, so the floor below stays
+# jumpable. The valve bodies are 2.6, which leaves 5.4.
+add box 60 97.4 6.5 28 0.8 0.8 0 5
+add box 70.6 62 6.5 0.8 0.8 30 0 5
+add cyl 68 90 2.6 1.1 1.1 2.6 12 0 5
+add cyl 68 90 5.4 0.9 0.9 0.6 12 0 5
+light point 70 99 7 255 200 150 0.8 19 effect=4
+
+# ============================================================================
 # Yard perimeter walls - 10 tall, open to the sky
 # ============================================================================
-# North yard (x -45..45, y 50..120): door at x -6..6
+# North yard (x -45..45, y 50..120): door at x -6..6, plus the trench door at
+# y 96..104. The trench interior is 8 high, so the opening is too and the lintel
+# is only the 2 units above it.
 add box -25.5 50 5 39 10 1 0 2
 add box 25.5 50 5 39 10 1 0 2
 add box 0 120 5 90 10 1 0 2
 add box -45 85 5 1 10 70 0 2
-add box 45 85 5 1 10 70 0 2
+add box 45 73 5 1 10 46 0 2
+add box 45 112 5 1 10 16 0 2
+add box 45 100 9 1 2 8 0 2
 # South yard (x -45..45, y -120..-50): door at x -6..6
 add box -25.5 -50 5 39 10 1 0 2
 add box 25.5 -50 5 39 10 1 0 2
 add box 0 -120 5 90 10 1 0 2
 add box -45 -85 5 1 10 70 0 2
 add box 45 -85 5 1 10 70 0 2
-# West yard (x -120..-50, y -45..45): door at y -6..6
-add box -50 -25.5 5 1 10 39 0 2
+# West yard (x -120..-50, y -45..45): door at y -6..6, plus the boiler-room
+# door at y -24..-16 (the hall's second way out this side).
+add box -50 -34.5 5 1 10 21 0 2
+add box -50 -11 5 1 10 10 0 2
+add box -50 -20 8 1 4 8 0 2
 add box -50 25.5 5 1 10 39 0 2
 add box -120 0 5 1 10 90 0 2
 add box -85 45 5 70 10 1 0 2
 add box -85 -45 5 70 10 1 0 2
-# East yard (x 50..120, y -45..45): door at y -6..6
+# East yard (x 50..120, y -45..45): door at y -6..6, plus the trench door at
+# x 66..74 on the north wall.
 add box 50 -25.5 5 1 10 39 0 2
 add box 50 25.5 5 1 10 39 0 2
 add box 120 0 5 1 10 90 0 2
-add box 85 45 5 70 10 1 0 2
+add box 58 45 5 16 10 1 0 2
+add box 97 45 5 46 10 1 0 2
+add box 70 45 9 8 2 1 0 2
 add box 85 -45 5 70 10 1 0 2
 
 # ============================================================================
@@ -186,6 +297,26 @@ add box -10 108 1 2 2 2 0 4
 # Snow drifts - 0.4 high, walkable, purely to break up the flat white.
 add box -38 66 0.2 10 0.4 8 0 8
 add box 30 100 0.2 12 0.4 10 0 8
+# Manifold header between the two front tanks, and a riser on each.
+add box 0 72 6.5 38 0.7 0.7 0 5
+add cyl -19 72 6 0.5 0.5 6 8 0 5
+add cyl 19 72 6 0.5 0.5 6 8 0 5
+# Containment bund round the back tank: 1.2 high, so it reads as a wall and
+# still clears a jump.
+add box 0 93.5 0.6 16 1.2 1 0 6
+add box 0 106.5 0.6 16 1.2 1 0 6
+add box -8 100 0.6 1 1.2 14 0 6
+add box 8 100 0.6 1 1.2 14 0 6
+# Loading gantry across the yard on two legs, plus a floodlight mast.
+add box -30 62 4 0.8 8 0.8 0 4
+add box 30 62 4 0.8 8 0.8 0 4
+add box 0 62 8.4 61 0.8 0.8 0 5
+add box 6 62 7.5 4 1 1.6 0 7
+add box -43 108 4 0.5 8 0.5 0 4
+add box -43 108 8.3 1.6 0.6 1 0 0 flags=16384 surfGlow=(1,0.85,0.55)
+# A parked tanker trailer behind the gantry.
+add box 12 92 1.6 4 3.2 12 0 4
+add box 12 92 3.4 3.6 0.4 11 0 7
 
 # ============================================================================
 # South yard - furnace court
@@ -206,6 +337,23 @@ add box 25 -100 1.5 3 3 3 0 7
 add box -30 -105 1.5 3 3 3 0 7
 add box 30 -60 1 2 2 2 0 7
 add box -32 -112 0.2 10 0.4 8 0 8
+# Cooling tower - the yard's landmark, and the tallest thing on this side.
+add cyl 30 -110 16 5 8 16 16 0 2
+add box 30 -110 16.4 11 0.8 11 0 6
+# Quench pit: a glowing spill inside a 1.4-high rim. The rim clears a jump and
+# the slab inside is a normal step, and the whole thing is under open sky.
+add box -8 -108 0.15 10 0.3 10 0 0 flags=16384 surfGlow=(1,0.32,0.05)
+add box -8 -113.5 0.7 12 1.4 1 0 6
+add box -8 -102.5 0.7 12 1.4 1 0 6
+add box -13.5 -108 0.7 1 1.4 12 0 6
+add box -2.5 -108 0.7 1 1.4 12 0 6
+# A second conveyor. Solid to the floor like the first one - a floating slab is
+# a low ceiling, not a conveyor.
+add box -14 -66 1.75 18 3.5 3 0 7
+add box -14 -66 3.6 3 0.3 2 0 4
+# A scrap pump block and a drift.
+add box 10 -112 1.5 4 3 4 0 5
+add box 38 -62 0.2 10 0.4 8 0 8
 
 # ============================================================================
 # West yard - loading dock
@@ -225,6 +373,27 @@ add box -62 30 3.75 1 7.5 1 0 4
 add box -60 20 1.5 3 3 3 0 7
 add box -110 -20 1.5 3 3 3 0 7
 add box -100 40 0.2 10 0.4 8 0 8
+# Truck canopy over the dock bay. Underside 6.75 over a 1.0-high dock leaves
+# 5.75, so the bay floor is still a place you can jump.
+add box -85 -30 7 46 0.5 18 0 6
+add box -106 -22.5 3.875 1 5.75 1 0 4
+add box -64 -22.5 3.875 1 5.75 1 0 4
+add box -106 -37.5 3.875 1 5.75 1 0 4
+add box -64 -37.5 3.875 1 5.75 1 0 4
+# Stacked containers, deliberately west of the pipe racks so nothing stands
+# under a 7.5-high pipe with less than a jump of clearance.
+add box -102 6 1.2 12 2.4 5 0 7
+add box -102 6 3.6 12 2.4 5 0 4
+add box -88 6 1.2 12 2.4 5 0 7
+# Gatehouse at the west end: 10 x 8, 6 high, open on its east side. Interior is
+# exactly 6, which clears the 5.05 a jump needs, so it stays empty on purpose.
+add box -114 -17 3 10 6 1 0 2
+add box -114 -7 3 10 6 1 0 2
+add box -119 -12 3 1 6 10 0 2
+add box -109 -15 3 1 6 4 0 2
+add box -109 -8 3 1 6 2 0 2
+add box -114 -12 6.4 11 0.8 11 0 6
+light point -114 -12 4 255 200 140 0.7 15 effect=4
 
 # ============================================================================
 # East yard - processing
@@ -245,6 +414,51 @@ add box 76 16 6.4 13 0.8 13 0 6
 add box 55 -30 1.5 3 3 3 0 7
 add box 110 30 1.5 3 3 3 0 7
 add box 105 -20 0.2 10 0.4 8 0 8
+# Distillation column, 20 up, with two ring platforms and a stair up to the
+# lower one. The rings are 6.5 above the floor - the same clearance the hall
+# catwalk has - so the ground beside the column is not a trap.
+add cyl 64 -12 20 2.5 2.5 20 16 0 4
+add box 64 -16 6.75 10 0.5 2 0 4
+add box 64 -8 6.75 10 0.5 2 0 4
+add box 60 -12 6.75 2 0.5 6 0 4
+add box 68 -12 6.75 2 0.5 6 0 4
+add box 64 -16 12.75 10 0.5 2 0 4
+add box 64 -8 12.75 10 0.5 2 0 4
+add box 60 -12 12.75 2 0.5 6 0 4
+add box 68 -12 12.75 2 0.5 6 0 4
+add box 61 -23.5 0.5 2 1 1 0 5
+add box 61 -22.5 1 2 2 1 0 5
+add box 61 -21.5 1.5 2 3 1 0 5
+add box 61 -20.5 2 2 4 1 0 5
+add box 61 -19.5 2.5 2 5 1 0 5
+add box 61 -18.5 3 2 6 1 0 5
+add box 61 -17.5 3.5 2 7 1 0 5
+# Exchanger bank along the south wall, tied together by a header.
+add box 76 -34 3 8 6 4 0 4
+add box 90 -34 3 8 6 4 0 4
+add box 104 -34 3 8 6 4 0 4
+add box 90 -34 6.5 30 0.8 0.8 0 5
+# Pumps flanking the trench exit, so the door is not a bare hole in the wall.
+add box 78 40 1.5 3 3 3 0 7
+add box 62 40 1.5 3 3 3 0 7
+light point 56 -30 10 200 220 255 0.8 24 effect=4
+
+# ============================================================================
+# Skyline - plant that is not in play
+# ============================================================================
+# The four dead corners OUTSIDE the yards, filled so the 10-high perimeter has
+# something to silhouette against. Nothing here is reachable or connected: it
+# only shows over the walls from the yards, which is what an open box of a map
+# otherwise lacks at eye level. All inside the sky zone.
+add cyl 95 95 34 3.5 3.5 34 16 0 2
+add box 108 72 8 14 16 14 0 2
+add box 78 116 7 18 14 10 0 2
+add cyl -92 92 30 3 3 30 16 0 2
+add box -70 110 6 22 12 14 0 2
+add box 92 -92 9 20 18 16 0 2
+add cyl 74 -112 22 4 4 22 16 0 2
+add box -92 -92 8 24 16 16 0 2
+add cyl -74 -60 18 3.5 3.5 18 16 0 2
 
 # ============================================================================
 # Lights
@@ -268,6 +482,9 @@ light point 20 20 10 255 210 160 0.8 28 effect=4
 # The furnace glow in front of the stack, and the tree.
 light point 0 -88 4 255 140 60 1.6 30 effect=3
 light point 3 15 5 255 220 160 0.6 12
+# New areas: the cooling tower's floodlight, and the dock canopy.
+light point 30 -96 9 255 165 85 0.9 26 effect=4
+light point -85 -30 5 255 215 160 0.7 22 effect=4
 
 # ============================================================================
 # Zones
@@ -310,3 +527,9 @@ pickup Ammo -40 62 1.2 30
 pickup Ammo 40 -62 1.2 30
 pickup Ammo 20 20 1.2 30
 pickup ManaVial -85 0 1.2 30
+# The new routes pay for themselves: one on each catwalk, one in the boiler
+# room, and a Medkit halfway down the trench - the long way round is worth it.
+pickup HealthVial 68 -12 7.2 30
+pickup HealthVial -28 10 7.2 30
+pickup Ammo -36 -14 1.2 30
+pickup Medkit 70 70 1.2 30

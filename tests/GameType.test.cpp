@@ -333,6 +333,28 @@ static int test_shipped_worlds_resolve() {
 // ---------------------------------------------------------------------------
 // main
 // ---------------------------------------------------------------------------
+static int test_deathmatch_family() {
+    using namespace oz::gametype;
+    TEST("IsDeathmatchFamily covers both ids of each arena mode");
+    // Modern ids.
+    CHECK(IsDeathmatchFamily(GameType::DEATHMATCH));
+    CHECK(IsDeathmatchFamily(GameType::CTF));
+    // Legacy aliases that the enum still carries - a level authored before the
+    // rename must not silently get the single-player death rules back.
+    CHECK(IsDeathmatchFamily(GameType::ETHERAL_MATCH));
+    CHECK(IsDeathmatchFamily(GameType::ANGEL_TEAM_GAME));
+    CHECK(IsDeathmatchFamily(GameType::CAPTURE_THE_ORB));
+
+    // Everything else keeps the run-based rules (and with them GAME OVER).
+    CHECK(!IsDeathmatchFamily(GameType::SINGLEPLAYER));
+    CHECK(!IsDeathmatchFamily(GameType::COOP));
+    CHECK(!IsDeathmatchFamily(GameType::CAMPAIGN));
+    CHECK(!IsDeathmatchFamily(GameType::COOPERATIVE));
+    CHECK(!IsDeathmatchFamily(GameType::ANGEL_RUN));
+    CHECK(!IsDeathmatchFamily(GameType::TIME_SHIFT));
+    PASS(); return 0; END_TEST();
+}
+
 int main() {
     fprintf(stdout, "=== GameType Tests ===\n");
 
@@ -341,6 +363,7 @@ int main() {
     failures += test_name_roundtrip();
     failures += test_unknown_name_falls_back();
     failures += test_is_game_type_key();
+    failures += test_deathmatch_family();
     failures += test_invariants();
     failures += test_score_limit_positive_when_enabled();
     failures += test_apply_score_event_increments();

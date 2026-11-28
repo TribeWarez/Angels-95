@@ -284,25 +284,53 @@ void InventoryBehaviour::DrawHud(const Camera3D& cam, int ticker, bool isCrouchi
         DrawTextEx(GetFontDefault(), "SPRINT", {(float)pad, (float)(sh - (int)(46 * hudS))},
                    16.0f * hudS, 1.0f, (Color){255, 210, 120, 255});
 
-    // Scoreboard (top-right, below position/rotation)
+    // Scoreboard (top-right, below position/rotation).
+    //
+    // Hidden while the full F1 panel is up - two copies of the same table on one
+    // screen is noise, and the panel is the one the player asked for.
     // NOTE: these two blocks used to `return` when there was no client, which in
     // single-player skipped EVERYTHING after them - objectives, the match banner,
     // the level-up banner and the coordinate readout. A missing client is a
     // reason to skip the scoreboard, not to abandon the rest of the HUD.
-    if (m_client) {
-        const auto& scores = m_client->scores();
+    if (m_client && !Keybinds::Down(GameAction::Scoreboard)) {
+        // Sorted copy: the map's iteration order is arbitrary, so these rows used
+        // to change places as players joined and never agreed with the panel.
+        const auto scores = m_client->scores();
         if (!scores.empty()) {
+            const auto totals = m_client->score_totals();
+            const uint32_t myId = m_client->has_player_id() ? m_client->player_id() : UINT32_MAX;
+            std::vector<std::pair<uint32_t, net::ScoreStateData>> rows(scores.begin(), scores.end());
+            std::sort(rows.begin(), rows.end(),
+                      [](const auto& a, const auto& b) {
+                          if (a.second.score != b.second.score)
+                              return a.second.score > b.second.score;
+                          return a.first < b.first;
+                      });
             int sbX = sw - (int)(200 * hudS);
             int sbY = (int)(60 * hudS);
             int rowH = (int)(18 * hudS);
-            int sbH = (int)scores.size() * rowH + (int)(8 * hudS);
+            int sbH = (int)rows.size() * rowH + (int)(8 * hudS);
             DrawRectangle(sbX - (int)(4 * hudS), sbY - (int)(4 * hudS),
                           (int)(196 * hudS), sbH, (Color){0, 0, 0, 160});
             int row = 0;
-            for (const auto& [pid, ss] : scores) {
-                DrawTextEx(GetFontDefault(), TextFormat("P%d  %d", pid, ss.score),
-                           {(float)sbX, (float)(sbY + row * rowH)}, 14.0f * hudS, 1.0f,
-                           ss.team == 0 ? (Color){255, 200, 100, 255} : (Color){100, 200, 255, 255});
+            for (const auto& [pid, ss] : rows) {
+                // Name when the server sends the totals tail, otherwise the old
+                // P<id>. Truncated so a long name cannot run under the score.
+                char label[24];
+                auto it = totals.find(pid);
+                if (it != totals.end() && it->second.name[0] != '\0')
+                    snprintf(label, sizeof label, "%s", it->second.name);
+                else
+                    snprintf(label, sizeof label, "P%u", (unsigned)pid);
+                label[14] = '\0';
+                const Color c = (pid == myId)           ? (Color){255, 235, 180, 255}
+                              : (ss.team == 1)          ? (Color){100, 200, 255, 255}
+                                                        : (Color){255, 200, 100, 255};
+                DrawTextEx(GetFontDefault(), label,
+                           {(float)sbX, (float)(sbY + row * rowH)}, 14.0f * hudS, 1.0f, c);
+                DrawTextEx(GetFontDefault(), TextFormat("%d", ss.score),
+                           {(float)(sbX + (int)(124 * hudS)), (float)(sbY + row * rowH)},
+                           14.0f * hudS, 1.0f, c);
                 row++;
             }
         }
@@ -411,6 +439,133 @@ void InventoryBehaviour::DrawHud(const Camera3D& cam, int ticker, bool isCrouchi
     if ((ticker % 60) == 0) {
         fprintf(stderr, "POS: %.1f %.1f %.1f  ROT: %.0f %.0f\n",
                 cam.position.x, cam.position.y, cam.position.z, yaw, pitch);
+    }
+
+    // Arena scoreboard: held, not toggled (F1), so it can be glanced at mid-fight
+    // without a second keypress to dismiss it.
+    if (Keybinds::Down(GameAction::Scoreboard))
+        DrawScoreboard();
+}
+
+// ---------------------------------------------------------------------------
+// Full scoreboard (hold F1)
+//
+// Reads SCORE_STATE. The server broadcasts EVERY player's row to every player
+// (it used to send each row only to the player it named, so a client's table
+// could never hold a peer), and the name/kills/deaths columns come from the
+// packet's optional totals tail - an older server leaves them blank and the row
+// degrades to "P<id> <score>".
+// ---------------------------------------------------------------------------
+void InventoryBehaviour::DrawScoreboard() {
+    if (!m_client) return;
+
+    float hudS = g_hudScale;
+    if (hudS < 0.5f) hudS = 0.5f;
+    if (hudS > 2.0f) hudS = 2.0f;
+    int sw = GetScreenWidth(), sh = GetScreenHeight();
+
+    struct Row {
+        uint32_t id;
+        int score;
+        int team;
+        uint32_t kills;
+        uint32_t deaths;
+        std::string name;
+    };
+    std::vector<Row> rows;
+    const auto scores = m_client->scores();
+    const auto totals = m_client->score_totals();
+    rows.reserve(scores.size());
+    for (const auto& [id, ss] : scores) {
+        Row r{id, ss.score, ss.team, 0, 0, std::string()};
+        auto it = totals.find(id);
+        if (it != totals.end()) {
+            r.kills = it->second.kills;
+            r.deaths = it->second.deaths;
+            r.name.assign(it->second.name);
+        }
+        if (r.name.empty()) r.name = TextFormat("P%u", id);
+        rows.push_back(std::move(r));
+    }
+    std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) {
+        if (a.score != b.score) return a.score > b.score;
+        if (a.kills != b.kills) return a.kills > b.kills;
+        return a.name < b.name;
+    });
+
+    const int panelW = std::min((int)(720 * hudS), sw - 40);
+    const int rowH = (int)(22 * hudS);
+    const int headerH = (int)(52 * hudS);
+    const int panelH = headerH + (int)(rows.size() * rowH) + (int)(16 * hudS);
+    const int x = (sw - panelW) / 2;
+    const int y = (sh - panelH) / 2;
+
+    DrawRectangle(x, y, panelW, panelH, (Color){8, 10, 16, 225});
+    DrawRectangleLinesEx({(float)x, (float)y, (float)panelW, (float)panelH},
+                         (float)std::max(1.0f, 2.0f * hudS), (Color){180, 140, 80, 255});
+
+    DrawTextEx(GetFontDefault(), "SCOREBOARD", {(float)(x + 14 * hudS), (float)(y + 10 * hudS)},
+               18.0f * hudS, 1.0f, (Color){255, 220, 150, 255});
+    if (rows.empty())
+        DrawTextEx(GetFontDefault(), "waiting for the server...",
+                   {(float)(x + 14 * hudS), (float)(y + 32 * hudS)}, 12.0f * hudS, 1.0f,
+                   (Color){160, 170, 190, 255});
+
+    // Columns: PLAYER | SCORE | K | D | TEAM
+    const int colName  = x + (int)(16 * hudS);
+    const int colScore = x + panelW - (int)(230 * hudS);
+    const int colKills = x + panelW - (int)(150 * hudS);
+    const int colDeath = x + panelW - (int)(110 * hudS);
+    const int colTeam  = x + panelW - (int)(62 * hudS);
+    const int headY    = y + (int)(34 * hudS);
+
+    if (!rows.empty()) {
+        DrawTextEx(GetFontDefault(), "PLAYER", {(float)colName, (float)headY}, 11.0f * hudS, 1.0f,
+                   (Color){150, 160, 175, 255});
+        DrawTextEx(GetFontDefault(), "SCORE", {(float)colScore, (float)headY}, 11.0f * hudS, 1.0f,
+                   (Color){150, 160, 175, 255});
+        DrawTextEx(GetFontDefault(), "K", {(float)colKills, (float)headY}, 11.0f * hudS, 1.0f,
+                   (Color){150, 160, 175, 255});
+        DrawTextEx(GetFontDefault(), "D", {(float)colDeath, (float)headY}, 11.0f * hudS, 1.0f,
+                   (Color){150, 160, 175, 255});
+        DrawTextEx(GetFontDefault(), "TEAM", {(float)colTeam, (float)headY}, 11.0f * hudS, 1.0f,
+                   (Color){150, 160, 175, 255});
+    }
+
+    int rowY = headY + (int)(20 * hudS);
+    const uint32_t myId = m_client->has_player_id() ? m_client->player_id() : UINT32_MAX;
+    for (const auto& r : rows) {
+        // Own row stands out: the player needs to find themselves instantly.
+        const bool own = (myId == r.id);
+        if (own)
+            DrawRectangle(x + (int)(6 * hudS), rowY - (int)(2 * hudS),
+                          panelW - (int)(12 * hudS), rowH, (Color){60, 50, 25, 200});
+        // Team 0 warm, 1 cool; free-for-all rows are dimmed neutral.
+        const Color c = (r.team == 0) ? (Color){255, 210, 130, 255}
+                      : (r.team == 1) ? (Color){130, 200, 255, 255}
+                                      : (Color){215, 220, 230, 255};
+        DrawTextEx(GetFontDefault(), r.name.c_str(), {(float)colName, (float)rowY}, 14.0f * hudS, 1.0f, c);
+        DrawTextEx(GetFontDefault(), TextFormat("%d", r.score), {(float)colScore, (float)rowY},
+                   14.0f * hudS, 1.0f, c);
+        DrawTextEx(GetFontDefault(), TextFormat("%u", (unsigned)r.kills), {(float)colKills, (float)rowY},
+                   14.0f * hudS, 1.0f, c);
+        DrawTextEx(GetFontDefault(), TextFormat("%u", (unsigned)r.deaths), {(float)colDeath, (float)rowY},
+                   14.0f * hudS, 1.0f, c);
+        DrawTextEx(GetFontDefault(), (r.team < 0) ? "-" : TextFormat("%d", r.team),
+                   {(float)colTeam, (float)rowY}, 14.0f * hudS, 1.0f, c);
+        rowY += rowH;
+    }
+
+    // Match over: the server's winning team is authoritative (-1 = draw).
+    {
+        int wt = -1;
+        for (const auto& [id, ss] : scores)
+            if (ss.matchOver) { wt = ss.winningTeam; break; }
+        if (wt != -1 || (!scores.empty() && scores.begin()->second.matchOver)) {
+            const char* msg = (wt < 0) ? "MATCH OVER - DRAW" : TextFormat("MATCH OVER - TEAM %d WINS", wt);
+            DrawTextEx(GetFontDefault(), msg, {(float)colName, (float)(rowY + 4 * hudS)},
+                       16.0f * hudS, 1.0f, (Color){255, 230, 160, 255});
+        }
     }
 }
 

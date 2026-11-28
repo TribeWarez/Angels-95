@@ -46,6 +46,9 @@ enum class GameAction : int {
     Hotbar6,
     Hotbar7,
     Hotbar8,
+    // Hold to show the scoreboard. F1 because Tab is the inventory and the
+    // arena modes need the table reachable without leaving the fight.
+    Scoreboard,
     Count
 };
 
@@ -87,6 +90,7 @@ inline const ActionDef kDefs[] = {
     {GameAction::Hotbar6,     "hotbar_6",     "Hotbar 6",      KEY_SIX},
     {GameAction::Hotbar7,     "hotbar_7",     "Hotbar 7",      KEY_SEVEN},
     {GameAction::Hotbar8,     "hotbar_8",     "Hotbar 8",      KEY_EIGHT},
+    {GameAction::Scoreboard,  "scoreboard",   "Scoreboard (hold)", KEY_F1},
 };
 inline constexpr int kActionCount = (int)(sizeof(kDefs) / sizeof(kDefs[0]));
 static_assert(kActionCount == (int)GameAction::Count,

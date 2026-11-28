@@ -132,3 +132,46 @@ World/
 - **`tests/Surface.test.cpp` holds the flag register**: `SURF_QUANTUM` moved from the 13-entry `dead[]` to the 17-entry `live[]` when it gained a consumer, and the dialog row is `implemented = true`. Add the same pair of assertions for any future consumer.
 - Audio: `StartLoopSound("quantum_static", ...)` while any quantum brush is in view, stopped otherwise, path `GameData/Audio/Sounds/Entities/quantum_static.wav` (a synthesised placeholder). Keyed loops are released by `ResetWorldAudio`.
 
+## Multi-route DM layout (the Northwind_Refinery rules)
+
+A deathmatch world is not "four yards and a corridor": if each space has one entrance, the map
+has one fight and three spawn-camping spots. `GameData/Worlds/Northwind_Refinery/World.ozone`
+is the reference, and these are the constraints it is built to.
+
+- **Every space gets two ways out.** The hall has a corridor and a boiler room on its west side;
+  the north and east yards are joined by a pipe trench behind the walls; every yard keeps its
+  corridor mouth plus one of those. A route that only exists as a dead end is wasted geometry.
+- **A flank route is a ROOM, not a hole in a wall.** The boiler room is 20 x 24 with a 6-high door
+  on each side; the trench is a walled, roofed L (8 wide, 8 high, floored) with the same opening
+  height on both ends. Roof openings are 8 on purpose - 5.5 is the jump minimum but a lintel at 6
+  over an 8-high corridor reads as a mistake. The trench's horizontal leg's south wall must stop
+  at the corner (`x 66`), not run to the far end: running it through sealed the L, and the map was
+  only walked, not checked, so a screenshot from inside the junction is what found it.
+- **Verticality must not create headroom traps.** The hall is a ring at 7: two catwalks plus two
+  bridges, reached by two stair runs. Its underside is 6.5, which is the same clearance the
+  catwalks already had, so the floor below stays walkable *and* jumpable. Anything hanging over a
+  walkable surface - the girder crane, the ceiling pipe runs - sits at >= 12.1 above the floor and
+  >= 5.05 above the CATWALK, because `worldcheck` samples every solid's own top as a floor. That is
+  why the crane is a 1.9-deep plate girder at 12.1..14 and the wall pipes hug the roof at 13.2..14:
+  at 11.5 and 10 they were 4.5 and 3.6 of clearance over a 7-high catwalk.
+- **Props under a covered space are capped by `ceiling - 5.05`.** In the trench (roof at 8) nothing
+  standable may exceed 2.95, so the only floor props there are 2.6-high valve bodies; the wall pipe
+  runs sit at 6.1 for the same reason. In the boiler room the roof is at **10**, not 8, because the
+  boiler is 4 tall. The east control hut is exactly 6 high and deliberately empty.
+- **A bridge is placed against the geometry, not by eye.** The north hall bridge is at `y 20..24`
+  because the tree's bottom tier is a 2.4-radius cone centred on `y 15` - a bridge over it turned
+  the tier into a 3-high platform with 3.5 of headroom. The south bridge is at `y -21..-17` and the
+  one prop that used to sit under it was moved rather than the bridge.
+- **Cover is authored in layers, not scattered.** Yards get a landmark each (a 5-tank farm with a
+  containment bund and a manifold header, a cooling tower with a quench pit, a dock with a truck
+  canopy and stacked containers, a distillation column with two ring platforms), plus a gantry
+  across each yard so the sightlines are broken at head height and again at 8.
+- The four dead corners OUTSIDE the yards are filled with 12-34-high plant - chain-link silhouette,
+  unreachable - so the 10-high perimeter walls have something to stand against. Keep them inside the
+  `zone sky` box: `worldcheck --perf` warns if a `Mesh.` lands outside it, and brushes sticking out
+  would move the sky volume.
+- Budget check: `worldcheck <world> --perf`. This map is 306 primitives / 256 brushes / ~301
+  estimated draw calls with 20 declared lights (peak 5 in range), against a 500 draw-call and
+  24-light budget, and `worldcheck` reports 0 errors / 0 warnings / **0 headroom traps** - keep it
+  that way.
+

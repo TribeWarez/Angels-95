@@ -1700,7 +1700,19 @@ void UpdateEntitiesSim(float dt)
 
     // Death / respawn check — respawn is delayed by the world's
     // LevelSettings.respawnTime (default 5s, immediate = 0).
+    //
+    // SINGLE-PLAYER ONLY. In multiplayer the server owns death: it sets
+    // dead/respawn_at, resets health and teleports on its own timer (PLAYER_STATE).
+    // Running this block there too gave the client a second respawn clock that
+    // fought the server's teleport, and it counted the deaths that drive the
+    // GAME OVER overlay - the overlay that then appeared in deathmatch.
+    if (!g_network_enabled)
     {
+        // Arena modes respawn regardless: no death tally, no "Death #N" - that
+        // number is exactly what the GAME OVER overlay counts.
+        const bool arena = oz::gametype::IsDeathmatchFamily(
+            oz::gametype::GameTypeFromId(
+                PawnSystem::Instance().GetWorldInfo().settings.gameType));
         static float s_respawnTimer = 0.0f;
         if (LightningEntityManager::Instance().GetPlayerHealth() <= 0.0f)
         {
@@ -1709,9 +1721,17 @@ void UpdateEntitiesSim(float dt)
                 // First death frame: start the countdown, reset stats now.
                 LightningEntityManager::Instance().SetPlayerHealth(100.0f);
                 LightningEntityManager::Instance().SetPlayerMana(100.0f);
-                AngelTechData.Deaths++;
-                OZ_INFO("Player died! Death #%d", AngelTechData.Deaths);
-                AngelTechTextSystem.Write(TextFormat("You died! Death #%d", AngelTechData.Deaths));
+                if (arena)
+                {
+                    OZ_INFO("Player died (arena mode - respawning)");
+                    AngelTechTextSystem.Write("You died!");
+                }
+                else
+                {
+                    AngelTechData.Deaths++;
+                    OZ_INFO("Player died! Death #%d", AngelTechData.Deaths);
+                    AngelTechTextSystem.Write(TextFormat("You died! Death #%d", AngelTechData.Deaths));
+                }
                 float respawnTime = 5.0f;
                 const auto& settings = PawnSystem::Instance().GetWorldInfo().settings;
                 if (settings.respawnTime >= 0.0f) respawnTime = settings.respawnTime;
@@ -1772,6 +1792,13 @@ void UpdatePlayer()
     } else {
         PlayerController::Instance().StopWalkLoop();
     }
+
+    // Remote presence: the footstep LOOP above is a continuous sound with no step
+    // phase, so the network step event keeps its own accumulator. Same ground and
+    // speed gate, so a jump, a fall or standing still makes no noise.
+    PlayerController::Instance().UpdateFootsteps(dt, speed, g_playerMovement.onGround,
+                                                 g_playerMovement.isSprinting,
+                                                 AngelTechData.MainCamera);
 
     // Bob along the gravity axis, not world Y: in a tilted-gravity zone a Y bob
     // sways the view sideways relative to the body. `up` is the same axis the
@@ -2282,6 +2309,15 @@ if (inSkyZone)
     // GameplaySoundZone - zone music/ambience/enter-sfx profiles plus the
     // per-frame music stream pump are owned by SoundManager.
     SoundManager::Instance().UpdateSoundZones(ZoneManager::Instance().GetPlayerRegion());
+    // 3D audio listener for other players' gunshots/steps: the camera position and
+    // its right vector. Set here (once per frame) rather than passed with each
+    // sound, because the network handler that raises them has no camera.
+    {
+        const Camera3D& lcam = AngelTechData.MainCamera;
+        Vector3 lfwd = Vector3Normalize(Vector3Subtract(lcam.target, lcam.position));
+        Vector3 lright = Vector3CrossProduct(lfwd, Vector3{0.0f, 1.0f, 0.0f});
+        SoundManager::Instance().SetListener3D(lcam.position, lright);
+    }
     SoundManager::Instance().Update();
 
     {

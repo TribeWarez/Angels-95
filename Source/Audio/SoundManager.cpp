@@ -111,6 +111,14 @@ void SoundManager::ResetWorldAudio() {
     DspReverb::SetMix(0.0f);
     DspReverb::SetDecay(0.5f);
 
+    // Aliases FIRST: an alias shares its base handle's sample data and
+    // UnloadSound on the base is what frees that data, so unloading the bases
+    // with aliases still alive would leave them pointing at freed memory.
+    for (auto& [path, voices] : m_voices3D)
+        for (auto& v : voices)
+            if (v.sound.frameCount > 0) UnloadSoundAlias(v.sound);
+    m_voices3D.clear();
+
     for (auto& kv : m_scriptSounds) {
         if (kv.second.sound.frameCount > 0)
             UnloadSound(kv.second.sound);
@@ -303,9 +311,14 @@ void SoundManager::StopWorldMusic() {
 }
 
 void SoundManager::Update() {
-    PruneScriptSoundCache(GetFrameTime());
+    const float dt = GetFrameTime();
+    // Voices BEFORE the script cache: an alias borrows its base handle's sample
+    // data, so PruneVoices3D has to refresh that base's idle timer before the
+    // eviction pass looks at it. (See PruneVoices3D.)
+    PruneVoices3D(dt);
+    PruneScriptSoundCache(dt);
     PruneLoops();
-    PruneOneShot(GetFrameTime());
+    PruneOneShot(dt);
     if (m_sounds.MusicFound)
         UpdateMusicStream(m_sounds.BackgroundMusic);
 }
@@ -490,24 +503,8 @@ void SoundManager::PruneScriptSoundCache(float dt) {
 // Data-driven sound stats (.ozls)
 // ---------------------------------------------------------------------------
 bool SoundManager::PlayStatSound(const std::string& path, float volume, float pitch) {
-    if (path.empty()) return false;
-
-    // Share the script-sound cache: same package-aware resolution, same
-    // idle-eviction policy, so a .wav referenced by both a `play_sound`
-    // opcode and a fire_sound stat is loaded exactly once.
-    auto it = m_scriptSounds.find(path);
-    if (it == m_scriptSounds.end()) {
-        Sound snd = LoadSoundWithFallback(path.c_str());
-        if (snd.frameCount == 0) {
-            // Not fatal: an unauthored or missing path must not spam every
-            // shot, but the author needs to know the stat did not resolve.
-            OZ_WARN("stat sound: '%s' not found", path.c_str());
-            return false;
-        }
-        it = m_scriptSounds.emplace(path, ScriptSound{snd, 0.0f}).first;
-    } else {
-        it->second.idle = 0.0f;   // keep alive
-    }
+    Sound* handle = ScriptSoundHandle(path);
+    if (!handle) return false;
 
     // Clamp rather than reject: a .ozls author writing fire_volume = 200
     // should get a loud shot, not silence from a rejected load.
@@ -526,11 +523,126 @@ bool SoundManager::PlayStatSound(const std::string& path, float volume, float pi
     //
     // The authored volume is scaled by the player's SFX gain here, at play time,
     // because the handle is shared and re-used.
-    SetSoundVolume(it->second.sound, volume * m_sfxGain);
-    SetSoundPitch(it->second.sound, pitch);
+    SetSoundVolume(*handle, volume * m_sfxGain);
+    SetSoundPitch(*handle, pitch);
 
-    PlaySound(it->second.sound);
+    PlaySound(*handle);
     return true;
+}
+
+Sound* SoundManager::ScriptSoundHandle(const std::string& path) {
+    if (path.empty()) return nullptr;
+
+    // Share the script-sound cache: same package-aware resolution, same
+    // idle-eviction policy, so a .wav referenced by both a `play_sound`
+    // opcode and a fire_sound stat is loaded exactly once.
+    auto it = m_scriptSounds.find(path);
+    if (it == m_scriptSounds.end()) {
+        Sound snd = LoadSoundWithFallback(path.c_str());
+        if (snd.frameCount == 0) {
+            // Not fatal: an unauthored or missing path must not spam every
+            // shot, but the author needs to know the stat did not resolve.
+            OZ_WARN("stat sound: '%s' not found", path.c_str());
+            return nullptr;
+        }
+        it = m_scriptSounds.emplace(path, ScriptSound{snd, 0.0f}).first;
+    } else {
+        it->second.idle = 0.0f;   // keep alive
+    }
+    return &it->second.sound;
+}
+
+// ---------------------------------------------------------------------------
+// 3D one-shots (remote players)
+// ---------------------------------------------------------------------------
+void SoundManager::SetListener3D(Vector3 position, Vector3 right) {
+    m_listenerPos = position;
+    // A zero/degenerate basis would pan every sound to the centre or to one
+    // side; keep the previous vector instead.
+    const float len = sqrtf(right.x * right.x + right.y * right.y + right.z * right.z);
+    if (len > 1e-4f) {
+        m_listenerRight = {right.x / len, right.y / len, right.z / len};
+        m_listenerSet = true;
+    }
+}
+
+bool SoundManager::PlayStatSound3D(const std::string& path, Vector3 position,
+                                   float maxDistance, float volume, float pitch) {
+    if (!m_listenerSet || path.empty()) return false;
+
+    // All of the placement rules live in SpatialAudio.hpp so they are testable
+    // without an audio device: out-of-range and non-finite positions return a
+    // zero gain here and never reach the mixer.
+    const oz::audio::SpatialGain sp = oz::audio::ComputeSpatialGain(
+        position.x, position.y, position.z,
+        m_listenerPos.x, m_listenerPos.y, m_listenerPos.z,
+        m_listenerRight.x, m_listenerRight.y, m_listenerRight.z,
+        maxDistance);
+    if (sp.gain <= 0.0f) return false;
+
+    Sound* base = ScriptSoundHandle(path);
+    if (!base) return false;
+
+    // Pick a voice: first idle one, else the oldest.
+    std::vector<Voice3D>& voices = m_voices3D[path];
+    Voice3D* voice = nullptr;
+    for (auto& v : voices) {
+        if (v.sound.frameCount > 0 && !IsSoundPlaying(v.sound)) { voice = &v; break; }
+    }
+    if (!voice) {
+        if ((int)voices.size() < kVoices3DPerPath) {
+            Voice3D v;
+            v.sound = LoadSoundAlias(*base);
+            if (v.sound.frameCount == 0) return false;
+            voices.push_back(v);
+            voice = &voices.back();
+        } else {
+            voice = &voices.front();
+            for (auto& v : voices) if (v.idle > voice->idle) voice = &v;
+        }
+    }
+
+    if (volume < 0.0f) volume = 0.0f;
+    if (pitch <= 0.0f) pitch = 1.0f;
+    voice->idle = 0.0f;
+    SetSoundVolume(voice->sound, volume * m_sfxGain * sp.gain);
+    SetSoundPitch(voice->sound, pitch);
+    SetSoundPan(voice->sound, sp.pan);
+    PlaySound(voice->sound);
+    return true;
+}
+
+void SoundManager::PruneVoices3D(float dt) {
+    for (auto it = m_voices3D.begin(); it != m_voices3D.end(); ) {
+        bool anyBusy = false;
+        float maxIdle = 0.0f;
+        for (auto& v : it->second) {
+            if (v.sound.frameCount == 0) continue;
+            if (IsSoundPlaying(v.sound)) { anyBusy = true; continue; }
+            v.idle += dt;
+            if (v.idle > maxIdle) maxIdle = v.idle;
+        }
+
+        // Drop the whole path once nothing is playing and it has been quiet for a
+        // while: the aliases are cheap, but they must not accumulate over a long
+        // session with many weapon defs.
+        if (!anyBusy && maxIdle >= kVoice3DIdle) {
+            for (auto& v : it->second)
+                if (v.sound.frameCount > 0) UnloadSoundAlias(v.sound);
+            it = m_voices3D.erase(it);
+            continue;
+        }
+
+        // An alias BORROWS its base handle's sample data, and
+        // PruneScriptSoundCache frees that data after kScriptSoundIdleLimit (5s) -
+        // far sooner than kVoice3DIdle. Keep the base alive for as long as any
+        // alias exists, or UnloadSoundAlias would later run on freed memory.
+        // (Update() also prunes these voices BEFORE the script cache, so this
+        // refresh is seen by the eviction pass in the same frame.)
+        auto base = m_scriptSounds.find(it->first);
+        if (base != m_scriptSounds.end()) base->second.idle = 0.0f;
+        ++it;
+    }
 }
 
 void SoundManager::StartLoopSound(const std::string& key, const std::string& path,

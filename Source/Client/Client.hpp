@@ -137,6 +137,13 @@ public:
                           float dx, float dy, float dz,
                           int weapon_type, int power = 10);
 
+    // Tell the server about a one-shot sound the LOCAL player made, so the other
+    // players can hear it placed in 3D. `kind` is a net::PlayerSoundKind;
+    // `def` is a def NAME (weapon def for fire, nullptr/"" for a footstep) and
+    // never an asset path - see net::PlayerSoundData.
+    void send_player_sound(uint8_t kind, float x, float y, float z,
+                           const char* def = nullptr);
+
     // Send weapon ammo update (fire/reload/sync)
     void send_weapon_ammo(int slot, int ammo, int magazine, int action);
 
@@ -196,7 +203,23 @@ public:
     int get_xp_to_next() const { return m_xp_to_next; }
 
     // Score state (from SCORE_STATE packets)
-    const std::unordered_map<uint32_t, net::ScoreStateData>& scores() const { return m_scores; }
+    //
+    // BY VALUE, like remote_players()/npcs() above: the receive thread writes
+    // these under m_msg_mutex, so handing out a reference let the HUD iterate a
+    // map a concurrent SCORE_STATE could rehash. A copy per frame is nothing at
+    // 8 players, and the HUD needs a stable snapshot anyway so the rows cannot
+    // shuffle between frames.
+    std::unordered_map<uint32_t, net::ScoreStateData> scores() const {
+        std::lock_guard<std::mutex> l(m_msg_mutex);
+        return m_scores;
+    }
+    // Scoreboard totals (name/kills/deaths) from SCORE_STATE's optional tail.
+    // Empty when the server predates it, in which case the scoreboard shows
+    // "P<id> <score>" exactly as before.
+    std::unordered_map<uint32_t, net::ScoreStateTotals> score_totals() const {
+        std::lock_guard<std::mutex> l(m_msg_mutex);
+        return m_scoreTotals;
+    }
     bool match_over() const { return m_matchOver; }
     double match_over_at() const { return m_matchOverAt; }
     int winning_team() const {
@@ -232,6 +255,25 @@ public:
                                                 bool teleport,
                                                 float x, float y, float z)> cb) {
         m_on_player_state = std::move(cb);
+    }
+
+    // A projectile hit a player (PLAYER_HIT). Sent to the attacker and to clients
+    // near the impact, so both draw the same blood/impact the NPC path draws.
+    // Called OUTSIDE the message lock (the handler gathers the fields first).
+    void set_on_player_hit(std::function<void(uint32_t victim, uint32_t attacker,
+                                              float x, float y, float z,
+                                              float dx, float dy, float dz,
+                                              int damage)> cb) {
+        m_on_player_hit = std::move(cb);
+    }
+
+    // Another player made a sound (PLAYER_SOUND): a gunshot or a footstep, with
+    // the position it came from. `def` is a def name ("" = the Player def) that
+    // the receiver resolves against its own content; `kind` is a
+    // net::PlayerSoundKind. Called on the game thread like the other callbacks.
+    void set_on_player_sound(std::function<void(uint8_t kind, float x, float y, float z,
+                                                const char* def)> cb) {
+        m_on_player_sound = std::move(cb);
     }
 
     // The id the server assigned us (from PROFILE_STATE). Needed to attribute
@@ -328,7 +370,11 @@ private:
     int m_xp_to_next = 100;
 
     // Score state from SCORE_STATE packets (server-owned). Keyed by player_id.
+    // The totals (name/kills/deaths) come from the optional tail; a server that
+    // does not send them leaves an empty name and zero counters, which the
+    // scoreboard renders as the old "P<id> <score>" row.
     std::unordered_map<uint32_t, net::ScoreStateData> m_scores;
+    std::unordered_map<uint32_t, net::ScoreStateTotals> m_scoreTotals;
     bool m_matchOver = false;
     double m_matchOverAt = 0.0;
 
@@ -337,6 +383,9 @@ private:
     std::function<void(int item_id, int quantity)> m_on_item_collected;
     std::function<void(const char* weapon_def_name)> m_on_weapon_collected;
     std::function<void(int damage, float remaining_health)> m_on_player_hurt;
+    std::function<void(uint8_t kind, float x, float y, float z, const char* def)> m_on_player_sound;
+    std::function<void(uint32_t victim, uint32_t attacker, float x, float y, float z,
+                       float dx, float dy, float dz, int damage)> m_on_player_hit;
     std::function<void(int health, int max_health, int damage,
                        bool dead, float respawn_seconds, bool teleport,
                        float x, float y, float z)> m_on_player_state;

@@ -111,6 +111,12 @@ const char*         GameTypeKey(GameType);            // "singleplayer"
 bool                IsGameTypeKey(const std::string&);
 const std::vector<GameType>& AllGameTypes();
 
+// True for the competitive arena modes - Deathmatch, its team variant and CTF
+// (the two aliases included). They never show the single-player GAME OVER
+// overlay and never keep a death tally for it: a death in an arena mode is a
+// respawn, not a run ending.
+bool IsDeathmatchFamily(GameType t);
+
 // ---------------------------------------------------------------------------
 // Match rules
 // ---------------------------------------------------------------------------

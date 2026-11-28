@@ -251,6 +251,31 @@ void PlayerController::StopWalkLoop() {
     SoundManager::Instance().StopWalkLoop();
 }
 
+void PlayerController::UpdateFootsteps(float dt, float speed, bool onGround,
+                                       bool sprinting, const Camera3D& cam) {
+    if (!m_onFootstep) return;
+    if (!onGround || speed <= 0.5f) {
+        // Reset rather than keep the phase: resuming a walk must not fire a step
+        // on the first frame back, and a jump must not land one in mid-air.
+        m_stepPhase = 0.0f;
+        return;
+    }
+
+    // Same rate the head-bob uses (~1.6 cycles/sec at the base walk speed). A
+    // foot lands twice per bob cycle, so one step per PI of phase.
+    constexpr float kPi = 3.14159265358979f;
+    m_stepPhase += speed * 1.8f * dt;
+    if (m_stepPhase < kPi) return;
+    m_stepPhase -= kPi;
+    // Clamp the remainder: a long hitch (world load, alt-tab) must not queue up
+    // a burst of steps the next time the player moves.
+    if (m_stepPhase > kPi) m_stepPhase = 0.0f;
+
+    // Sent from the EYE, like every other player position, so the receiver can
+    // treat it as the same point in space its avatar already occupies.
+    m_onFootstep(sprinting, cam.position.x, cam.position.y, cam.position.z);
+}
+
 // ---------------------------------------------------------------------------
 // Game-over overlay (after 3 deaths)
 // ---------------------------------------------------------------------------
