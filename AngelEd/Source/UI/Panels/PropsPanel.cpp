@@ -577,10 +577,18 @@ static std::string FormatStat(float v) {
 // ---------------------------------------------------------------------------
 static int  g_propsScroll   = 0;
 static int  g_propsContentH = 0;                       // full height the rows want
-static std::vector<std::pair<HWND, int>> g_propsRows;  // child hwnd, base Y
+// Each child's UNSCROLLED client position. X is captured too, because scrolling
+// only moves Y and SetWindowPos cannot change one axis without being told the
+// other: the call below used to pass 0 for X, so every control was moved to the
+// left edge. The row labels (x=10, width 120) were then painted under their own
+// value field (x=130 -> 0), which is what turned the panel into a stack of
+// unlabelled boxes, and hid Browse... under "Use Active Tex" and Apply under
+// Close.
+struct PropsRowAnchor { HWND hwnd; int x; int y; };
+static std::vector<PropsRowAnchor> g_propsRows;
 
-// Record each row's un-scrolled Y so scrolling can move it without re-deriving
-// the layout. Must run AFTER all children are created.
+// Record each row's un-scrolled position so scrolling can move it without
+// re-deriving the layout. Must run AFTER all children are created.
 static void PropsCaptureRows(HWND hwnd) {
     g_propsRows.clear();
     g_propsScroll = 0;
@@ -589,7 +597,7 @@ static void PropsCaptureRows(HWND hwnd) {
         if (!GetWindowRect(c, &r)) continue;
         POINT p = { r.left, r.top };
         ScreenToClient(hwnd, &p);
-        g_propsRows.push_back({ c, p.y });
+        g_propsRows.push_back({ c, p.x, p.y });
     }
 }
 
@@ -613,13 +621,17 @@ static void PropsApplyScroll(HWND hwnd) {
     if (g_propsScroll < 0)          g_propsScroll = 0;
 
     for (const auto& row : g_propsRows) {
-        if (!IsWindow(row.first)) continue;
+        if (!IsWindow(row.hwnd)) continue;
         // NO SWP_NOMOVE here: it makes Windows ignore the X/Y arguments, so the
-        // computed `row.second - g_propsScroll` was discarded and the panel never
+        // computed `row.y - g_propsScroll` was discarded and the panel never
         // scrolled. Every panel taller than the screen (a weapon def is ~30 rows
         // plus the read-only dump) then had its bottom rows AND its Apply/Close
         // buttons off-screen and unreachable, with a scrollbar that moved.
-        SetWindowPos(row.first, nullptr, 0, row.second - g_propsScroll, 0, 0,
+        //
+        // Which means X has to be supplied as well - the row's captured column,
+        // not 0. Passing 0 collapsed the two-column layout into one and buried
+        // every label under its value control.
+        SetWindowPos(row.hwnd, nullptr, row.x, row.y - g_propsScroll, 0, 0,
                      SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
 

@@ -1660,11 +1660,20 @@ static inline Matrix RenderableModelMatrix(const OzoneRenderable& r) {
 void OzoneLoader::DrawSurface(OzoneRenderable& r, SurfacePass pass) {
     using namespace oz::surface;
     auto& sm = oz::SurfaceMaterial::Instance();
-    if (!sm.Ready() || r.model.meshCount == 0) {
-        // Shader missing: fall back to the plain path so the brush still draws -
-        // with the SAME transform the surface path would have used. Plain
-        // DrawModel has no rotation term, so a rotated brush snapped back to
-        // axis-aligned exactly when the shader was unavailable.
+    if (!sm.Ready() || r.model.meshCount == 0 || m_flatShading) {
+        // Shader missing, or the editor asked for flat shading: fall back to the
+        // plain path so the brush still draws - with the SAME transform the
+        // surface path would have used. Plain DrawModel has no rotation term, so
+        // a rotated brush snapped back to axis-aligned exactly when the shader
+        // was unavailable.
+        //
+        // The flat case matters for correctness, not just for a missing file: the
+        // Surface program carries its OWN lights[]/ambient, and those are only
+        // uploaded while the editor is in LIT. Drawing a surface brush through it
+        // in Unlit meant it kept the last LIT frame's uniforms - black in a scene
+        // with no ambient, stale-lit in one that had it. The material's shader is
+        // the one SetLitFogShader swapped for the mode, so the single-draw path is
+        // exactly what "Unlit" is supposed to show.
         DrawModelEx(r.model, r.position, {0.0f, 1.0f, 0.0f}, r.rotation * RAD2DEG,
                     {r.scale, r.scale, r.scale}, WHITE);
         return;
@@ -1884,8 +1893,9 @@ void OzoneLoader::DrawBlendedFaces(Camera3D& camera, const std::vector<int>& vis
     using namespace oz::surface;
     // The surface shader is what carries the blend state. Without it the opaque
     // pass fell back to DrawModelEx, which drew the WHOLE brush - so drawing it
-    // again here would double it.
-    if (!oz::SurfaceMaterial::Instance().Ready()) return;
+    // again here would double it. Flat shading (editor Unlit) takes that same
+    // fallback above, so it must skip this pass for the same reason.
+    if (!oz::SurfaceMaterial::Instance().Ready() || m_flatShading) return;
 
     // Reused member container (m_blendScratch), not a fresh vector per frame.
     std::vector<VisibleItem>& items = m_blendScratch;

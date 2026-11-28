@@ -1465,6 +1465,32 @@ static void test_props_panel_has_no_cross_space_index() {
           "PropsPanel never indexes the CSG collision-volume list with a renderable index");
 }
 
+// The Properties panel is two columns: label at x=10 (width 120), value at
+// x+120. Scrolling moves rows by -scrollPos, and SetWindowPos cannot change Y
+// without being handed X, so PropsApplyScroll must pass the row's captured
+// column back. It passed a hard-coded 0, which moved EVERY child to the left
+// edge: each label ended up underneath its own value field (and Browse... under
+// "Use Active Tex", Apply under Close), so the panel rendered as a column of
+// unlabelled boxes. Text-only check - the layout needs a window.
+static void test_props_scroll_keeps_columns() {
+    const std::string panel = ReadFile("AngelEd/Source/UI/Panels/PropsPanel.cpp");
+    if (panel.empty()) { printf("  SKIP  props-scroll columns (source not found)\n"); return; }
+
+    const size_t at = panel.find("static void PropsApplyScroll(");
+    check(at != std::string::npos, "PropsApplyScroll is still present");
+    if (at == std::string::npos) return;
+
+    const size_t end = panel.find("\n}", at);
+    const std::string body = panel.substr(at, end == std::string::npos ? std::string::npos
+                                                                        : end - at);
+    check(body.find("SetWindowPos(row.first, nullptr, 0,") == std::string::npos,
+          "PropsApplyScroll does not reset every child to x=0");
+    check(body.find("row.x") != std::string::npos,
+          "PropsApplyScroll restores the row's captured X as well as its Y");
+    check(panel.find("struct PropsRowAnchor { HWND hwnd; int x; int y; }") != std::string::npos,
+          "PropsCaptureRows records a column, not just a row");
+}
+
 // The startup ambient default and the script `restore_ambient` opcode must
 // agree. They used to be {0.1,0.1,0.1,1} and {1,1,1,1}, the latter claiming in a
 // comment to "match LitLightning default" — which left the scene 10x brighter
@@ -1840,6 +1866,57 @@ static void test_no_zone_pvs_culling() {
           "the frustum AABB test is still the world-visibility path");
 }
 
+// The Lit/Unlit toolbar toggle used to reach only the FAST path: it calls
+// OzoneLoader::SetLitFogShader, which rewrites `materials[0].shader`. A brush
+// that takes the per-face Surface pass binds SurfaceMaterial's OWN program and
+// ignores the material shader, so in Unlit it kept whatever lights/ambient the
+// last LIT frame uploaded - stale-lit in a lit room, pure BLACK in a scene with
+// no ambient. That reads exactly as "the shading toggle does nothing", and it is
+// invisible to any parity check because both programs are correct in isolation.
+//
+// A source check, because the draw itself needs a GL context.
+static void test_flat_shading_bypasses_surface_pass() {
+    const std::string hdr = ReadFile("Source/World/OzOzoneLoader.hpp");
+    const std::string src = ReadFile("Source/World/OzOzoneLoader.cpp");
+    const std::string ed  = ReadFile("AngelEd/Source/Main.cpp");
+    if (hdr.empty() || src.empty() || ed.empty()) {
+        printf("  SKIP  flat-shading override (sources not found from cwd)\n");
+        return;
+    }
+
+    check(hdr.find("void SetFlatShading(bool on)") != std::string::npos,
+          "OzoneLoader exposes the editor's flat-shading override");
+
+    // DrawSurface must take the single-draw fallback while flat, or it binds the
+    // Surface program and the mode never reaches the brush.
+    const size_t ds = src.find("void OzoneLoader::DrawSurface(");
+    check(ds != std::string::npos, "DrawSurface is still present");
+    if (ds != std::string::npos) {
+        const size_t guard  = src.find("if (!sm.Ready()", ds);
+        const size_t flat   = src.find("m_flatShading", ds);
+        const size_t ret    = src.find("return;", ds);
+        check(guard != std::string::npos && flat != std::string::npos &&
+              flat > guard && flat < ret,
+              "DrawSurface falls back to one material-shader draw when flat");
+    }
+
+    // The blended pass must skip in flat mode: DrawSurface's fallback draws the
+    // WHOLE brush, so running it again there would double it.
+    const size_t bf = src.find("void OzoneLoader::DrawBlendedFaces(");
+    check(bf != std::string::npos, "DrawBlendedFaces is still present");
+    if (bf != std::string::npos) {
+        const size_t guard = src.find("Ready()", bf);
+        const size_t flat  = src.find("m_flatShading", bf);
+        const size_t ret   = src.find("return;", bf);
+        check(guard != std::string::npos && flat != std::string::npos &&
+              flat > guard && flat < ret,
+              "the blended pass is skipped while flat (no whole-brush double draw)");
+    }
+
+    check(ed.find("SetFlatShading") != std::string::npos,
+          "the editor sets the override from its Lit/Unlit/Wire toggle");
+}
+
 // ---------------------------------------------------------------------------
 // Transparent pass
 // ---------------------------------------------------------------------------
@@ -1910,6 +1987,7 @@ int main() {
     test_apply_to_selection();
     test_backdrop_fallback_uses_resolved_faces();
     test_props_panel_has_no_cross_space_index();
+    test_props_scroll_keeps_columns();
     test_restore_ambient_matches_startup();
     test_particle_paths_share_one_lerp();
     test_face_texture_resolution();
@@ -1917,6 +1995,7 @@ int main() {
     test_cylinder_top_convention();
     test_editor_transform_and_surface_wiring();
     test_level_metadata_parse_is_shared();
+    test_flat_shading_bypasses_surface_pass();
     printf("\nResults: %d/%d passed\n", pass_count, test_count);
     return (pass_count == test_count) ? 0 : 1;
 }

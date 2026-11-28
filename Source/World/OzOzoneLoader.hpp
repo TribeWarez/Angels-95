@@ -501,6 +501,20 @@ void ResetRenderableSurfaceDefault(int idx);
     void LoadWorldTextures(const std::string& worldDir);
     void SetLitFogShader(Shader shader);
     void SetLitFogShaderEnabled(bool enabled);
+
+    // Editor view-mode override: draw EVERY brush through its single material
+    // shader instead of the per-face Surface program.
+    //
+    // The Lit/Unlit toggle used to reach only SetLitFogShader, i.e. the fast
+    // path. A surface-flagged brush (any face override, surfAlpha, pan, material,
+    // glow...) is drawn by DrawSurface, which ALWAYS binds SurfaceMaterial's own
+    // program - so in Unlit it kept whatever lights/ambient the last LIT frame
+    // uploaded. A scene with no ambient therefore showed those brushes pure black
+    // in BOTH modes, which reads as "the shading toggle does nothing".
+    //
+    // Set by the editor when the mode changes; the client never sets it.
+    void SetFlatShading(bool on) { m_flatShading = on; }
+    bool GetFlatShading() const { return m_flatShading; }
     void ApplyTexSlotToModel(Model& model, int slot);
 
     // The texture a face should bind, or a zero Texture2D meaning "keep whatever
@@ -593,6 +607,7 @@ private:
     std::vector<int> m_quantumIndices;
     WorldChunkManager m_chunkManager;
     bool m_drawCollisionProxies = false;  // editor-only debug view of SURF_COLLISION_PROXY
+    bool m_flatShading = false;           // editor Unlit/Wire: bypass the per-face Surface pass
     float m_cullAspect = 0.0f;            // 0 = window aspect; editor sets the pane aspect
 
     // --- Per-frame visibility state ---------------------------------------

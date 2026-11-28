@@ -2377,6 +2377,13 @@ AngelTechEditor.DrawModel = false;
                                 WDLModels.HeightMap.materials[0].shader = targetShader;
                             OzoneLoader::Instance().SetLitFogShader(targetShader);
                         }
+                        // The per-face Surface pass binds its OWN program and
+                        // ignores the material shader, so a decorated brush would
+                        // keep the last LIT uniforms in Unlit. Mirror the same
+                        // mode rule here: flat unless this mode really is lit.
+                        OzoneLoader::Instance().SetFlatShading(
+                            OTEditor.ViewMode == LightingMode::UNLIT ||
+                            OTEditor.ViewMode == LightingMode::DYNAMIC);
                     }
                 }
                 bx+=lw+2;
