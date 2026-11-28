@@ -259,6 +259,22 @@ constexpr bool pickup_can_respawn(PickupType t) {
     return pickup_default_respawn(t) > 0.0f;
 }
 
+// Delay used when a pickup comes back. In MULTIPLAYER a pickup is never consumed
+// for the session: the authored delay (the 4th number on the `pickup` line) wins
+// when it is positive, and BOTH an authored 0 and a type whose table entry is 0
+// (KEY/COIN, i.e. "never respawn") fall back to this. A DM map that runs dry
+// because a key and a coin can only ever be taken once is worse than a key that
+// can be picked up twice - the collect effects are idempotent and objectives cap
+// themselves at their target.
+constexpr float kPickupRespawnFallback = 30.0f;
+
+// Always returns a positive delay, so `respawnable` is always true in MP.
+constexpr float pickup_respawn_delay(PickupType t, float authored) {
+    if (authored > 0.0f) return authored;
+    const float d = pickup_default_respawn(t);
+    return d > 0.0f ? d : kPickupRespawnFallback;
+}
+
 struct ServerPickup {
     int id;
     PickupType type;

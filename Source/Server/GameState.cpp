@@ -426,8 +426,10 @@ void GameState::init_global_npcs_and_pickups(WorldState& ws) {
             int idx = rand() % 9;
             pickup.value = (idx + 1) * 111;
         }
-        pickup.respawn_time = pickup_default_respawn(pickup.type);
-        pickup.respawnable = pickup_can_respawn(pickup.type);
+        pickup.respawn_time = pickup_respawn_delay(pickup.type,
+                                                   pickup_default_respawn(pickup.type));
+        // MP: always come back. See pickup_respawn_delay.
+        pickup.respawnable = true;
         pickup.active = true;
         pickup.respawn_timer = 0.0f;
         // Set default weapon def name for weapon pickups
@@ -585,8 +587,11 @@ static void seed_world_entities(WorldState& ws, const std::string& gamedata_dir)
                 pickup.value = v;
             }
             float respawn = (pr.args.size() >= 4) ? pr.args[3] : pickup_default_respawn(type);
-            pickup.respawn_time = respawn;
-            pickup.respawnable = respawn > 0.0f;
+            pickup.respawn_time = pickup_respawn_delay(type, respawn);
+            // MP: ALWAYS respawns. An authored 0 (or a KEY/COIN, whose table
+            // default is 0) means "use the fallback delay", never "gone for the
+            // session" - see pickup_respawn_delay.
+            pickup.respawnable = true;
             pickup.active = true;
             pickup.respawn_timer = 0.0f;
             if (type == PickupType::WEAPON) {
@@ -1715,11 +1720,19 @@ void GameState::load_world_state(WorldState& ws, const std::string& gamedata_dir
                     if (p.id == id) { target = &p; break; }
             if (!target) continue;
             target->position = {px, py, pz};
-            target->respawn_time = rtime;
+            // The saved ACTIVE state and the elapsed part of the timer are the
+            // only things worth restoring. `respawnable` and `respawn_time` are
+            // NOT taken from the file: multiplayer never consumes a pickup, and a
+            // save written by an older build can hold respawnable = 0 (or a 0
+            // delay) for a KEY/COIN. Trusting that would resurrect exactly the
+            // "picked up once and gone for the session" behaviour this is here to
+            // prevent, on any server with history.
+            target->respawn_time = pickup_respawn_delay(target->type, rtime);
             target->respawn_timer = rtimer;
             target->value = value;
             target->active = (active != 0);
-            target->respawnable = (respawnable != 0);
+            target->respawnable = true;
+            (void)respawnable;   // parsed for format compatibility only
         }
     }
 }

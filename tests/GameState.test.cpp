@@ -1998,6 +1998,65 @@ static int test_kill_and_death_counters() {
     PASS(); return 0; END_TEST();
 }
 
+static int test_pickup_respawns_repeatedly() {
+    TEST("a collected pickup respawns, and keeps respawning on every collect");
+    GameState gs;
+    const uint32_t pid = gs.add_player(12, "Farmer");
+    ServerPlayer* p = gs.get_player(pid);
+    CHECK(p != nullptr);
+
+    WorldState ws = make_test_world(0);
+    ServerPickup pickup;
+    pickup.id = 3;
+    pickup.type = PickupType::WEAPON;
+    pickup.value = 1;
+    pickup.respawn_time = 30.0f;
+    pickup.respawnable = true;
+    pickup.active = true;
+    strncpy(pickup.typeName, "shotgun_01", sizeof(pickup.typeName) - 1);
+    ws.global_pickups.push_back(pickup);
+    gs.worlds().push_back(ws);
+
+    // The 10 Hz server tick is what ages the timer; 31 s covers a 30 s delay.
+    auto tick_seconds = [&](float seconds) {
+        for (int i = 0; i < (int)(seconds * 10.0f); i++) gs.tick(0.1f);
+    };
+    auto server_pickup = [&]() -> ServerPickup* {
+        WorldState* w = gs.get_world(0);
+        if (!w || w->global_pickups.empty()) return nullptr;
+        return &w->global_pickups[0];
+    };
+
+    // Cycle 1.
+    CHECK(gs.collect_pickup(pid, 3, 0, nullptr, nullptr));
+    CHECK(!server_pickup()->active);
+    tick_seconds(31.0f);
+    CHECK(server_pickup()->active);                 // came back
+    CHECK(gs.consume_respawned_pickups().size() >= 1);   // and the client was told
+
+    // Cycle 2: the SAME pickup must come back again. This is the half that a
+    // single-cycle test would miss - "always", not "once".
+    CHECK(gs.collect_pickup(pid, 3, 0, nullptr, nullptr));
+    CHECK(!server_pickup()->active);
+    tick_seconds(31.0f);
+    CHECK(server_pickup()->active);
+    PASS(); return 0; END_TEST();
+}
+
+static int test_pickup_delay_is_never_zero() {
+    TEST("no pickup can be authored into 'picked up once and gone' in MP");
+    // The types whose table entry is 0 (KEY/COIN) and an authored 0 both resolve
+    // to a real delay, because the server seeds respawnable = true from it.
+    CHECK(pickup_respawn_delay(PickupType::KEY, 0.0f) > 0.0f);
+    CHECK(pickup_respawn_delay(PickupType::COIN, 0.0f) > 0.0f);
+    CHECK(pickup_respawn_delay(PickupType::HEALTH, 0.0f) > 0.0f);
+    CHECK(pickup_respawn_delay(PickupType::WEAPON, 0.0f) > 0.0f);
+    // An authored delay is respected.
+    CHECK_EQ(pickup_respawn_delay(PickupType::WEAPON, 12.0f), 12.0f);
+    CHECK_EQ(pickup_respawn_delay(PickupType::KEY, 45.0f), 45.0f);
+    PASS(); return 0; END_TEST();
+}
+
 int main() {
     // Unbuffered: when a suite dies without a summary line, a piped stdout keeps
     // the last "TEST:" line in the log, which is what names the culprit (the
@@ -2050,6 +2109,8 @@ int main() {
     failures += test_server_refuses_empty_world_list();
     failures += test_spawn_grace_adopts_first_update();
     failures += test_kill_and_death_counters();
+    failures += test_pickup_respawns_repeatedly();
+    failures += test_pickup_delay_is_never_zero();
     failures += test_starting_mission_flag_roundtrip();
     failures += test_starting_mission_pins_frontier();
     // The integration test inits the real hierarchy (LightningEntityRegistry::
