@@ -30,6 +30,8 @@
     #include <netinet/in.h>
     #include <arpa/inet.h>
     #include <netdb.h>      // addrinfo / getaddrinfo / freeaddrinfo
+    #include <ifaddrs.h>    // getifaddrs / ifaddrs / freeifaddrs
+    #include <net/if.h>     // IFF_UP / IFF_BROADCAST / IFF_LOOPBACK
     #include <unistd.h>
     #include <errno.h>
 #endif
