@@ -144,7 +144,22 @@ is the reference, and these are the constraints it is built to.
 - **A flank route is a ROOM, not a hole in a wall.** The boiler room is 20 x 24 with a 6-high door
   on each side; the trench is a walled, roofed L (8 wide, 8 high, floored) with the same opening
   height on both ends. Roof openings are 8 on purpose - 5.5 is the jump minimum but a lintel at 6
-  over an 8-high corridor reads as a mistake. The trench's horizontal leg's south wall must stop
+  over an 8-high corridor reads as a mistake.
+- **At an L junction BOTH walls of the arm must stop short, not just the one you notice.** The
+  trench shipped with its east-west leg's south wall stopping at x 66 (correct) while the
+  north-south leg's WEST wall ran the full `y 44..105` - straight across the other leg at x 66. The
+  junction was sealed, so each half of the trench was a dead end you had to walk back out of, and
+  the only way between the north and east yards was the long way round through the hall. Only the
+  OUTER (east) wall may run the whole length. The map stayed "connected" throughout - every pad and
+  pickup was reachable through the hall - which is why nothing flagged it.
+- **A 1-wide stair tread cannot be climbed by a 1.5-wide body** (`PlayerMovement::Width`). Standing
+  on tread N, the riser of N+1 is already inside your footprint. The machine block's new stair
+  treads are therefore 2 deep. The engine's step-up resolution does lift the player onto a 1.0 riser
+  (the hall catwalk stairs are 1 deep and work), but `worldcheck`'s walk does not model that, so
+  author treads the walk can actually climb.
+- **A pickup on top of a prop needs a way up.** `rifle_01` sat at z 3.2 on the 3-high centre machine
+  since the world was authored: the walk-up limit is 1.0 and a jump only rises 2.25, so no approach
+  from the floor reached it. Either give the prop a stair or put the pickup where it can be taken. The trench's horizontal leg's south wall must stop
   at the corner (`x 66`), not run to the far end: running it through sealed the L, and the map was
   only walked, not checked, so a screenshot from inside the junction is what found it.
 - **Verticality must not create headroom traps.** The hall is a ring at 7: two catwalks plus two
@@ -174,4 +189,13 @@ is the reference, and these are the constraints it is built to.
   estimated draw calls with 20 declared lights (peak 5 in range), against a 500 draw-call and
   24-light budget, and `worldcheck` reports 0 errors / 0 warnings / **0 headroom traps** - keep it
   that way.
+- **`worldcheck` has a REACHABILITY pass: a blind corridor is a warning.** It flood-fills the
+  player's BOX (1.5 wide, 2.8 tall) on a 1-unit grid from `playerstart` #1, allowing a step up of
+  2.0 (walk-up 1.0, or a hop onto a low ledge; a drop is always allowed, which is what keeps the
+  test symmetric). Then it traces from every dead-end cell back to the first junction: a
+  one-cell-wide passage of **12+ cells that ends nowhere** is reported with both endpoints. That is
+  the check that would have caught the sealed trench corner, and it is the only part of the pass
+  that WARNS. Unreachable pads/pickups are reported as INFO, because the fill does not model the
+  engine's step-up resolution and thirteen of the shipped worlds have pickups on ledges it cannot
+  walk to. All 22 worlds are 0 errors / 0 warnings with the pass on.
 

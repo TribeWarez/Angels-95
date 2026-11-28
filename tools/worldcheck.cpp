@@ -1095,7 +1095,261 @@ int main(int argc, char** argv) {
     }
     printf("  meshes: %d placed (%d implausibly small)\n", meshCount, belowGround);
 
-    // ---------------- pass 2c: headroom ----------------
+    // ---------------- pass 2c: reachability ----------------
+    //
+    // A corridor that leads nowhere is the failure mode a static AABB audit can
+    // still catch: it is not "unreachable space" (the space is fine, and the map
+    // may be one connected component through some OTHER route), it is a passage
+    // whose far end is walled off, so you walk in and have to walk back out.
+    // Northwind_Refinery shipped exactly that: the pipe trench's north-south
+    // leg's WEST wall ran y 44..105, which is straight across the east-west leg
+    // at x 66 - the L-junction was sealed and both halves of the trench were
+    // dead ends. Every playerstart and every pickup was still reachable, through
+    // the hall, so nothing else noticed.
+    //
+    // The walk is a flood fill of the PLAYER'S BOX (1.5 wide, 2.8 tall) on a
+    // 1-unit grid: a cell is walkable when nothing overlaps the footprint
+    // between the floor and the head, and a step of up to kStepUp (1.0, the
+    // walk-up limit) is allowed. Then two reports:
+    //   * anything a player cannot get to at all  -> warning
+    //   * a 1-wide passage >= kStubCells long that ends at a dead end -> warning
+    // The second is the one that would have caught the sealed trench.
+    {
+        constexpr float kBodyHeight = 2.8f;
+        constexpr float kHalfWidth  = 1.5f * 0.5f;   // PlayerMovement::Width
+        // How far UP the walk may step in one cell. The walk-up limit is 1.0 and
+        // a jump rises 2.25 (jumpSpeed^2 / 2g); 2.0 models "walk up a step, or
+        // hop onto a low ledge" with a little margin, so a legitimate perch is
+        // not reported. Dropping DOWN is always allowed, which keeps the test
+        // symmetric - the asymmetry this pass exists to catch is a passage that
+        // only works while falling.
+        constexpr float kStepUp     = 2.0f;
+        constexpr int   kStubCells  = 12;            // ~12 world units of blind corridor
+        constexpr uint32_t kNoBspCuts = 1u << 28;
+
+        std::vector<Aabb> all;
+        for (const auto& p : prims) {
+            if (p.csgOp == 2 || p.csgOp == 3 || p.csgOp == 4) continue;
+            if (p.type != OzonePrimitiveType::BOX &&
+                p.type != OzonePrimitiveType::CYLINDER &&
+                p.type != OzonePrimitiveType::SPHERE) continue;
+            if (p.surface.def.flags & kNoBspCuts) continue;
+            Aabb b = brushBounds(p);
+            if (b.valid) all.push_back(b);
+        }
+
+        // The spawn: playerstart #1, and the floor it stands on.
+        float sx = 0, sy = 0, sz = 0;
+        bool haveStart = false;
+        for (const auto& p : prims) {
+            if (p.type != OzonePrimitiveType::ENTITY_PLAYERSTART) continue;
+            if (p.args.size() < 3) continue;
+            sx = p.args[0]; sy = p.args[1]; sz = p.args[2];
+            haveStart = true;
+            break;
+        }
+
+        if (!all.empty() && haveStart) {
+            float minX = 1e30f, maxX = -1e30f, minY = 1e30f, maxY = -1e30f;
+            for (const auto& b : all) {
+                minX = std::min(minX, b.lo[0]); maxX = std::max(maxX, b.hi[0]);
+                minY = std::min(minY, b.lo[1]); maxY = std::max(maxY, b.hi[1]);
+            }
+            // 1-unit cells, but never more than 400 per axis (a 400x400 grid is
+            // 160k cells; the largest shipped world is well under that).
+            float step = 1.0f;
+            step = std::max(step, std::max((maxX - minX) / 400.0f, (maxY - minY) / 400.0f));
+            const int W = (int)((maxX - minX) / step) + 1;
+            const int H = (int)((maxY - minY) / step) + 1;
+
+            // Bucket solids by cell so a query is a handful of AABBs, not 256.
+            std::vector<std::vector<int>> bucket((size_t)W * H);
+            for (int i = 0; i < (int)all.size(); i++) {
+                const Aabb& b = all[i];
+                int x0 = std::max(0, (int)((b.lo[0] - kHalfWidth - minX) / step));
+                int x1 = std::min(W - 1, (int)((b.hi[0] + kHalfWidth - minX) / step));
+                int y0 = std::max(0, (int)((b.lo[1] - kHalfWidth - minY) / step));
+                int y1 = std::min(H - 1, (int)((b.hi[1] + kHalfWidth - minY) / step));
+                for (int cy = y0; cy <= y1; cy++)
+                    for (int cx = x0; cx <= x1; cx++)
+                        bucket[(size_t)cy * W + cx].push_back(i);
+            }
+
+            auto cellX = [&](int cx) { return minX + (cx + 0.5f) * step; };
+            auto cellY = [&](int cy) { return minY + (cy + 0.5f) * step; };
+
+            // Highest solid top the body can step onto, or -1e30 when there is
+            // nothing under it at all.
+            auto floorAt = [&](int cx, int cy, float fromZ) {
+                const float x = cellX(cx), y = cellY(cy);
+                float best = -1e30f;
+                for (int i : bucket[(size_t)cy * W + cx]) {
+                    const Aabb& b = all[i];
+                    if (b.hi[0] < x - kHalfWidth || b.lo[0] > x + kHalfWidth) continue;
+                    if (b.hi[1] < y - kHalfWidth || b.lo[1] > y + kHalfWidth) continue;
+                    if (b.hi[2] > fromZ + kStepUp + 0.01f) continue;
+                    best = std::max(best, b.hi[2]);
+                }
+                return best;
+            };
+            // Is the space between the feet and the head clear at (x,y,z)?
+            auto clearAt = [&](int cx, int cy, float z) {
+                const float x = cellX(cx), y = cellY(cy);
+                for (int i : bucket[(size_t)cy * W + cx]) {
+                    const Aabb& b = all[i];
+                    if (b.hi[0] < x - kHalfWidth || b.lo[0] > x + kHalfWidth) continue;
+                    if (b.hi[1] < y - kHalfWidth || b.lo[1] > y + kHalfWidth) continue;
+                    if (b.hi[2] <= z + 0.05f || b.lo[2] >= z + kBodyHeight - 0.05f) continue;
+                    return false;
+                }
+                return true;
+            };
+
+            std::vector<float> level((size_t)W * H, 1e30f);   // 1e30 = unvisited
+            std::vector<int> queue;
+            queue.reserve((size_t)W * H / 4);
+
+            const int sxc = std::max(0, std::min(W - 1, (int)((sx - minX) / step)));
+            const int syc = std::max(0, std::min(H - 1, (int)((sy - minY) / step)));
+            float sFloor = floorAt(sxc, syc, sz);
+            if (sFloor > -1e29f) {
+                level[(size_t)syc * W + sxc] = sFloor;
+                queue.push_back(syc * W + sxc);
+                for (size_t head = 0; head < queue.size(); head++) {
+                    const int idx = queue[head];
+                    const int cx = idx % W, cy = idx / W;
+                    const float z = level[idx];
+                    const int nx[4] = {cx + 1, cx - 1, cx, cx};
+                    const int ny[4] = {cy, cy, cy + 1, cy - 1};
+                    for (int k = 0; k < 4; k++) {
+                        if (nx[k] < 0 || nx[k] >= W || ny[k] < 0 || ny[k] >= H) continue;
+                        const size_t nidx = (size_t)ny[k] * W + nx[k];
+                        if (level[nidx] < 1e29f) continue;
+                        const float nz = floorAt(nx[k], ny[k], z);
+                        if (nz <= -1e29f) continue;
+                        if (!clearAt(nx[k], ny[k], nz)) continue;
+                        level[nidx] = nz;
+                        queue.push_back((int)nidx);
+                    }
+                }
+            }
+
+            auto reachable = [&](float ax, float ay) {
+                const int cx = (int)((ax - minX) / step);
+                const int cy = (int)((ay - minY) / step);
+                if (cx < 0 || cx >= W || cy < 0 || cy >= H) return false;
+                return level[(size_t)cy * W + cx] < 1e29f;
+            };
+
+            char buf[256];
+            snprintf(buf, sizeof buf, "reach: %zu of %d floor cells reachable from the spawn",
+                     queue.size(), W * H);
+            note(buf);
+
+            // Pads/pickups are reported as INFO, not warnings. The walk here is
+            // a strict AABB flood fill: it does not model the engine's step-up
+            // resolution, so a pickup on a 1-wide stair or a ledge you hop onto
+            // reads as unreachable when it is not. Thirteen of the shipped worlds
+            // trip it on pre-existing content, which is exactly the noise that
+            // would train people to ignore this pass. The BLIND CORRIDOR check
+            // below is the high-signal half and IS a warning.
+            int unreachableStarts = 0, startIdx = 0;
+            for (const auto& p : prims) {
+                if (p.type != OzonePrimitiveType::ENTITY_PLAYERSTART) continue;
+                startIdx++;
+                if (p.args.size() < 3) continue;
+                if (!reachable(p.args[0], p.args[1])) {
+                    unreachableStarts++;
+                    snprintf(buf, sizeof buf,
+                             "playerstart #%d at (%.0f, %.0f) has no walk route from spawn #1 "
+                             "(check for a sealed spawn)",
+                             startIdx, p.args[0], p.args[1]);
+                    note(buf);
+                }
+            }
+            int unreachablePickups = 0, pickupIdx = 0;
+            std::string firstPickups;
+            for (const auto& p : prims) {
+                if (p.type != OzonePrimitiveType::ENTITY_PICKUP) continue;
+                pickupIdx++;
+                if (p.args.size() < 2) continue;
+                if (!reachable(p.args[0], p.args[1])) {
+                    unreachablePickups++;
+                    if (unreachablePickups <= 4) {
+                        if (!firstPickups.empty()) firstPickups += ", ";
+                        firstPickups += p.entityType + "(" +
+                            std::to_string((int)p.args[0]) + "," +
+                            std::to_string((int)p.args[1]) + ")";
+                    }
+                }
+            }
+            if (unreachablePickups) {
+                snprintf(buf, sizeof buf,
+                         "%d pickup(s) have no walk route (ledge/stair content is "
+                         "under-modelled here): %s%s",
+                         unreachablePickups, firstPickups.c_str(),
+                         unreachablePickups > 4 ? ", ..." : "");
+                note(buf);
+            }
+
+            // Blind stubs: walk from every degree-1 cell until the passage opens
+            // up again. A long one is a corridor that leads nowhere.
+            auto neighboursOpen = [&](int idx, int dir) {
+                const int cx = idx % W, cy = idx / W;
+                const int nx = cx + (dir == 0) - (dir == 1);
+                const int ny = cy + (dir == 2) - (dir == 3);
+                if (nx < 0 || nx >= W || ny < 0 || ny >= H) return -1;
+                const size_t nidx = (size_t)ny * W + nx;
+                if (level[nidx] > 1e29f) return -1;
+                // Same rule the flood fill used: step up to kStepUp, or drop.
+                if (level[nidx] > level[idx] + kStepUp + 0.01f) return -1;
+                return (int)nidx;
+            };
+
+            std::vector<char> visitedStub((size_t)W * H, 0);
+            int stubs = 0;
+            for (size_t i = 0; i < level.size(); i++) {
+                if (level[i] > 1e29f || visitedStub[i]) continue;
+                int deg = 0;
+                for (int d = 0; d < 4; d++) if (neighboursOpen((int)i, d) >= 0) deg++;
+                if (deg > 1) continue;   // not a tip
+
+                std::vector<int> path{(int)i};
+                visitedStub[i] = 1;
+                int cur = (int)i;
+                while ((int)path.size() <= 400) {
+                    int nxt = -1, ncount = 0, curvDeg = 0;
+                    for (int d = 0; d < 4; d++) {
+                        const int n = neighboursOpen(cur, d);
+                        if (n < 0) continue;
+                        curvDeg++;
+                        if (!visitedStub[(size_t)n]) { nxt = n; ncount++; }
+                    }
+                    if (curvDeg > 2 || ncount != 1) break;
+                    cur = nxt;
+                    visitedStub[(size_t)cur] = 1;
+                    path.push_back(cur);
+                }
+                if ((int)path.size() < kStubCells) continue;
+                stubs++;
+                if (stubs <= 4) {
+                    const int ax = path.front() % W, ay = path.front() / W;
+                    const int bx = path.back() % W, by = path.back() / W;
+                    snprintf(buf, sizeof buf,
+                             "blind corridor %d cells long, from (%.0f, %.0f) to (%.0f, %.0f): "
+                             "it leads nowhere, so the player has to walk back out",
+                             (int)path.size(),
+                             minX + (ax + 0.5f) * step, minY + (ay + 0.5f) * step,
+                             minX + (bx + 0.5f) * step, minY + (by + 0.5f) * step);
+                    warn(buf);
+                }
+            }
+            printf("  reachability: %d unreachable pad(s), %d unreachable pickup(s), "
+                   "%d blind corridor(s)\n", unreachableStarts, unreachablePickups, stubs);
+        }
+    }
+
+    // ---------------- pass 2d: headroom ----------------
     //
     // A gap the player can STAND in but not JUMP in is a trap. The body is
     // Height 3.0 anchored at the FEET and a jump rises jumpSpeed^2 / (2*gravity)

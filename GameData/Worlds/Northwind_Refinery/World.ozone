@@ -92,6 +92,18 @@ add box -14 12 1 8 2 6 0 5
 add box 14 -12 1 8 2 6 0 5
 add box -20 -10 1 2 2 2 0 7
 add box 8 -13 1 2 2 2 0 7
+# Stairs up the east face of the machine block, so its 3-high top is a perch
+# you can walk onto. Without them the rifle_01 on that top (z 3.2) was
+# unreachable: the walk-up limit is 1.0 and a jump only rises 2.25, so no
+# approach from the floor could get there. `worldcheck` reports it as an
+# unreachable pickup.
+#
+# The treads are 2 DEEP on purpose. A 1-wide tread cannot be climbed by a
+# 1.5-wide body: standing on it, the next riser is already inside your
+# footprint, so the body overlaps it and the move is refused. 2 leaves the
+# footprint clear of the riser in front.
+add box 9 0 0.5 2 1 6 0 5
+add box 8 0 1 2 2 6 0 5
 
 # --- East catwalk: steps rise north along the east wall. Each tread is a solid
 #     block from the floor (a floating slab would be a low ceiling you can stand
@@ -223,9 +235,13 @@ add box 59.5 100 -0.4 30 0.8 10 0 4
 add box 55 96 4 22 8 1 0 2
 add box 59.5 104 4 30 8 1 0 2
 add box 59.5 100 8.4 30 0.8 10 0 6
-# North-south leg, x 66..74.
+# North-south leg, x 66..74. The WEST wall must stop at y 96 (the east-west
+# leg's south edge): running it the full 44..105 to close the outside corner
+# walls the leg off from the east-west leg at x 66, which left both halves of
+# the trench as blind stubs you had to walk back out of. Only the OUTER (east)
+# wall runs the whole length.
 add box 70 74.5 -0.4 10 0.8 61 0 4
-add box 66 74.5 4 1 8 61 0 2
+add box 66 70 4 1 8 52 0 2
 add box 74 74.5 4 1 8 61 0 2
 add box 70 74.5 8.4 10 0.8 61 0 6
 # Wall pipe runs at 6.5: 6.1 of clearance under them, so the floor below stays
