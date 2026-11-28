@@ -71,7 +71,20 @@ private:
     std::unordered_map<std::string, Entry> m_entries;
     std::unordered_set<std::string> m_unknownReported;
 
-    static constexpr float kFacingOffsetDeg = 180.0f;
+    // Correction between a character mesh's AUTHORED forward axis and the yaw the
+    // engine uses (yaw 0 = +Z in engine space, i.e. ozone north; the sender's
+    // yaw is atan2(fwd.x, fwd.z), so its forward vector is (sin yaw, 0, cos yaw)).
+    //
+    // The shipped Plague Arcanist GLB is authored facing +Z, so this is 0: its
+    // world forward comes out as (sin yaw, 0, cos yaw), exactly the direction
+    // DrawRemotePlayers3D's aim line uses. It was 180 for years, left over from
+    // the PSX Killer rig the model replaced in b88 - never re-checked after the
+    // swap - which drew every player 180 degrees backwards: standing in front of
+    // someone showed their back, and the body pointed opposite its own aim line.
+    // A future character authored facing -Z needs 180 here; one facing +/-X needs
+    // 270 or 90. There is no per-character override (CharacterDef has no facing
+    // field), so ALL characters must share the authored axis.
+    static constexpr float kFacingOffsetDeg = 0.0f;
     static constexpr double kRetryInterval = 2.0;
 };
 
