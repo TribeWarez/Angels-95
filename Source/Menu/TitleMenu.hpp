@@ -737,6 +737,11 @@ private:
     void PumpNetwork() {
         const bool serverPage = (m_page == PageId::Multiplayer);
         if (serverPage) {
+            // Auto-scan on entry. The LAN tab used to open EMPTY and stay empty
+            // until "Scan LAN" was pressed, which reads as "my server is not
+            // visible" rather than "you have not asked yet".
+            if (m_filter.source == angelsmenu::ServerFilter::Lan && !m_lanScanning)
+                LanStart();
             LanUpdate();
             m_internet.Update();
             // Auto-refresh the internet list while the page is open, but never

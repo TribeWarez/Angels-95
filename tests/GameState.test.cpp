@@ -1782,6 +1782,142 @@ static int test_weapon_magazine_table_matches_defs() {
     PASS(); return 0; END_TEST();
 }
 
+// --- Spawn placement (multiplayer) ------------------------------------------
+// The selection RULE is unit-tested in tests/SpawnSelect.test.cpp. This is the
+// integration half: the server must actually COLLECT every playerstart and place
+// players through the chooser. The bug this locks out is the old
+// `if (!ws.has_spawn)` gate, which kept pad #1 and threw the other seven away,
+// so an eight-pad deathmatch map spawned everybody on one tile.
+static int test_spawns_collect_every_playerstart() {
+    TEST("init_worlds keeps EVERY playerstart, not just the first");
+    GameState gs;
+    gs.init_worlds("GameData", {"Northwind_Refinery"});
+    WorldState* ws = gs.get_world(0);
+    CHECK(ws != nullptr);
+    CHECK(ws->spawns.size() >= 2);
+
+    // Independent expectation: count the lines in the file rather than
+    // hard-coding 8, so adding a pad to the level cannot silently skip this.
+    int want = 0;
+    {
+        std::ifstream in("GameData/Worlds/Northwind_Refinery/World.ozone");
+        std::string line;
+        while (std::getline(in, line))
+            if (line.rfind("playerstart ", 0) == 0) want++;
+    }
+    CHECK(want >= 8);
+    CHECK_EQ((int)ws->spawns.size(), want);
+
+    // spawn_x/y/z stays spawns[0] for the callers that only want "where does
+    // this world start" (HTTP /map, the old single-point tail).
+    CHECK_APROX(ws->spawns[0].x, ws->spawn_x, 0.0001f);
+    CHECK_APROX(ws->spawns[0].y, ws->spawn_y, 0.0001f);
+    CHECK_APROX(ws->spawns[0].z, ws->spawn_z, 0.0001f);
+    PASS(); return 0; END_TEST();
+}
+
+static int test_eight_players_get_eight_spawns() {
+    TEST("8 players joining one by one land on 8 different pads");
+    GameState gs;
+    gs.init_worlds("GameData", {"Northwind_Refinery"});
+    WorldState* ws = gs.get_world(0);
+    CHECK(ws != nullptr);
+    CHECK(ws->spawns.size() >= 8);
+
+    std::vector<oz::spawn::Point> chosen;
+    for (int i = 0; i < 8; ++i) {
+        const uint32_t id = gs.add_player((uint32_t)(100 + i), "P");
+        CHECK(id != 0);
+
+        oz::spawn::Point p;
+        CHECK(gs.choose_spawn(0, id, p));
+
+        // Never on top of anyone already placed.
+        for (const auto& q : chosen) {
+            const float dx = p.x - q.x, dy = p.y - q.y, dz = p.z - q.z;
+            CHECK(dx * dx + dy * dy + dz * dz >
+                  oz::spawn::kOccupiedRadius * oz::spawn::kOccupiedRadius);
+        }
+        chosen.push_back(p);
+
+        // The server's copy stands there - that is what makes the NEXT choice
+        // treat the pad as taken.
+        ServerPlayer* sp = gs.get_player(id);
+        CHECK(sp != nullptr);
+        sp->position = {p.x, p.y, p.z};
+        sp->has_position = true;
+    }
+    CHECK_EQ((int)chosen.size(), 8);
+    PASS(); return 0; END_TEST();
+}
+
+static int test_respawn_uses_a_chosen_pad() {
+    TEST("respawn_dead_player places at an authored pad, with its yaw");
+    GameState gs;
+    gs.init_worlds("GameData", {"Northwind_Refinery"});
+    WorldState* ws = gs.get_world(0);
+    CHECK(ws != nullptr);
+
+    const uint32_t id = gs.add_player(7, "Respawner");
+    ServerPlayer* p = gs.get_player(id);
+    CHECK(p != nullptr);
+    p->world_index = 0;
+    p->dead = true;
+    p->health = 0;
+
+    CHECK(gs.respawn_dead_player(*p));
+    CHECK(!p->dead);
+    CHECK(p->has_position);
+
+    bool matched = false;
+    for (const auto& s : ws->spawns) {
+        const float dx = p->position.x - s.x;
+        const float dy = p->position.y - s.y;
+        const float dz = p->position.z - s.z;
+        if (dx * dx + dy * dy + dz * dz < 0.0001f) {
+            matched = true;
+            // Authored yaw is degrees; ServerPlayer::yaw is radians (what the
+            // client sends in PLAYER_UPDATE).
+            CHECK_APROX(p->yaw, s.yaw * 0.017453292519943295f, 0.001f);
+        }
+    }
+    CHECK(matched);
+    PASS(); return 0; END_TEST();
+}
+
+static int test_server_refuses_empty_world_list() {
+    TEST("AngelServ resolves the install root and refuses a worldless start");
+    // Source check: the real thing needs a process and a cwd, and the failure it
+    // guards is silent. Started as System\AngelServ.exe from System\ (how an end
+    // user starts a server), every relative path - GameData, System/Data, the
+    // .ini - pointed at System\<...>. scan_worlds logged one ERROR, the server
+    // came up with ZERO worlds anyway, and a joining client kept rendering its
+    // own local world, so the session looked hosted while no pickup, NPC or
+    // collect could work (every collect rejected UNKNOWN_WORLD).
+    std::string srv;
+    {
+        std::ifstream in("Source/Server/Server.cpp");
+        srv.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    if (srv.empty()) { fprintf(stdout, "SKIP (run from repo root) "); PASS(); return 0; }
+
+    CHECK(srv.find("EnsureProjectRoot(") != std::string::npos);
+    // The System/ layout: derive the root from the working directory...
+    CHECK(srv.find("cwd.parent_path()") != std::string::npos);
+    // ...and from the executable, for a shortcut that starts us anywhere.
+    CHECK(srv.find("exe.parent_path().parent_path()") != std::string::npos);
+    // It must run BEFORE anything reads a relative path (the log file is first).
+    {
+        const size_t call = srv.find("EnsureProjectRoot(argc > 0");
+        const size_t log  = srv.find("Log::set_file_name(\"AngelServ.log\")");
+        CHECK(call != std::string::npos && log != std::string::npos && call < log);
+    }
+    // A server with no worlds must EXIT, not host an empty session.
+    CHECK(srv.find("if (g_world_list.empty())") != std::string::npos);
+    CHECK(srv.find("Refusing to host an empty server") != std::string::npos);
+    PASS(); return 0; END_TEST();
+}
+
 int main() {
     // Unbuffered: when a suite dies without a summary line, a piped stdout keeps
     // the last "TEST:" line in the log, which is what names the culprit (the
@@ -1828,6 +1964,10 @@ int main() {
     failures += test_plain_coop_default_world();
     failures += test_campaign_gates_objective_seeding();
     failures += test_objective_target_filter();
+    failures += test_spawns_collect_every_playerstart();
+    failures += test_eight_players_get_eight_spawns();
+    failures += test_respawn_uses_a_chosen_pad();
+    failures += test_server_refuses_empty_world_list();
     failures += test_starting_mission_flag_roundtrip();
     failures += test_starting_mission_pins_frontier();
     // The integration test inits the real hierarchy (LightningEntityRegistry::

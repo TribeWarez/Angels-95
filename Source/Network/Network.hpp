@@ -891,12 +891,24 @@ public:
 
     bool is_running() const { return m_running; }
 
+    // The broadcast destinations resolved by the last start(): the global
+    // 255.255.255.255 plus one subnet-directed address per local IPv4 interface.
+    // Exposed so tests/Network.test.cpp can assert the shape.
+    const std::vector<struct sockaddr_in>& broadcast_targets() const { return m_broadcasts; }
+
 private:
     void handle_datagram(char* buf, size_t len, uint32_t sender_addr, uint16_t sender_port);
 
     bool        m_winsock_initialized = false;
     int         m_socket_fd = -1;
     struct sockaddr_in m_broadcast_address;
+    // Every destination a probe/announce goes to: 255.255.255.255 plus one
+    // subnet-directed broadcast per local IPv4 address. A single global
+    // broadcast leaves through ONE interface (Windows picks by routing table),
+    // so a VPN or Hyper-V/WSL adapter silently swallowed it and the server was
+    // invisible on the real LAN.
+    std::vector<struct sockaddr_in> m_broadcasts;
+    bool        m_broadcast_warned = false;
     bool        m_running = false;
     std::string m_game_name;
     std::string m_game_version;

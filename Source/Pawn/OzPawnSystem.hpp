@@ -3,6 +3,7 @@
 #include "../Renderer/LitLightning.hpp"
 #include "../Renderer/SpellElement.hpp"
 #include "StatusEffect.hpp"
+#include "SpawnSelect.hpp"
 #include "../Renderer/Mesh/MeshCache.hpp"
 #include "../Physics/PhysicsInfo.hpp"
 #include "../Physics/PlayerPhysics.hpp"
@@ -698,6 +699,11 @@ private:
 
     // Entity node storage
     std::vector<PlayerStartNode> m_playerStarts;
+    // Which pad the last local respawn used, so two deaths in a row do not land
+    // on the same tile. NOT the server's record: in multiplayer the server
+    // picks the spawn and sends a teleport (see GameState::choose_spawn).
+    int m_lastSpawnIndex = -1;
+    oz::spawn::Rng m_spawnRng{oz::spawn::SeedFromClock()};
     std::vector<ProjectileNode> m_projectiles;
     std::vector<PickupNode> m_pickups;
     std::vector<EmitterNode> m_emitters;

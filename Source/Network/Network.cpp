@@ -994,6 +994,64 @@ bool NetworkClient::send_message(const NetworkMessage& msg) {
 // ---------------------------------------------------------------------------
 // NetworkDiscovery
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// Broadcast destinations
+// ---------------------------------------------------------------------------
+// 255.255.255.255 alone is not enough. Windows sends a global broadcast out of
+// ONE interface - whichever the routing table picks - so a VPN, a Hyper-V/WSL
+// adapter or a second NIC silently swallows it and the server is invisible on
+// the LAN even though it is listening on the right port.
+//
+// Each local IPv4 address therefore also gets its own subnet broadcast, which
+// the routing table delivers out of the MATCHING interface. The mask is assumed
+// /24: gethostname/getaddrinfo expose no prefix length, and a wrong guess is
+// harmless (the packet reaches one host instead of the subnet). Dependency-free
+// on purpose - GetAdaptersAddresses/GetIpAddrTable would need iphlpapi linked
+// into every target that links Network.cpp, including the test suites.
+static void CollectBroadcastTargets(std::vector<struct sockaddr_in>& out) {
+    out.clear();
+
+    struct sockaddr_in global;
+    memset(&global, 0, sizeof(global));
+    global.sin_family = AF_INET;
+    global.sin_addr.s_addr = INADDR_BROADCAST;
+    global.sin_port = htons(DISCOVERY_PORT);
+    out.push_back(global);
+
+    char host[256] = {0};
+    if (gethostname(host, sizeof(host) - 1) != 0) return;
+
+    struct addrinfo hints;
+    memset(&hints, 0, sizeof(hints));
+    hints.ai_family = AF_INET;
+    struct addrinfo* res = nullptr;
+    if (getaddrinfo(host, nullptr, &hints, &res) != 0 || !res) return;
+
+    for (struct addrinfo* it = res; it; it = it->ai_next) {
+        if (it->ai_family != AF_INET || !it->ai_addr || !it->ai_addrlen) continue;
+        const uint32_t a = ntohl(((struct sockaddr_in*)it->ai_addr)->sin_addr.s_addr);
+        const uint32_t b0 = (a >> 24) & 0xFFu;
+        const uint32_t b1 = (a >> 16) & 0xFFu;
+        // 127/8 loopback and 169.254/16 link-local are never a useful LAN target.
+        if (b0 == 127u || (b0 == 169u && b1 == 254u)) continue;
+        const uint32_t directed = (a & 0xFFFFFF00u) | 0xFFu;
+        if (directed == a) continue;   // already a .255 host, nothing to add
+
+        bool dup = false;
+        for (const auto& s : out)
+            if (s.sin_addr.s_addr == htonl(directed)) { dup = true; break; }
+        if (dup) continue;
+
+        struct sockaddr_in d;
+        memset(&d, 0, sizeof(d));
+        d.sin_family = AF_INET;
+        d.sin_addr.s_addr = htonl(directed);
+        d.sin_port = htons(DISCOVERY_PORT);
+        out.push_back(d);
+    }
+    freeaddrinfo(res);
+}
+
 NetworkDiscovery::NetworkDiscovery() {}
 NetworkDiscovery::~NetworkDiscovery() { stop(); }
 
@@ -1038,7 +1096,26 @@ bool NetworkDiscovery::start() {
     m_broadcast_address.sin_addr.s_addr = INADDR_BROADCAST;
     m_broadcast_address.sin_port = htons(DISCOVERY_PORT);
 
+    // Global broadcast plus one subnet-directed broadcast per local IPv4
+    // address, so a VPN/Hyper-V adapter cannot swallow the only probe.
+    CollectBroadcastTargets(m_broadcasts);
+    if (m_broadcasts.empty()) m_broadcasts.push_back(m_broadcast_address);
+    {
+        // One line per start: "the server is not visible on the LAN" has to be
+        // answerable from a log, not guessed at.
+        char line[512];
+        int used = snprintf(line, sizeof(line), "Discovery: broadcasting to");
+        for (size_t i = 0; i < m_broadcasts.size() &&
+                           used > 0 && used + 20 < (int)sizeof(line); ++i) {
+            char ip[32] = {0};
+            inet_ntop(AF_INET, &m_broadcasts[i].sin_addr, ip, sizeof(ip) - 1);
+            used += snprintf(line + used, sizeof(line) - used, " %s", ip);
+        }
+        fprintf(stderr, "%s\n", line);
+    }
+
     fd_set_nonblocking(m_socket_fd);
+    m_broadcast_warned = false;
     m_running = true;
     return true;
 }
@@ -1046,6 +1123,7 @@ bool NetworkDiscovery::start() {
 void NetworkDiscovery::stop() {
     if (!m_running) return;
     m_running = false;
+    m_broadcasts.clear();
     if (sock_fd_good(m_socket_fd)) {
         close_sock(m_socket_fd);
         m_socket_fd = -1;
@@ -1059,11 +1137,20 @@ bool NetworkDiscovery::send_request() {
     }
 
     const char* magic = "OZDISCOVER";
-    ssize_t sent = sendto(TO_SOCK(m_socket_fd),
-                          sock_sendto_buf(magic, strlen(magic)), 0,
-                          (struct sockaddr*)&m_broadcast_address,
-                          sizeof(m_broadcast_address));
-    return sent == static_cast<ssize_t>(strlen(magic));
+    const size_t mlen = strlen(magic);
+    int sent = 0;
+    for (const auto& target : m_broadcasts) {
+        if (sendto(TO_SOCK(m_socket_fd), sock_sendto_buf(magic, mlen), 0,
+                   (struct sockaddr*)&target, sizeof(target)) ==
+            static_cast<ssize_t>(mlen))
+            ++sent;
+    }
+    if (sent == 0 && !m_broadcasts.empty() && !m_broadcast_warned) {
+        m_broadcast_warned = true;
+        fprintf(stderr, "Discovery: no broadcast target accepted the probe "
+                        "(blocked by a firewall, or no route)\n");
+    }
+    return sent > 0;
 }
 
 bool NetworkDiscovery::parse_response(const char* response,
@@ -1260,12 +1347,20 @@ void NetworkDiscovery::update() {
         int len = snprintf(announce, sizeof(announce),
                            "OZDISCOVER:%s:%s:%u:%u/%u",
                            m_game_name.c_str(), m_game_version.c_str(),
-                            (unsigned)m_game_port,
+                           (unsigned)m_game_port,
                            m_current_players, m_max_players);
-        sendto(TO_SOCK(m_socket_fd),
-               sock_sendto_buf(announce, (size_t)len), 0,
-               (struct sockaddr*)&m_broadcast_address,
-               sizeof(m_broadcast_address));
+        int sent = 0;
+        for (const auto& target : m_broadcasts) {
+            if (sendto(TO_SOCK(m_socket_fd), sock_sendto_buf(announce, (size_t)len), 0,
+                       (struct sockaddr*)&target, sizeof(target)) ==
+                static_cast<ssize_t>(len))
+                ++sent;
+        }
+        if (sent == 0 && !m_broadcasts.empty() && !m_broadcast_warned) {
+            m_broadcast_warned = true;
+            fprintf(stderr, "Discovery: announce rejected by every target "
+                            "(blocked by a firewall, or no route)\n");
+        }
         last_announce = now;
     }
 }

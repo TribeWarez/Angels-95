@@ -23,6 +23,7 @@
 #include <cstdlib>
 #include <cctype>
 #include <cmath>
+#include <filesystem>
 #include <unordered_map>
 #include <vector>
 #include <string>
@@ -258,12 +259,30 @@ static void send_world_change(net::NetworkPlayer& player, int world_index, bool 
     wcd.spawnX = 0.0f;
     wcd.spawnY = 0.0f;
     wcd.spawnZ = 0.0f;
-    // Authoritative spawn (first playerstart) so the client arrives on the floor
-    // instead of the origin, plus the mission this world implements (co-op
-    // narrative beats; see WorldChangeData::mission).
+    // Authoritative spawn so the client arrives on the floor instead of the
+    // origin, plus the mission this world implements (co-op narrative beats; see
+    // WorldChangeData::mission).
+    //
+    // The spawn is PER PLAYER now: choose_spawn avoids pads other living players
+    // are standing on, so eight players in an eight-pad deathmatch map land on
+    // eight different tiles. The server's own copy is moved here too, because
+    // that is what makes the NEXT joiner's occupancy test correct.
     if (world_index >= 0 && world_index < g_game_state.world_count()) {
         const auto& ws = g_game_state.worlds()[(size_t)world_index];
-        if (ws.has_spawn) {
+        oz::spawn::Point spawn;
+        if (accepted &&
+            g_game_state.choose_spawn(world_index, player.id, spawn)) {
+            wcd.spawnX = spawn.x;
+            wcd.spawnY = spawn.y;
+            wcd.spawnZ = spawn.z;
+            if (ServerPlayer* sp = g_game_state.get_player(player.id)) {
+                sp->world_index = world_index;
+                sp->position = NetVec3{spawn.x, spawn.y, spawn.z};
+                sp->yaw = spawn.yaw * 0.017453292519943295f;
+                sp->pitch = 0.0f;
+                sp->has_position = true;
+            }
+        } else if (ws.has_spawn) {
             wcd.spawnX = ws.spawn_x;
             wcd.spawnY = ws.spawn_y;
             wcd.spawnZ = ws.spawn_z;
@@ -310,14 +329,15 @@ static void send_player_state(const ServerPlayer& sp, bool teleport, int damage)
         const double left = sp.respawn_at - (double)time(nullptr);
         ps.respawn_seconds = left > 0.0 ? (float)left : 0.0f;
     }
-    if (teleport) {
-        const WorldState* ws = g_game_state.get_world(sp.world_index);
-        if (ws && ws->has_spawn) {
-            ps.teleport = 1;
-            ps.x = ws->spawn_x;
-            ps.y = ws->spawn_y;
-            ps.z = ws->spawn_z;
-        }
+    if (teleport && sp.has_position) {
+        // The caller is the Respawn event, which fires AFTER the server moved
+        // its own copy to the chosen spawn - so send where the server actually
+        // put this player. Reading ws->spawn_* here would undo the per-player
+        // selection and teleport everyone onto pad #1.
+        ps.teleport = 1;
+        ps.x = sp.position.x;
+        ps.y = sp.position.y;
+        ps.z = sp.position.z;
     }
     net::NetworkMessage msg{};
     msg.magic = net::MAGIC;
@@ -1165,9 +1185,65 @@ static void scan_worlds(const std::string& dir) {
 }
 
 // ---------------------------------------------------------------------------
+// Project root
+// ---------------------------------------------------------------------------
+// Almost every server path is a RELATIVE literal: `GameData` (worlds, pawn defs,
+// saves), `System/Data` (the .ozpak/.oztex/.ozsnd packages) and `System/*.ini`.
+// Starting `System\AngelServ.exe` from `System\` - which is how an end user
+// starts a game server, and how a shortcut does it - pointed all of them at
+// `System\GameData`, where nothing exists.
+//
+// The failure was SILENT and looked like a gameplay bug: scan_worlds logged one
+// ERROR and returned, the server came up with ZERO worlds and zero entity defs,
+// and a joining client simply kept rendering its own locally loaded world. So
+// the session looked hosted while nothing was interactive - no pickups, no NPCs,
+// and every collect rejected UNKNOWN_WORLD (there was no world 0 server-side).
+//
+// Same reasoning as AngelEd's EnsureProjectRoot(). Returns false when no layout
+// matched, leaving the cwd untouched so an explicit --dir still works.
+static bool EnsureProjectRoot(const char* argv0) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+
+    auto has_worlds = [](const fs::path& root) {
+        std::error_code e;
+        return fs::is_directory(root / "GameData" / "Worlds", e);
+    };
+
+    const fs::path cwd = fs::current_path(ec);
+    if (ec) return false;
+    if (has_worlds(cwd)) return true;                    // repo / install root
+
+    if (has_worlds(cwd.parent_path())) {                 // <root>/System
+        fs::current_path(cwd.parent_path(), ec);
+        return !ec;
+    }
+
+    // A shortcut can start us anywhere; derive the root from the executable,
+    // which is always <root>/System/<name>.exe.
+    if (argv0 && *argv0) {
+        const fs::path exe = fs::absolute(fs::path(argv0), ec);
+        if (!ec) {
+            const fs::path root = exe.parent_path().parent_path();
+            if (has_worlds(root)) {
+                fs::current_path(root, ec);
+                return !ec;
+            }
+        }
+    }
+    return false;
+}
+
+// ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
 int main(int argc, char** argv) {
+    // Resolve the install root BEFORE anything reads a relative path - the log
+    // file, System/OzServer.ini, GameData and System/Data all assume it. Not
+    // fatal on its own (an explicit absolute --dir can still work); the
+    // world-list check after scan_worlds is what refuses a worldless server, and
+    // it names both the cwd and --dir.
+    EnsureProjectRoot(argc > 0 ? argv[0] : nullptr);
     // Own log file: the client spawns this binary for --host, and both used to
     // truncate System/angels95.log (see Log::set_file_name).
     Log::set_file_name("AngelServ.log");
@@ -1354,6 +1430,24 @@ int main(int argc, char** argv) {
     // stable, documented order on every platform and the map a server reports
     // (current_map_name) is the map players actually get.
     std::sort(g_world_list.begin(), g_world_list.end());
+
+    // A server with no worlds is not a server. It used to come up anyway and
+    // accept players: the client kept rendering its own local world, so the
+    // session looked hosted while no pickup, NPC or collect could work (every
+    // collect is rejected UNKNOWN_WORLD because world 0 does not exist). Refuse
+    // to start instead of failing silently. No threads exist yet, so an early
+    // return here is safe.
+    if (g_world_list.empty()) {
+        std::error_code ec;
+        const std::string cwd = std::filesystem::current_path(ec).string();
+        fprintf(stderr,
+                "AngelServ: no worlds found under '%s/Worlds' (working directory "
+                "'%s').\n"
+                "  Run the server from the folder that contains GameData/, or pass\n"
+                "  --dir <path-to-GameData>. Refusing to host an empty server.\n",
+                g_gamedata_dir.c_str(), cwd.c_str());
+        return 1;
+    }
 
     // Load the game hierarchy and the world state BEFORE binding anything. The
     // hierarchy is needed by GameManager (and therefore by --mission

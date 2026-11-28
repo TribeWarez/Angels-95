@@ -573,6 +573,13 @@ test_ozanim: tests/OzAnim.test.cpp Source/Package/Anim/OzAnimFormat.cpp
 test_ozls_writer: tests/OzlsWriter.test.cpp Source/Script/OzlsWriter.cpp Source/Script/LightningScriptParser.cpp
 	$(SERVER_CXX) $(TEST_FLAGS) -ISource $(TEST_SRCS) -o $@
 
+# Spawn selection: which `playerstart` a joining or respawning player gets.
+# Header-only and raylib-free (SpawnSelect.hpp), so the suite is headless: the
+# server must not pull raylib in to place a player, and the 8-players-8-pads case
+# is checkable without eight clients.
+test_spawn: tests/SpawnSelect.test.cpp Source/Pawn/SpawnSelect.hpp
+	$(SERVER_CXX) $(TEST_FLAGS) -ISource $(TEST_SRCS) -o $@
+
 # The suites, in the order they run. ONE list: the `test` target's prerequisites
 # and its runner both read it, so adding a suite cannot leave it built-but-not-run
 # (the old shape spelled the list twice - once as prerequisites, once as `-./suite`
@@ -584,7 +591,7 @@ TEST_SUITES := test_parser test_context test_registry test_entity_manager \
                test_autoconvex test_csg test_brushmesh test_surface test_gametype \
                test_editorbus test_assetscope test_events test_game test_gizmomath \
                test_keybinds test_menu test_clientsettings test_material test_viewport \
-               test_profiler test_editorsnap test_selectionset test_assetpath
+               test_profiler test_editorsnap test_selectionset test_assetpath test_spawn
 
 # The editor is built twice from two hand-maintained object lists - AngelEd/Makefile
 # and the inline `g++` list in ci.yml - because CI does not use the Makefile. They
@@ -657,4 +664,4 @@ test: check-editor-objects $(TEST_SUITES) worldcheck
 	@echo "All suites passed."
 
 clean:
-	rm -rf $(BUILD_DIR) *.exe AngelServ Angels95 AngelMaster OzPack *.o AngelEd/*.o AngelEd/Source/*.o test_context test_parser test_registry test_ozone_parser test_world_roundtrip test_entity_manager test_pawn_system test_join_uri test_master test_network test_game_state test_ozanim test_ozls_writer test_autoconvex test_csg test_brushmesh test_surface test_gametype test_editorbus test_assetscope test_events test_game test_gizmomath test_keybinds test_menu test_clientsettings test_material test_viewport test_profiler worldcheck test_selectionset test_assetpath
+	rm -rf $(BUILD_DIR) *.exe AngelServ Angels95 AngelMaster OzPack *.o AngelEd/*.o AngelEd/Source/*.o test_context test_parser test_registry test_ozone_parser test_world_roundtrip test_entity_manager test_pawn_system test_join_uri test_master test_network test_game_state test_ozanim test_ozls_writer test_autoconvex test_csg test_brushmesh test_surface test_gametype test_editorbus test_assetscope test_events test_game test_gizmomath test_keybinds test_menu test_clientsettings test_material test_viewport test_profiler worldcheck test_selectionset test_assetpath test_spawn

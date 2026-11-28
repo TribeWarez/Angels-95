@@ -1003,7 +1003,13 @@ int main(int argc, char** argv) {
         if (!enclosed) note("spawn is open to the sky (nothing above it within 6u)");
     }
     if (starts == 0) err("no playerstart - the level has no defined first frame");
-    if (starts > 1) warn("multiple playerstarts; only #1 is ever used");
+    // Multiple starts are how a deathmatch/multiplayer level authors respawn
+    // pads: the engine picks one per player (oz::spawn::Choose). Pad #1 is still
+    // the single-player start, which the per-spawn notes above report on. This
+    // used to warn "only #1 is ever used" - true then, false since the server
+    // started placing each player on its own pad.
+    else if (starts > 1)
+        note("multiple playerstarts - respawn pads; pad #1 is the single-player start");
 
     // lights
     int buriedLights = 0, dirLights = 0, pointLights = 0;

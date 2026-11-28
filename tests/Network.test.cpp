@@ -895,6 +895,54 @@ static void test_sanitize_character_id() {
     printf("PASS\n");
 }
 
+// LAN discovery has to reach MORE than 255.255.255.255. Windows sends a global
+// broadcast out of ONE interface, so a VPN / Hyper-V / WSL adapter silently
+// swallows it and the server is invisible on the real LAN (measured on this
+// machine: the only answer came back from the WSL adapter, 172.17.208.x, while
+// the LAN is 192.168.2.x). start() therefore also resolves one subnet-directed
+// broadcast per local IPv4 address, which the routing table delivers out of the
+// matching interface.
+static void test_discovery_broadcast_targets() {
+    test_count++;
+    printf("  TEST discovery broadcast targets... ");
+
+    net::NetworkDiscovery discovery;
+    if (!discovery.init("Angels95", "test", 27015)) { printf("FAIL: init\n"); return; }
+    if (!discovery.start()) { printf("FAIL: start\n"); return; }
+
+    const auto& targets = discovery.broadcast_targets();
+    if (targets.empty()) { printf("FAIL: no targets\n"); discovery.stop(); return; }
+
+    // The global broadcast is always first, and on the discovery port.
+    if (targets[0].sin_family != AF_INET ||
+        targets[0].sin_addr.s_addr != INADDR_BROADCAST ||
+        targets[0].sin_port != htons(net::DISCOVERY_PORT)) {
+        printf("FAIL: first target is not 255.255.255.255:%u\n",
+               (unsigned)net::DISCOVERY_PORT);
+        discovery.stop();
+        return;
+    }
+
+    // Every additional target is a /24 subnet broadcast: last octet .255, never
+    // loopback or link-local.
+    for (size_t i = 1; i < targets.size(); ++i) {
+        const uint32_t a = ntohl(targets[i].sin_addr.s_addr);
+        const uint32_t b0 = (a >> 24) & 0xFFu;
+        const uint32_t b1 = (a >> 16) & 0xFFu;
+        if ((a & 0xFFu) != 0xFFu) { printf("FAIL: target %zu is not a .255 address\n", i); discovery.stop(); return; }
+        if (b0 == 127u || (b0 == 169u && b1 == 254u)) { printf("FAIL: target %zu is loopback/link-local\n", i); discovery.stop(); return; }
+        if (targets[i].sin_port != htons(net::DISCOVERY_PORT)) { printf("FAIL: target %zu wrong port\n", i); discovery.stop(); return; }
+    }
+
+    // A probe must leave the socket at least once.
+    if (!discovery.send_request()) { printf("FAIL: send_request reported no send\n"); discovery.stop(); return; }
+
+    const size_t targetCount = targets.size();   // stop() clears the vector
+    discovery.stop();
+    pass_count++;
+    printf("PASS (%zu target(s))\n", targetCount);
+}
+
 static void test_discovery_tail() {
     test_count++;
     printf("  TEST discovery tail... ");
@@ -1069,6 +1117,7 @@ int main() {
     test_world_change_roundtrip();
     test_world_change_without_spawn_tail();
     test_discovery_tail();
+    test_discovery_broadcast_targets();
     test_directed_message_attribution();
     test_player_state_payload_size();
     test_send_record_zeroes_tail();

@@ -535,16 +535,42 @@ PlayerStartNode* PawnSystem::GetFirstPlayerStart() {
 }
 
 void PawnSystem::RespawnPlayerAtStart(Camera3D& camera) {
-    PlayerStartNode* ps = GetFirstPlayerStart();
-    if (ps) {
-        camera.position = {ps->position.x, ps->position.y + 2.0f, ps->position.z};
-        float yawRad = ps->yaw * DEG2RAD;
-        camera.target = {camera.position.x + sinf(yawRad), camera.position.y,
-                         camera.position.z - cosf(yawRad)};
-    } else {
+    if (m_playerStarts.empty()) {
         camera.position = {0.0f, 5.0f, 0.0f};
         camera.target = {0.0f, 5.0f, -5.0f};
+        return;
     }
+
+    // Pick among ALL authored starts. This used to be m_playerStarts[0], so a
+    // level with eight pads respawned the player on the same tile every time -
+    // and in multiplayer every client landed on it too, because the server had
+    // the same rule (GameState now uses the same chooser).
+    std::vector<oz::spawn::Point> starts(m_playerStarts.size());
+    for (size_t i = 0; i < m_playerStarts.size(); ++i) {
+        starts[i].x   = m_playerStarts[i].position.x;
+        starts[i].y   = m_playerStarts[i].position.y;
+        starts[i].z   = m_playerStarts[i].position.z;
+        starts[i].yaw = m_playerStarts[i].yaw;
+    }
+
+    // No other players are tracked here: the local respawn is the single-player
+    // path (in multiplayer the server teleports us). Just avoid the pad we used
+    // last time, so back-to-back deaths do not repeat.
+    uint32_t occupied = 0;
+    if (m_lastSpawnIndex >= 0 && m_lastSpawnIndex < oz::spawn::kMaxStarts &&
+        m_playerStarts.size() > 1)
+        occupied |= (1u << m_lastSpawnIndex);
+
+    const int idx = oz::spawn::Choose((int)starts.size(), occupied, starts.data(),
+                                      nullptr, 0, m_spawnRng);
+    if (idx < 0) return;
+    m_lastSpawnIndex = idx;
+
+    const PlayerStartNode& ps = m_playerStarts[(size_t)idx];
+    camera.position = {ps.position.x, ps.position.y + 2.0f, ps.position.z};
+    const float yawRad = ps.yaw * DEG2RAD;
+    camera.target = {camera.position.x + sinf(yawRad), camera.position.y,
+                     camera.position.z - cosf(yawRad)};
 }
 
 // ---------------------------------------------------------------------------

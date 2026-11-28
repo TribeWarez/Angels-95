@@ -492,12 +492,20 @@ static void seed_world_entities(WorldState& ws, const std::string& gamedata_dir)
 
     for (auto& pr : prims) {
         if (pr.type == OzonePrimitiveType::ENTITY_PLAYERSTART) {
-            // First playerstart is the authoritative spawn (same rule as the
-            // client's GetFirstPlayerStart). Z-up -> Y-up.
-            if (!ws.has_spawn && pr.args.size() >= 3) {
-                ws.spawn_x = pr.args[0];
-                ws.spawn_y = pr.args[2];
-                ws.spawn_z = pr.args[1];
+            // EVERY playerstart is a spawn candidate. Only #1 used to be kept,
+            // so an eight-pad deathmatch map placed every player on the same
+            // tile; choose_spawn now picks per player. Z-up -> Y-up.
+            if (pr.args.size() < 3) continue;
+            oz::spawn::Point p;
+            p.x   = pr.args[0];
+            p.y   = pr.args[2];
+            p.z   = pr.args[1];
+            p.yaw = (pr.args.size() >= 4) ? pr.args[3] : 0.0f;
+            ws.spawns.push_back(p);
+            if (!ws.has_spawn) {
+                ws.spawn_x = p.x;
+                ws.spawn_y = p.y;
+                ws.spawn_z = p.z;
                 ws.has_spawn = true;
             }
             continue;
@@ -1203,6 +1211,42 @@ void GameState::damage_npc(ServerNPC& npc, int amount, uint32_t killer_id,
     }
 }
 
+// The single placement rule for join, world change and respawn.
+//
+// Occupancy comes from where LIVING players actually are, not from which pad
+// they were assigned: a player who has walked across the map no longer claims
+// their original pad, and one standing on a pad blocks it. Dead players are
+// excluded - they are the ones being placed.
+bool GameState::choose_spawn(int world_index, uint32_t player_id,
+                             oz::spawn::Point& out) {
+    WorldState* ws = get_world(world_index);
+    if (!ws || ws->spawns.empty()) return false;
+
+    std::vector<oz::spawn::Occupant> others;
+    others.reserve(m_players.size());
+    for (const auto& p : m_players) {
+        if (!p.connected || p.dead) continue;
+        if (p.id == player_id) continue;
+        if (p.world_index != world_index) continue;
+        if (!p.has_position) continue;
+        others.push_back({p.position.x, p.position.y, p.position.z});
+    }
+
+    const int idx = oz::spawn::ChooseFor(
+        ws->spawns.data(), (int)ws->spawns.size(),
+        others.data(), (int)others.size(),
+        oz::spawn::kOccupiedRadius, m_spawnRng);
+    if (idx < 0) return false;
+
+    out = ws->spawns[(size_t)idx];
+    // Named pad + how many living players were considered, so a "we all spawned
+    // together" report can be answered from the log instead of guessed at.
+    OZ_INFO("Spawn: player %u -> pad %d/%d in world %d (%d living player(s) avoided)",
+            player_id, idx + 1, (int)ws->spawns.size(), world_index,
+            (int)others.size());
+    return true;
+}
+
 bool GameState::respawn_dead_player(ServerPlayer& player) {
     WorldState* ws = get_world(player.world_index);
     if (!ws) return false;
@@ -1210,7 +1254,15 @@ bool GameState::respawn_dead_player(ServerPlayer& player) {
     player.mana = player.max_mana;
     player.psychic_energy = player.max_psychic_energy;
     player.stamina = net::SERVER_MAX_STAMINA;
-    if (ws->has_spawn) {
+    oz::spawn::Point spawn;
+    if (choose_spawn(player.world_index, player.id, spawn)) {
+        player.position = {spawn.x, spawn.y, spawn.z};
+        // The authored yaw is degrees (OZONE); ServerPlayer::yaw is radians,
+        // matching what the client sends in PLAYER_UPDATE.
+        player.yaw = spawn.yaw * 0.017453292519943295f;
+        player.pitch = 0.0f;
+        player.has_position = true;
+    } else if (ws->has_spawn) {
         player.position = {ws->spawn_x, ws->spawn_y, ws->spawn_z};
         player.yaw = 0.0f;
         player.pitch = 0.0f;

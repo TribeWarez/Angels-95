@@ -4,6 +4,7 @@
 #include "../Network/Network.hpp"
 #include "../Pawn/CombatMath.hpp"
 #include "../Pawn/PickupItems.hpp"
+#include "../Pawn/SpawnSelect.hpp"
 #include "../World/GameType.hpp"
 #include "../World/LevelSettings.hpp"
 #include <string>
@@ -329,8 +330,16 @@ struct WorldState {
     };
     std::vector<Objective> objectives;
 
-    // Authoritative spawn (first `playerstart`), used by WORLD_CHANGE. Was never
-    // read, so every world change sent the client to (0,0,0).
+    // Every `playerstart` in the file, in authored order. Join, world change and
+    // respawn all place the player at one of these (GameState::choose_spawn).
+    // Before this only #1 was ever read, so an eight-pad deathmatch map had eight
+    // decorations and one real spawn - every player in a session appeared on the
+    // same tile, facing the same way.
+    std::vector<oz::spawn::Point> spawns;
+
+    // Spawns[0], cached. Kept for the callers that only need "where does this
+    // world start" (HTTP /map, the pickup-scoped join snapshot): the per-player
+    // placement uses choose_spawn instead.
     float spawn_x = 0.0f, spawn_y = 0.0f, spawn_z = 0.0f;
     bool  has_spawn = false;
     // The mission this world implements (GameManager), for coordinated
@@ -491,6 +500,16 @@ public:
     // COOP: respawn a dead player in their own world. Returns true when it fired.
     bool respawn_dead_player(ServerPlayer& player);
 
+    // Pick a spawn for `player_id` in `world_index` and write it to `out`.
+    //
+    // This is THE placement rule for join, world change and respawn on the
+    // server: a pad is claimed while a living player stands within
+    // oz::spawn::kOccupiedRadius, one of the free pads is picked at random, and
+    // when every pad is taken the farthest-from-nearest-player wins (see
+    // SpawnSelect.hpp). Returns false for an unknown world or a world with no
+    // playerstart, so the caller keeps its previous behaviour.
+    bool choose_spawn(int world_index, uint32_t player_id, oz::spawn::Point& out);
+
     // Match state (owned by GameState; advanced once per tick)
     oz::gametype::MatchState m_match;
     bool match_over() const { return m_match.winner != oz::gametype::MatchState::WinReason::NONE; }
@@ -583,6 +602,9 @@ private:
     uint32_t m_max_players = net::MAX_PLAYERS; // from world levelinfo (maxPlayers)
     bool m_friendly_fire = false;              // from world levelinfo (friendlyFire)
     oz::gametype::GameTypeInfo m_gameTypeInfo; // resolved per-world from levelinfo + .ozls override
+    // Spawn-selection RNG. Per instance, so two GameStates (a server and a
+    // test, or two servers in one process) do not share a stream.
+    oz::spawn::Rng m_spawnRng{oz::spawn::SeedFromClock()};
     std::string m_gamedata_dir;                // captured by init_worlds for save/load
     bool m_campaignEnabled = false;            // --campaign (default OFF = classic co-op)
     std::string m_startingMission;             // --mission <name> (empty = campaign's first)
