@@ -61,6 +61,14 @@ constexpr int HEARTBEAT_INTERVAL = 5;
 constexpr int kWeaponSlots = 8;
 constexpr int TIMEOUT_INTERVAL = 30;
 constexpr int DISCOVERY_PORT = 27100;
+// The CLIENT's reply port. A probe is a BROADCAST, but the answer is a UNICAST
+// from the server's own address, so Windows' stateful UDP filter does not
+// associate it with the outbound probe and drops it unless the client has an
+// inbound rule. An ephemeral port cannot be described by such a rule, so the
+// client binds this fixed one (discovery_port + 1). That is also why one machine
+// can see a server while the other sees nothing: the rule existed for
+// AngelServ.exe but not for Angels95.exe.
+constexpr int CLIENT_DISCOVERY_PORT = 27101;
 constexpr int MAX_PLAYERS = 32;
 constexpr int PLAYER_NAME_MAX = 64;
 constexpr int IP_STRING_MAX = 48;
@@ -915,6 +923,9 @@ public:
     unsigned replies_seen()  const { return m_replies; }
     bool probe_left_host()   const { return m_probe_left_host; }
     int      discovered_count() const { return (int)m_discovered.size(); }
+    // The port start() bound: the discovery port in server mode, discovery+1 in
+    // client mode, 0 when the client had to fall back to an ephemeral one.
+    unsigned bound_port() const { return (unsigned)m_bound_port; }
 
     // Client: start a scan. Clears results and counters; `now` is the caller's
     // clock (GetTime in the menu) so TickScan uses the same one.
@@ -943,6 +954,7 @@ private:
     bool        m_partial_warned = false;
     bool        m_running = false;
     uint16_t    m_discovery_port = DISCOVERY_PORT;
+    uint16_t    m_bound_port = 0;   // what start() actually bound (0 = ephemeral)
     double      m_scan_start = 0.0;
     bool        m_scan_started = false;
     double      m_last_announce = 0.0;

@@ -1001,6 +1001,16 @@ static void test_discovery_probe_reply_roundtrip() {
     }
     client.BeginScan(0.0);
 
+    // The client binds a FIXED reply port (discovery + 1) so a firewall rule can
+    // describe it; an ephemeral port is exactly what gets dropped.
+    if (client.bound_port() != (unsigned)(dport + 1)) {
+        printf("FAIL: client bound %u, expected %u\n",
+               client.bound_port(), (unsigned)(dport + 1));
+        server.stop();
+        client.stop();
+        return;
+    }
+
     std::vector<net::DiscoveredServer> found;
     for (int i = 0; i < 200 && found.empty(); ++i) {
         if (i % 5 == 0) client.send_request();

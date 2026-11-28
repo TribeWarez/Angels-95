@@ -1181,19 +1181,42 @@ bool NetworkDiscovery::start() {
     memset(&bind_addr, 0, sizeof(bind_addr));
     bind_addr.sin_family = AF_INET;
     bind_addr.sin_addr.s_addr = INADDR_ANY;
-    // Server mode owns the discovery port; client mode binds an ephemeral port
-    // so unicast replies never contend with a server socket on the same host.
-    bind_addr.sin_port = htons(m_game_port != 0 ? m_discovery_port : 0);
+    // Server mode owns the discovery port; client mode owns discovery_port + 1
+    // for the replies. A client that loses the fixed port falls back to an
+    // ephemeral one (so a second client on the same PC still runs) but says so,
+    // because replies to an ephemeral port are the kind the firewall drops.
+    uint16_t bind_port = (m_game_port != 0)
+                             ? m_discovery_port
+                             : (uint16_t)(m_discovery_port + 1);
+    bind_addr.sin_port = htons(bind_port);
     if (bind(TO_SOCK(m_socket_fd), (struct sockaddr*)&bind_addr,
              sizeof(bind_addr)) != 0) {
         const int e = LastSocketError();
-        m_last_error = "bind UDP " + std::to_string(m_game_port != 0 ? m_discovery_port : 0) +
-                       ": " + SocketErrorText(e);
-        OZ_ERROR("Discovery: %s", m_last_error.c_str());
-        close_sock(m_socket_fd);
-        m_socket_fd = -1;
-        return false;
+        if (m_game_port == 0) {
+            m_last_error = "bind UDP " + std::to_string(bind_port) + ": " +
+                           SocketErrorText(e);
+            OZ_WARN("Discovery: %s - falling back to an ephemeral reply port; LAN "
+                    "replies to it may be blocked by the firewall", m_last_error.c_str());
+            bind_addr.sin_port = 0;
+            bind_port = 0;
+            if (bind(TO_SOCK(m_socket_fd), (struct sockaddr*)&bind_addr,
+                     sizeof(bind_addr)) != 0) {
+                m_last_error += "; ephemeral bind: " + SocketErrorText(LastSocketError());
+                OZ_ERROR("Discovery: %s", m_last_error.c_str());
+                close_sock(m_socket_fd);
+                m_socket_fd = -1;
+                return false;
+            }
+        } else {
+            m_last_error = "bind UDP " + std::to_string(bind_port) + ": " +
+                           SocketErrorText(e);
+            OZ_ERROR("Discovery: %s", m_last_error.c_str());
+            close_sock(m_socket_fd);
+            m_socket_fd = -1;
+            return false;
+        }
     }
+    m_bound_port = bind_port;
 
     // Global broadcast + loopback + the REAL per-interface broadcast address.
     if (!CollectDiscoveryTargets(m_discovery_port, m_broadcasts, m_targets,
@@ -1207,8 +1230,8 @@ bool NetworkDiscovery::start() {
     // to be answerable from the log instead of guessed at.
     {
         std::string line = "Discovery: " +
-            std::string(m_game_port != 0 ? "server, bound UDP " : "client, bound ephemeral") +
-            (m_game_port != 0 ? std::to_string(m_discovery_port) : std::string()) +
+            std::string(m_game_port != 0 ? "server, bound UDP " : "client, bound UDP ") +
+            std::to_string((unsigned)m_bound_port) +
             ", targets:";
         for (const auto& t : m_targets)
             line += std::string(" ") + t.address +
@@ -1230,6 +1253,7 @@ bool NetworkDiscovery::start() {
 void NetworkDiscovery::stop() {
     if (!m_running) return;
     m_running = false;
+    m_bound_port = 0;
     m_broadcasts.clear();
     m_targets.clear();
     if (sock_fd_good(m_socket_fd)) {

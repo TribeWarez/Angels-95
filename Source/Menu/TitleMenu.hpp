@@ -1793,9 +1793,11 @@ private:
                         if (!m_lanDiscovery.last_error().empty())
                             msg = "LAN scan failed: " + m_lanDiscovery.last_error();
                         else
-                            msg = "No LAN servers answered in 5s. Check that the host "
-                                  "allows AngelServ through the Windows firewall, and "
-                                  "that both machines are on the same subnet.";
+                            msg = "No LAN servers answered in 5s. Allow BOTH "
+                                  "AngelServ.exe and Angels95.exe through the Windows "
+                                  "firewall on BOTH machines (UDP 27015, 27100, 27101) "
+                                  "- a broadcast probe's reply is a unicast packet the "
+                                  "firewall drops without a rule.";
                         break;
                     default:
                         msg = "No LAN servers. Press Scan LAN.";
