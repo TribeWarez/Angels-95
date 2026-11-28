@@ -1,0 +1,25 @@
+// Northwind_Refinery - world sky zone (name=northwind_sky in World.ozone).
+// The entity name must match the OZONE zone's name= exactly: zone enter/exit is
+// dispatched on that key, and the registry re-points world defs on every load.
+//
+// Fog is snow-haze: a cold grey-blue that reaches about 20% at 50 units, so the
+// far yard walls soften but the furnace glow still carries.
+entity "northwind_sky" : skyzone {
+    fog_color = (0.74, 0.79, 0.88)
+    fog_density = 0.0035
+    ambient_light = (0.42, 0.46, 0.55)
+    skybox = "GameData/Tex/Global/Sky/sky_noon.png"
+    actions {
+        on_enter {
+            set_fog 0.74 0.79 0.88 0.0035
+            set_ambient 0.42 0.46 0.55
+            set_skybox "GameData/Tex/Global/Sky/sky_noon.png"
+            say "Northwind Refinery - the stacks are still warm"
+        }
+        on_exit {
+            restore_fog
+            restore_skybox
+            say "You leave the refinery"
+        }
+    }
+}
