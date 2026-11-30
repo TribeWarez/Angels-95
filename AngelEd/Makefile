@@ -195,6 +195,11 @@ $(BUILD_DIR)/LitLightning.o: ../Source/Renderer/LitLightning.cpp ../Source/Rende
 $(BUILD_DIR)/Mesh.o: ../Source/Renderer/Mesh/Mesh.cpp ../Source/Renderer/Mesh/Mesh.hpp | $(BUILD_DIR)
 	$(COMP) $(CFLAGS) -c ../Source/Renderer/Mesh/Mesh.cpp -o $@
 
+# The FBX parser Mesh.o calls for `Mesh.Static ... .fbx` props. The editor draws
+# the same placed props in its viewport, so it needs this object as well.
+$(BUILD_DIR)/FbxLoader.o: ../Source/Renderer/Mesh/FbxLoader.cpp ../Source/Renderer/Mesh/FbxLoader.hpp | $(BUILD_DIR)
+	$(COMP) $(CFLAGS) -c ../Source/Renderer/Mesh/FbxLoader.cpp -o $@
+
 # Material graph + registry. Same two objects the client links; the editor also
 # needs them because it resolves `material=` props in its viewport.
 $(BUILD_DIR)/OzMaterial.o: ../Source/Material/OzMaterial.cpp ../Source/Material/OzMaterial.hpp | $(BUILD_DIR)
@@ -311,7 +316,7 @@ CORE_OBJS := $(BUILD_DIR)/OzPawnSystem.o $(BUILD_DIR)/OzOzoneLoader.o $(BUILD_DI
              $(BUILD_DIR)/AutoConvex.o \
              $(BUILD_DIR)/OzoneParser.o $(BUILD_DIR)/ZoneManager.o $(BUILD_DIR)/SoundManager.o $(BUILD_DIR)/GameType.o \
              $(BUILD_DIR)/SurfaceFlags.o $(BUILD_DIR)/SurfaceMaterial.o $(BUILD_DIR)/Log.o $(BUILD_DIR)/OzAssetMapper.o \
-             $(BUILD_DIR)/WorldChunk.o $(BUILD_DIR)/LitLightning.o $(BUILD_DIR)/Mesh.o $(BUILD_DIR)/SkeletalMesh.o \
+             $(BUILD_DIR)/WorldChunk.o $(BUILD_DIR)/LitLightning.o $(BUILD_DIR)/Mesh.o $(BUILD_DIR)/FbxLoader.o $(BUILD_DIR)/SkeletalMesh.o \
              $(BUILD_DIR)/MeshCache.o $(BUILD_DIR)/AnimatedMesh.o $(BUILD_DIR)/OzAnimFormat.o \
              $(BUILD_DIR)/OzMaterial.o $(BUILD_DIR)/MaterialRegistry.o \
              $(BUILD_DIR)/OzParticleSimulationManager.o $(BUILD_DIR)/rlights.o $(BUILD_DIR)/miniz.o \

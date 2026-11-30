@@ -343,6 +343,9 @@ jobs:
           g++ $EDITOR_FLAGS $EDITOR_INC -c ../Source/Physics/WorldChunk.cpp -o WorldChunk.o
           g++ $EDITOR_FLAGS $EDITOR_INC -c ../Source/Renderer/LitLightning.cpp -o LitLightning.o
           g++ $EDITOR_FLAGS $EDITOR_INC -c ../Source/Renderer/Mesh/Mesh.cpp -o Mesh.o
+          # The FBX parser Mesh.o calls for `.fbx` props (Mesh.Static). The editor
+          # draws the same props in its viewport, so it links this object too.
+          g++ $EDITOR_FLAGS $EDITOR_INC -c ../Source/Renderer/Mesh/FbxLoader.cpp -o FbxLoader.o
           g++ $EDITOR_FLAGS $EDITOR_INC -c ../Source/Renderer/Mesh/SkeletalMesh.cpp -o SkeletalMesh.o
           g++ $EDITOR_FLAGS $EDITOR_INC -c ../Source/Renderer/Mesh/MeshCache.cpp -o MeshCache.o
           g++ $EDITOR_FLAGS $EDITOR_INC -c ../Source/Package/Anim/OzAnimFormat.cpp -o OzAnimFormat.o
@@ -388,7 +391,7 @@ jobs:
           g++ $EDITOR_FLAGS $EDITOR_INC -c Source/Subsystems/History.cpp -o History.o
           echo 'int main_custom() { return 0; }' | g++ $EDITOR_FLAGS $EDITOR_INC -x c++ -c - -o OTCustom_stub.o
           
-          g++ Main.o UiShell.o EditorEventBus.o OzPawnSystem.o OzAssetMapper.o OzOzoneLoader.o EventBus.o TriggerSystem.o ObjectiveSystem.o BoxedTypeRegistry.o OzoneFrustum.o OzoneHeightmap.o OzoneParser.o ZoneManager.o GameType.o SurfaceFlags.o SurfaceMaterial.o SoundManager.o Log.o OzBsp.o AutoConvex.o WorldChunk.o LightningScriptContext.o LightningScriptParser.o LightningEntityRegistry.o LightningEntityManager.o OzlsWriter.o EditorIcons.o AssetScope.o PackageIO.o AssetScan.o SurfaceOps.o Placement.o PropsApply.o LevelState.o History.o LitLightning.o Mesh.o SkeletalMesh.o MeshCache.o AnimatedMesh.o OzAnimFormat.o OzMaterial.o MaterialRegistry.o MaterialBake.o OzParticleSimulationManager.o rlights.o miniz.o raygui.o OTCustom_stub.o -o AngelEd.exe $EDITOR_FLAGS $EDITOR_INC $EDITOR_LIBS
+          g++ Main.o UiShell.o EditorEventBus.o OzPawnSystem.o OzAssetMapper.o OzOzoneLoader.o EventBus.o TriggerSystem.o ObjectiveSystem.o BoxedTypeRegistry.o OzoneFrustum.o OzoneHeightmap.o OzoneParser.o ZoneManager.o GameType.o SurfaceFlags.o SurfaceMaterial.o SoundManager.o Log.o OzBsp.o AutoConvex.o WorldChunk.o LightningScriptContext.o LightningScriptParser.o LightningEntityRegistry.o LightningEntityManager.o OzlsWriter.o EditorIcons.o AssetScope.o PackageIO.o AssetScan.o SurfaceOps.o Placement.o PropsApply.o LevelState.o History.o LitLightning.o Mesh.o FbxLoader.o SkeletalMesh.o MeshCache.o AnimatedMesh.o OzAnimFormat.o OzMaterial.o MaterialRegistry.o MaterialBake.o OzParticleSimulationManager.o rlights.o miniz.o raygui.o OTCustom_stub.o -o AngelEd.exe $EDITOR_FLAGS $EDITOR_INC $EDITOR_LIBS
           cd ..
 
       - name: Assemble System/ release

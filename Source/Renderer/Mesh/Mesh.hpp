@@ -21,6 +21,10 @@
 
 namespace oz {
 
+// Forward declaration: MeshData lives in the raylib-free FBX parser, and only
+// this TU needs its definition.
+namespace fbx { struct MeshData; }
+
 // Transform used for drawing a mesh instance (engine is Y-up, yaw = degrees).
 struct MeshTransform {
     Vector3 position{0.0f, 0.0f, 0.0f};
@@ -42,6 +46,9 @@ struct MeshMaterial {
     Texture2D emissive{0};
     float normalStrength = 1.0f;
     float emissiveScale = 1.0f;
+    // Alpha cutout against the diffuse map: 0 = opaque (the default for every
+    // existing material), 0.5 for a texel atlas with transparent gaps.
+    float alphaCutoff = 0.0f;
     bool Valid() const { return diffuse.id > 0 || normal.id > 0 || emissive.id > 0; }
 };
 
@@ -105,6 +112,13 @@ public:
     void SetMaterial(const MeshMaterial& mat) { m_material = mat; }
     void ClearMaterial() { m_material = MeshMaterial{}; }
 
+    // True when this mesh carries one material per model slot (the FBX importer
+    // sets this). The draw then binds each submesh's own maps, because a single
+    // shader program holds ONE emissive/normal map at a time and the Christmas
+    // tree's lights atlas (256x128) is not the bark atlas (256x256): binding one
+    // for the whole model would sample the bulbs' map with the bark's UVs.
+    bool HasMaterialSlots() const { return !m_materialSlots.empty(); }
+
 protected:
     void Unload();
 
@@ -112,11 +126,24 @@ protected:
     // mesh with no material, because the shader retains the previous draw's
     // normal/emissive binding otherwise.
     void BindMaterial(Shader shader) const;
+    // Bind one explicit set of maps (used by the per-material draw path).
+    void BindMaterialWith(Shader shader, const MeshMaterial& mat) const;
     // Point each model material at the baked diffuse when one is bound, else at
     // the slot's original map (the Mesh is shared, so this must be reversible).
     void ApplyMaterialMaps();
+    // Draw one submesh with the maps of ITS OWN material slot.
+    void DrawSlotSubmesh(int index, const Matrix& transform, Shader litShader);
+
+    // Parse-to-Model bridge for the FBX importer (raylib's LoadModel has no FBX
+    // reader). One raylib mesh per material group, one material per FBX material.
+    bool BuildFbxModel(const fbx::MeshData& md, const std::string& baseDir,
+                       bool applyPointFilter);
 
     MeshMaterial m_material;
+    // One entry per model material slot, for content that has per-material maps
+    // (FBX). EMPTY for every glTF/OBJ mesh, which keeps the single-m_material
+    // path byte-for-byte as it was.
+    std::vector<MeshMaterial> m_materialSlots;
     // Pristine diffuse handle per material slot, restored when no material is
     // bound (a Mesh is cached and shared, so a bake must not stick to it).
     std::vector<Texture2D> m_baseDiffuse;

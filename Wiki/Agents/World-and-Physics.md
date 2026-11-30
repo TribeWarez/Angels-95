@@ -159,9 +159,17 @@ is the reference, and these are the constraints it is built to.
   author treads the walk can actually climb.
 - **A pickup on top of a prop needs a way up.** `rifle_01` sat at z 3.2 on the 3-high centre machine
   since the world was authored: the walk-up limit is 1.0 and a jump only rises 2.25, so no approach
-  from the floor reached it. Either give the prop a stair or put the pickup where it can be taken. The trench's horizontal leg's south wall must stop
-  at the corner (`x 66`), not run to the far end: running it through sealed the L, and the map was
-  only walked, not checked, so a screenshot from inside the junction is what found it.
+  from the floor reached it. Either give the prop a stair or put the pickup where it can be taken.
+- **Modelled props are `Mesh.Static <path> x y z yaw [scale=N]`, and they have NO collision.** The
+  Christmas pack lives with the world that dresses itself,
+  `GameData/Worlds/Northwind_Refinery/Models/xmas/` - FBX plus its PNGs in ONE folder, because
+  `FbxLoader` resolves textures by FILENAME beside the mesh (the files store absolute `.fbm` paths
+  from the authoring machine). `Mesh.Static .../xmastree.fbx 0 15 0 scale=3.2` replaced the CSG tree;
+  the FBX is 2.03 m tall at scale 1, so 3.2 keeps the old ~6.5 height. Because a `Mesh.*` prop is not
+  collision, anything the player must not walk through needs its own invisible brush (`flags=32` =
+  SURF_INVISIBLE) - the trunk got a 1.0-radius cylinder. **Cap a collider like that at 1.55 high** in
+  the hall: its top is a standable floor, and any standable height under the star at z 6.6 leaves less
+  than the 5.05 a jump needs, which `worldcheck` reports as a headroom trap.
 - **Verticality must not create headroom traps.** The hall is a ring at 7: two catwalks plus two
   bridges, reached by two stair runs. Its underside is 6.5, which is the same clearance the
   catwalks already had, so the floor below stays walkable *and* jumpable. Anything hanging over a

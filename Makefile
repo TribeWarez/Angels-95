@@ -148,7 +148,7 @@ OBJS := $(addprefix $(BUILD_DIR)/, \
           ZoneManager.o SoundManager.o GameType.o SurfaceFlags.o \
           LightningScriptContext.o LightningScriptParser.o \
           LightningEntityRegistry.o LightningEntityManager.o \
-          LitLightning.o SurfaceMaterial.o Mesh.o SkeletalMesh.o MeshCache.o AnimatedMesh.o OzAnimFormat.o \
+          LitLightning.o SurfaceMaterial.o Mesh.o FbxLoader.o SkeletalMesh.o MeshCache.o AnimatedMesh.o OzAnimFormat.o \
           OzMaterial.o MaterialRegistry.o \
           ViewModel.o PlayerModel.o OzParticleSimulationManager.o rlights.o UiHandler.o \
           PlayerProfile.o \
@@ -235,6 +235,10 @@ $(BUILD_DIR)/LitLightning.o: Source/Renderer/LitLightning.cpp Source/Renderer/Li
 # 5d-mesh. Compile the oz::Mesh taxonomy render primitives
 $(BUILD_DIR)/Mesh.o: Source/Renderer/Mesh/Mesh.cpp Source/Renderer/Mesh/Mesh.hpp | $(BUILD_DIR)
 	$(COMP) $(CFLAGS) -c Source/Renderer/Mesh/Mesh.cpp -o $@
+
+# Binary FBX 7.x importer (raylib-free parser + miniz for zlib arrays).
+$(BUILD_DIR)/FbxLoader.o: Source/Renderer/Mesh/FbxLoader.cpp Source/Renderer/Mesh/FbxLoader.hpp | $(BUILD_DIR)
+	$(COMP) $(CFLAGS) -c Source/Renderer/Mesh/FbxLoader.cpp -o $@
 
 $(BUILD_DIR)/SkeletalMesh.o: Source/Renderer/Mesh/SkeletalMesh.cpp Source/Renderer/Mesh/SkeletalMesh.hpp | $(BUILD_DIR)
 	$(COMP) $(CFLAGS) -c Source/Renderer/Mesh/SkeletalMesh.cpp -o $@
@@ -413,7 +417,7 @@ test_entity_manager: tests/LightningEntityManager.test.cpp Source/Script/Lightni
 # OMEGA_PAWNSYSTEM_TEST opts LightningEntityManager.cpp back into the real
 # PawnSystem/raylib melee path (test_pawn_system links raylib + OzPawnSystem.cpp).
 # Without it the file compiles headless and the melee resolution is stubbed out.
-test_pawn_system: tests/OzPawnSystem.test.cpp Source/Pawn/OzPawnSystem.cpp Source/World/OzoneFrustum.cpp Source/World/ZoneManager.cpp Source/Audio/SoundManager.cpp Source/Physics/OzBsp.cpp Source/Physics/WorldChunk.cpp Source/Physics/PlayerPhysics.cpp Source/Log.cpp Source/Renderer/OzAssetMapper.cpp Source/Script/LightningEntityManager.cpp Source/Script/LightningEntityRegistry.cpp Source/Script/LightningScriptContext.cpp Source/Script/LightningScriptParser.cpp Source/Events/EventBus.cpp Source/Events/ObjectiveSystem.cpp Source/Renderer/Mesh/Mesh.cpp Source/Renderer/Mesh/SkeletalMesh.cpp Source/Renderer/Mesh/MeshCache.cpp Source/Renderer/Mesh/AnimatedMesh.cpp Source/Package/Anim/OzAnimFormat.cpp Source/Material/OzMaterial.cpp Source/Material/MaterialRegistry.cpp Source/Particle/OzParticleSimulationManager.cpp Source/Renderer/LitLightning.cpp Source/Renderer/rlights/rlights.cpp
+test_pawn_system: tests/OzPawnSystem.test.cpp Source/Pawn/OzPawnSystem.cpp Source/World/OzoneFrustum.cpp Source/World/ZoneManager.cpp Source/Audio/SoundManager.cpp Source/Physics/OzBsp.cpp Source/Physics/WorldChunk.cpp Source/Physics/PlayerPhysics.cpp Source/Log.cpp Source/Renderer/OzAssetMapper.cpp Source/Script/LightningEntityManager.cpp Source/Script/LightningEntityRegistry.cpp Source/Script/LightningScriptContext.cpp Source/Script/LightningScriptParser.cpp Source/Events/EventBus.cpp Source/Events/ObjectiveSystem.cpp Source/Renderer/Mesh/Mesh.cpp Source/Renderer/Mesh/FbxLoader.cpp Source/Renderer/Mesh/SkeletalMesh.cpp Source/Renderer/Mesh/MeshCache.cpp Source/Renderer/Mesh/AnimatedMesh.cpp Source/Package/Anim/OzAnimFormat.cpp Source/Material/OzMaterial.cpp Source/Material/MaterialRegistry.cpp Source/Particle/OzParticleSimulationManager.cpp Source/Renderer/LitLightning.cpp Source/Renderer/rlights/rlights.cpp
 	$(COMP) $(TEST_FLAGS) -DOMEGA_PAWNSYSTEM_TEST $(RAYLIB_INC) -ISource $(TEST_SRCS) $(BUILD_DIR)/miniz.o -o $@ $(LDFLAGS) $(LDEXTRA)
 
 test_ozone_parser: tests/OzoneParser.test.cpp Source/World/OzoneParser.cpp Source/World/SurfaceFlags.cpp Source/Log.cpp
@@ -447,6 +451,15 @@ test_brushmesh: tests/BrushMesh.test.cpp Source/World/BrushMesh.hpp
 # Game-mode taxonomy + ruleset data. Raylib-free; links the registry because
 # GameTypeInfoFromOverride resolves EntityType::GAMETYPE .ozls defs.
 test_gametype: tests/GameType.test.cpp Source/World/GameType.cpp Source/Script/LightningEntityRegistry.cpp Source/Script/LightningScriptParser.cpp Source/Script/LightningScriptContext.cpp Source/Log.cpp
+	$(SERVER_CXX) $(TEST_FLAGS) -ISource $(TEST_SRCS) $(BUILD_DIR)/miniz.o -o $@
+
+# The binary FBX importer. Raylib-free on purpose (the parser hands plain vertex
+# arrays to Mesh.cpp, which is what builds the Model), so it builds headless with
+# SERVER_CXX; miniz supplies the zlib inflate for the array properties.
+# Fixtures are the SHIPPED GameData/Models/Xmas assets, so this pins the real
+# pack: UVs, per-polygon material groups, the cm->m / Z-up->Y-up object
+# transform, and the per-material texture resolution.
+test_fbx: tests/Fbx.test.cpp Source/Renderer/Mesh/FbxLoader.cpp Source/Renderer/Mesh/FbxLoader.hpp
 	$(SERVER_CXX) $(TEST_FLAGS) -ISource $(TEST_SRCS) $(BUILD_DIR)/miniz.o -o $@
 
 # AngelEd's editor event bus. Deliberately the ONLY AngelEd code in the test
@@ -591,7 +604,8 @@ TEST_SUITES := test_parser test_context test_registry test_entity_manager \
                test_autoconvex test_csg test_brushmesh test_surface test_gametype \
                test_editorbus test_assetscope test_events test_game test_gizmomath \
                test_keybinds test_menu test_clientsettings test_material test_viewport \
-               test_profiler test_editorsnap test_selectionset test_assetpath test_spawn
+               test_profiler test_editorsnap test_selectionset test_assetpath test_spawn \
+               test_fbx
 
 # The editor is built twice from two hand-maintained object lists - AngelEd/Makefile
 # and the inline `g++` list in ci.yml - because CI does not use the Makefile. They

@@ -37,7 +37,7 @@ void ScanModelBrowserFiles() {
     g_editorPanels.selectedModel = -1;
 
     const std::vector<AssetScopeItem> found =
-        ScanAssets("", { ".obj", ".gltf", ".glb", ".iqm", ".vox", ".m3d" });
+        ScanAssets("", { ".obj", ".gltf", ".glb", ".fbx", ".iqm", ".vox", ".m3d" });
     g_editorPanels.modelEntries.reserve(found.size());
     for (const auto& it : found) {
         ModelBrowserEntry mbe;
@@ -235,7 +235,7 @@ static LRESULT CALLBACK ModelBrwProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
             ofn.hwndOwner = hwnd;
             ofn.lpstrFile = path;
             ofn.nMaxFile = MAX_PATH;
-            ofn.lpstrFilter = L"Meshes (*.obj;*.glb;*.gltf;*.iqm;*.vox;*.m3d)\0*.obj;*.glb;*.gltf;*.iqm;*.vox;*.m3d\0All Files (*.*)\0*.*\0\0";
+            ofn.lpstrFilter = L"Meshes (*.obj;*.glb;*.gltf;*.fbx;*.iqm;*.vox;*.m3d)\0*.obj;*.glb;*.gltf;*.fbx;*.iqm;*.vox;*.m3d\0All Files (*.*)\0*.*\0\0";
             ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
             if (GetOpenFileNameW(&ofn)) {
                 fs::path src(path);
@@ -289,7 +289,7 @@ static LRESULT CALLBACK ModelBrwProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
                 sfn.hwndOwner = hwnd;
                 sfn.lpstrFile = path;
                 sfn.nMaxFile = MAX_PATH;
-                sfn.lpstrFilter = L"Meshes (*.obj;*.glb;*.gltf;*.iqm;*.vox;*.m3d)\0*.obj;*.glb;*.gltf;*.iqm;*.vox;*.m3d\0All Files (*.*)\0*.*\0\0";
+                sfn.lpstrFilter = L"Meshes (*.obj;*.glb;*.gltf;*.fbx;*.iqm;*.vox;*.m3d)\0*.obj;*.glb;*.gltf;*.fbx;*.iqm;*.vox;*.m3d\0All Files (*.*)\0*.*\0\0";
                 sfn.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
                 if (GetSaveFileNameW(&sfn)) {
                     std::error_code ec;

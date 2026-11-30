@@ -143,18 +143,19 @@ add box 0 -17 7.35 52 0.7 0.3 0 4
 add box 0 20 7.35 52 0.7 0.3 0 4
 add box 0 24 7.35 52 0.7 0.3 0 4
 
-# --- The tree. Trunk plus three cone tiers (cyl with rTop=0 is a cone); cz is
-#     the tip, so each tier spans [cz-h, cz].
-add cyl 0 15 0.8 0.4 0.4 0.8 8 0 3
-add cyl 0 15 3.0 0 2.4 3.0 12 0 5
-add cyl 0 15 5.0 0 1.9 2.4 12 0 5
-add cyl 0 15 6.6 0 1.4 2.0 12 0 5
-# Baubles: unlit glow spheres, so they stay bright in the unlit hall corners.
-add sph 1.8 15 1.6 0.18 8 flags=16384 surfGlow=(1,0.45,0.2)
-add sph -1.6 15.9 2.4 0.18 8 flags=16384 surfGlow=(0.3,0.8,1)
-add sph 0.9 16.6 3.4 0.18 8 flags=16384 surfGlow=(1,0.85,0.3)
-add sph -1.1 14.2 4.4 0.18 8 flags=16384 surfGlow=(0.4,1,0.5)
-add sph 0.6 15.4 5.6 0.18 8 flags=16384 surfGlow=(1,0.5,0.6)
+# --- The tree. A MODELLED prop now (GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx), not CSG:
+#     the FBX carries its own UVs and three per-polygon material groups, and the
+#     lights group has a separate 256x128 atlas plus an emission map, so the
+#     bulbs glow without the foliage sampling their UVs. 2.03 m tall at scale 1;
+#     scale=3.2 makes it ~6.5, matching the CSG tree it replaces (and clearing
+#     the bridges at 6.5). A Mesh.* prop has no collision, so the trunk gets an
+#     invisible cylinder - without it you walk straight through the tree in the
+#     middle of the hall.
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx 0 15 0 scale=3.2
+# Trunk collider, capped at 1.5: any standable top lower than 1.55 leaves less
+# than the 5.05 a jump needs under the star at 6.6, and worldcheck reports it as
+# a headroom trap. 1.5 is high enough to stop you walking through the trunk.
+add cyl 0 15 1.5 1.0 1.0 1.5 12 0 0 flags=32
 # Star on top of the tree.
 add sph 0 15 6.95 0.35 10 flags=16384 surfGlow=(1,0.9,0.4)
 # Girder crane just under the roof, with its trolley. It has to sit at 12.1 and
@@ -333,6 +334,9 @@ add box -43 108 8.3 1.6 0.6 1 0 0 flags=16384 surfGlow=(1,0.85,0.55)
 # A parked tanker trailer behind the gantry.
 add box 12 92 1.6 4 3.2 12 0 4
 add box 12 92 3.4 3.6 0.4 11 0 7
+# Reindeer, wandering the tank yard (the pack's quadruped reads naturally in its
+# bind pose; the humanoid packs do not - see the note in World-and-Physics).
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/reindeer.fbx 10 68 0 200 scale=1.0
 
 # ============================================================================
 # South yard - furnace court

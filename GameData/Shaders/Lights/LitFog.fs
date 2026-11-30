@@ -30,6 +30,14 @@ uniform sampler2D emissiveMap;
 uniform int   uHasEmissive = 0;
 uniform float uEmissiveScale = 1.0;
 
+// Alpha CUTOUT for texel-based atlases (the Christmas pack: bulbs on a
+// transparent quad, leaf cards). 0 disables it, so every existing draw is
+// bit-identical. The C++ uploads it per material in oz::Mesh::BindMaterialWith
+// and RESETS it to 0 in ClearMaterialGates - this program also draws OZONE
+// brushes, which never call BindMaterial, so a leftover cutoff would punch holes
+// in the next level's geometry (the same leak class as uHasNormalMap).
+uniform float uAlphaCutoff = 0.0;
+
 out vec4 finalColor;
 
 #define MAX_LIGHTS 64
@@ -234,6 +242,10 @@ vec3 applyNormalMap(vec3 N, vec2 uv) {
 void main()
 {
     vec4 baseColor = texture(texture0, fragTexCoord);
+
+    // Cutout first: a bulb/leaf texel that is transparent must not write depth,
+    // or it occludes whatever is behind the quad.
+    if (uAlphaCutoff > 0.0 && baseColor.a < uAlphaCutoff) discard;
 
     // Apply detail texture using world-space UV (only when a detail map is
     // actually bound - see uHasDetail above).
