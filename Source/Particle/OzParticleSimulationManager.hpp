@@ -321,6 +321,10 @@ private:
         float windX = 0.0f, windZ = 0.0f;
         float accum = 0.0f;
         int live = 0;              // live particles attributed to weather
+        // One-shot: fill the whole fall column on the first update after a
+        // ConfigureWeather, instead of ramping in over `live/density` seconds
+        // (which reads as "no snow" for the first several seconds of a world).
+        bool prewarm = false;
     };
     Weather m_weather;
 

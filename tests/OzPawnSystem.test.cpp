@@ -1088,6 +1088,47 @@ static int test_weather_spawns_and_recycles() {
 
 // Weather shares the pool with gameplay particles, so a burst must still find
 // room and must still be counted.
+// Reported: "the snow falls for 5 seconds and then stops for 5 seconds".
+//
+// That is the weather field pulsing at its cap. When density x lifetime exceeds
+// MAX_WEATHER_PARTICLES the field fills, `UpdateWeather` stops spawning at the
+// cap, the cohort ages out together, and the field refills - on and off. The
+// shipped density must leave headroom, and the prewarm must make the first
+// frame full instead of ramping in.
+static int test_weather_field_does_not_pulse() {
+    TEST("snow keeps falling: the field never starves at the weather cap");
+    auto& sim = OzParticleSimulationManager::Instance();
+    sim.Clear();
+    sim.ClearWeather();
+
+    // Northwind's config: density 220, speed 2. Run two full lifetimes and
+    // sample after the warm-up.
+    sim.ConfigureWeather(1, 220.0f, 2.0f, 240, 244, 255, 0.6f, 0.2f);
+    int peak = 0, lowAfterWarmup = 1 << 30, afterTwoSeconds = 0;
+    for (int step = 0; step < 60 * 60; step++) {
+        sim.Update(1.0f / 60.0f);
+        sim.UpdateWeather(1.0f / 60.0f, {0.0f, 0.0f, 0.0f});
+        if (step == 120) afterTwoSeconds = sim.LiveCount();
+        if (step % 60 != 0) continue;
+        const int live = sim.LiveCount();
+        if (live > peak) peak = live;
+        if (step > 60 * 20 && live < lowAfterWarmup) lowAfterWarmup = live;
+    }
+    // PREWARM: the column is full within two seconds. Without it the field ramps
+    // in at `density` per second - 440 particles after two seconds against a
+    // steady state of ~2700 - and, worse, the ramp builds ONE synchronized
+    // cohort: when it hits the cap the spawns stop, that cohort falls out of
+    // view together, and only then does the field refill. That is the reported
+    // "snows for 5 s, stops for 5 s".
+    CHECK(afterTwoSeconds > 1800);
+    // And it never collapses to a trickle and refills.
+    CHECK(lowAfterWarmup > peak / 2);
+
+    sim.Clear();
+    sim.ClearWeather();
+    PASS(); return 0; END_TEST();
+}
+
 static int test_weather_shares_pool_with_burst() {
     TEST("Weather and gameplay bursts coexist in one pool");
     auto& sim = OzParticleSimulationManager::Instance();
@@ -2172,6 +2213,7 @@ int main() {
     failures += test_shipped_pawn_cfgs_parse_cleanly();
     failures += test_particle_burst();
     failures += test_weather_spawns_and_recycles();
+    failures += test_weather_field_does_not_pulse();
     failures += test_weather_shares_pool_with_burst();
     failures += test_particle_pool_budget();
     failures += test_disable_particles_retires_ambient();

@@ -182,16 +182,22 @@ is the reference, and these are the constraints it is built to.
   zeroing both directionals (the scene drops to a blue-grey dusk) and then by re-running at 0.20.
   LitFog's ambient term is only `ambient * 0.33 * albedo`, so ambient alone cannot brighten a dark
   level and cannot darken a lit one; the directional and point lights are the whole story.
-- **The snowfall is `particles 1 450 2 240 244 255 0.6 0.2`** and it was invisible until the
+- **The snowfall is `particles 1 220 2 240 244 255 0.6 0.2`** and it was invisible until the
   `FRandRange` truncation above was fixed - at density 110 the flakes also had to compete with a
-  white-on-white noon palette. Density is SPAWNS PER SECOND, and the live field is capped by the
-  particle manager's weather share (`MAX_WEATHER_PARTICLES`, 3000), so 450 saturates the box; the
-  old 1200 cap was already reached at 150 and made every number above it a no-op. The spawn box
-  follows the camera and is `oz::particles::kWeatherSpawnUp` (36) above the eye and 14 below;
-  snow's lifetime (18-23 s) covers that whole fall (50 units at ~4.4 u/s is ~11 s), otherwise the
-  flakes retire mid-air and only the top of the box ever has snow. It only EMITS outdoors
-  (`SkyBlockedAbove`), and the roof test uses the SAME `kWeatherSpawnUp` constant - a taller spawn
-  box with a fixed 32-unit test window lets snow fall through a high roof.
+  white-on-white noon palette. Density is SPAWNS PER SECOND; the steady-state field is
+  density x LIFETIME, so 220 x ~12.3 s is ~2700, just under the particle manager's weather share
+  (`MAX_WEATHER_PARTICLES`, 3000). **That margin is load-bearing**: a density whose product
+  exceeds the cap fills the field, stops spawning until flakes die, then refills - reported as
+  "snow falls for 5 s and then stops for 5 s". The lifetime (11.5-13 s) is the time to fall from
+  `kWeatherSpawnUp` (36 above the eye) to the retire line 14 below at ~4.4 u/s, plus jitter - it is
+  NOT "longer is better", because a flake that lives past the bottom holds a pool slot while
+  invisible. `ConfigureWeather` PREWARMS the column: the first `UpdateWeather` spawns the whole
+  steady-state population with random heights and ages, because ramping in at `density` per
+  second both looks empty for the first seconds and builds ONE synchronized cohort that falls out
+  of view together (the same 5/5 pulse). It only EMITS outdoors (`SkyBlockedAbove`), and the roof
+  test uses the SAME `kWeatherSpawnUp` constant - a taller spawn box with a fixed 32-unit test
+  window lets snow fall through a high roof. `test_weather_field_does_not_pulse` pins the
+  prewarm (full within 2 s) and 60 s of steadiness; disabling the prewarm fails it.
 - **Modelled props are `Mesh.Static <path> x y z yaw [scale=N]`, and they have NO collision.** The
   Christmas pack lives with the world that dresses itself,
   `GameData/Worlds/Northwind_Refinery/Models/xmas/` - FBX plus its PNGs in ONE folder, because

@@ -438,6 +438,7 @@ void OzParticleSimulationManager::ConfigureWeather(int type, float density, floa
                          (unsigned char)std::clamp(b, 0, 255), 255};
     m_weather.windX   = windX;
     m_weather.windZ   = windZ;
+    m_weather.prewarm = true;   // fill the column on the next UpdateWeather
     if (m_weather.density < 0.0f) m_weather.density = 0.0f;
     if (m_weather.speed <= 0.0f) m_weather.speed = 1.0f;
 }
@@ -526,13 +527,6 @@ void OzParticleSimulationManager::UpdateWeather(float dt, Vector3 camPos) {
     // weather counter in Update().
     if (m_weather.live >= MAX_WEATHER_PARTICLES) return;
 
-    m_weather.accum += m_weather.density * dt;
-    if (m_weather.accum > 4096.0f) m_weather.accum = 4096.0f;
-    int count = (int)m_weather.accum;
-    if (count > 128) count = 128;
-    m_weather.accum -= (float)count;
-    if (count <= 0) return;
-
     // A box that follows the camera, so the field always surrounds the player
     // without being authored per-level. The height is shared with the roof test
     // in Core.hpp (kWeatherSpawnUp); bottom is the retire line below the eye.
@@ -540,6 +534,32 @@ void OzParticleSimulationManager::UpdateWeather(float dt, Vector3 camPos) {
     const float top = oz::particles::kWeatherSpawnUp;
     const float bottom = -oz::particles::kWeatherSpawnDown;
     const float spd = m_weather.speed;
+
+    // PREWARM: fill the fall column once, so a freshly loaded world has the
+    // steady-state population immediately. Without it the field ramps in at
+    // `density` per second and reads as "no snow" for the first several
+    // seconds. The particles get a random height and age so the first frame is
+    // already a spread-out column rather than one sheet at the ceiling.
+    bool prewarmThisFrame = false;
+    if (m_weather.prewarm) {
+        m_weather.prewarm = false;
+        prewarmThisFrame = true;
+        const float fallSeconds = (top - bottom) / std::fmax(spd, 0.1f);
+        m_weather.accum = std::fmin((float)MAX_WEATHER_PARTICLES,
+                                    m_weather.density * fallSeconds);
+    }
+
+    m_weather.accum += m_weather.density * dt;
+    if (m_weather.accum > 4096.0f) m_weather.accum = 4096.0f;
+    int count = (int)m_weather.accum;
+    if (count > 128) count = 128;
+    // Never spawn past the share: a burst of over-cap claims would be evicted by
+    // the cap check on the next frame and the field would flicker.
+    const int room = MAX_WEATHER_PARTICLES - m_weather.live;
+    if (count > room) count = room;
+    m_weather.accum -= (float)count;
+    if (count <= 0) return;
+
     Texture2D tex = DefaultTexture();
     const Color base = m_weather.color;
 
@@ -574,11 +594,15 @@ void OzParticleSimulationManager::UpdateWeather(float dt, Vector3 camPos) {
                 vy = -2.2f * spd;
                 grav = 0.0f;
                 // Long enough to cross the whole box: spawn is kWeatherSpawnUp
-                // (36) above the eye and the retire line 14 below, so at snow's
-                // ~4.4 u/s a flake needs ~11 s just to reach the ground. A 9-12 s
-                // lifetime retired them mid-air and the field only ever filled
-                // the top of the box.
-                life = 18.0f + FRand() * 5.0f;
+                // The lifetime has to cover the fall from kWeatherSpawnUp to the
+                // retire line and no more. It is NOT "longer is better": a flake
+                // that lives well past the bottom keeps a pool slot while being
+                // invisible, and at a density high enough to hit the cap that
+                // turns into a visible pulse - the field fills, starves at the
+                // cap, then refills (reported as "snows for 5 s, stops for 5 s").
+                // 50 units at ~4.4 u/s is ~11.4 s; the extra is jitter so the
+                // cohort does not die in lockstep.
+                life = 11.5f + FRand() * 1.5f;
                 szStart = 0.26f; szEnd = 0.18f;
             } break;
         }
@@ -590,11 +614,17 @@ void OzParticleSimulationManager::UpdateWeather(float dt, Vector3 camPos) {
         const float rz = (FRand() * 2.0f - 1.0f) * half;
         // Falling fields start at the top of the box, rising fields at the
         // bottom, so the whole field traverses the view instead of leaving it.
-        const float spawnY = (vy > 0.0f) ? (camPos.y + bottom) : (camPos.y + top);
+        // Prewarming instead scatters the first cohort through the whole column
+        // and backdates its age, so the first frame is a full field.
+        float spawnY = (vy > 0.0f) ? (camPos.y + bottom) : (camPos.y + top);
+        if (prewarmThisFrame) {
+            spawnY = camPos.y + bottom + FRand() * (top - bottom);
+            p->age = FRand() * life;
+        }
         p->position = {camPos.x + rx, spawnY, camPos.z + rz};
 
         p->velocity = {vx, vy, vz};
-        p->age = 0.0f;
+        if (!prewarmThisFrame) p->age = 0.0f;
         p->lifetime = life;
         p->sizeStart = szStart;
         p->sizeEnd = szEnd;
