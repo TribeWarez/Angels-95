@@ -72,6 +72,15 @@ public:
             // shader is missing".
             TraceLog(LOG_WARNING, "SkyMaterial: Sky.vs/fs failed to load from '%s' - "
                                   "the skybox will not fog", dir.c_str());
+            // ...and say it in the log FILE too. A fragment-shader compile error
+            // is only a raylib TraceLog warning, i.e. one console line that
+            // scrolls away, while the game keeps drawing a plausible-looking sky
+            // with the quads' own texcoords: no direction mapping, no horizon
+            // fog, the top face a stretched copy of the panorama. That shipped
+            // for three builds (`fabs` instead of GLSL's `abs`).
+            OZ_ERROR("SkyMaterial: sky shader failed to load - the sky is drawing "
+                     "with the fallback UV path (no horizon fog, no dome mapping). "
+                     "Check the shader compile error above.");
             return;
         }
         CacheLocations();

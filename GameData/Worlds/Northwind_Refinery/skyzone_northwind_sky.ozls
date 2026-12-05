@@ -7,12 +7,18 @@
 // levelinfo values survive for one frame and are then overwritten (or the other
 // way round on exit).
 //
-// SKY: the same `sky_night.png` panorama is used for the cap and the sides in
-// World.ozone. `Sky.fs` takes the sampled V from the view ray's elevation on
-// every face, so one image is continuous across the cap/wall seam. The
-// `sky_cap_*` textures are NOT generic zeniths: `sky_cap_dusk.png` is the
-// zenith colour of `sky_grad_dusk.png` only (tools/gen_sky_textures.ps1), and
-// pairing it with this panorama is what painted a purple diamond overhead.
+// SKY: the same generated texture - `sky_grad_night.png`, from
+// tools/gen_sky_textures.ps1 - is used for the cap and the sides in World.ozone.
+// It is a near-black zenith with a blue horizon glow and stars, and it is both
+// horizontally periodic and symmetric about the eye line, which is what lets one
+// image serve both faces: `Sky.fs` derives BOTH texcoord axes from the view ray
+// (U from azimuth, V from elevation), so the cap samples the high-V (zenith) rows
+// and meets the wall tops with no tonal step. A night PANORAMA cannot do that -
+// its brightest band lands wherever the artist put it, which is why the cap
+// looked like a different sky from the sides.
+// The `sky_cap_*` textures are NOT generic zeniths: `sky_cap_dusk.png` is the
+// zenith colour of `sky_grad_dusk.png` only, and pairing it with another sky is
+// what painted a purple diamond overhead.
 //
 // Fog is cold night haze: a deep blue-grey at 0.006, roughly 26% at 50 units and
 // 55% at 100, so the far yard walls dissolve into the dark while the warm lamp
@@ -24,12 +30,12 @@ entity "northwind_sky" : skyzone {
     fog_color = (0.08, 0.10, 0.15)
     fog_density = 0.006
     ambient_light = (0.10, 0.12, 0.20)
-    skybox = "GameData/Tex/Global/Sky/sky_night.png"
+    skybox = "GameData/Tex/Global/Sky/sky_grad_night.png"
     actions {
         on_enter {
             set_fog 0.08 0.10 0.15 0.006
             set_ambient 0.10 0.12 0.20
-            set_skybox "GameData/Tex/Global/Sky/sky_night.png"
+            set_skybox "GameData/Tex/Global/Sky/sky_grad_night.png"
             say "Northwind Refinery - the stacks are still warm"
         }
         on_exit {

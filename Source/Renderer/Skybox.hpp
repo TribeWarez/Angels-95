@@ -146,6 +146,23 @@ public:
         if (sideTex.id == 0) sideTex = capTex;
         if (capTex.id == 0 && sideTex.id == 0) return;
 
+        // NO MIPMAPS ON THE SKY. Sky.fs SYNTHESISES the texcoords from the view
+        // ray, so their screen-space derivatives are not those of a stretched
+        // quad: the cap's azimuth sweeps 360 degrees around one point, which
+        // makes dFdx(u) enormous and the sampler picks a high mip. The result is
+        // a smooth blurred patch on the top face - a star field averaged to flat
+        // grey - while the four walls stay sharp, i.e. the cap "does not match
+        // the sides". Bilinear sampling is right here anyway: the sky is always
+        // magnified, so a mip can only cost detail.
+        if (m_capFilteredId != capTex.id) {
+            SetTextureFilter(capTex, TEXTURE_FILTER_BILINEAR);
+            m_capFilteredId = capTex.id;
+        }
+        if (m_sideFilteredId != sideTex.id) {
+            SetTextureFilter(sideTex, TEXTURE_FILTER_BILINEAR);
+            m_sideFilteredId = sideTex.id;
+        }
+
         const bool skyReady = SkyMaterial::Instance().Ready();
         if (skyReady) {
             auto& mat = SkyMaterial::Instance();
@@ -259,6 +276,8 @@ private:
 
     ::Model m_faces[6];
     bool   m_ready = false;
+    unsigned int m_capFilteredId = 0;    // last texture given a sky filter mode
+    unsigned int m_sideFilteredId = 0;
 };
 
 } // namespace oz

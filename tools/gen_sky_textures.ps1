@@ -148,7 +148,6 @@ function New-SkyCap {
         [double]$Glow,
         [int]$Seed
     )
-
     $w = 64
     $h = 64
     $bmp = New-Object System.Drawing.Bitmap($w, $h, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
@@ -194,6 +193,96 @@ function New-SkyCap {
     $bmp.Dispose()
 }
 
+# ---------------------------------------------------------------------------
+# Night sky: near-black, with stars.
+#
+# Same two construction rules as New-SkyGradient - horizontal periodicity and the
+# zenith colour at BOTH ends of the V range - plus a star field. The zenith band
+# is nearly black ON PURPOSE: the sky cap samples the high-V rows of the SAME
+# texture (Sky.fs takes V from the view ray's elevation), so a panorama whose
+# zenith is a bright nebula paints a bright patch on the top face that does not
+# meet the dark sides. That is exactly how the b143 Northwind sky read - a blue
+# cloud hanging under a black starfield.
+#
+# Stars are drawn WRAPPED (at x-W and x+W as well), so the seam where the 2:1
+# panorama meets itself never cuts one in half, and they are confined to the
+# upper sky (vv < 0.44) - the lower half of the V range is the mirrored
+# below-horizon band, which terrain and the horizon fog hide anyway.
+# ---------------------------------------------------------------------------
+function New-NightSky {
+    param(
+        [string]$Path,
+        [int[]]$Zenith,
+        [int[]]$Horizon,
+        [int]$Stars,
+        [int]$Seed,
+        [int]$W = 512
+    )
+    $H = [int]($W / 2)       # 2:1 equirectangular, like the shipped panoramas
+    $bmp = New-Object System.Drawing.Bitmap($W, $H, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
+    $rng = New-Object System.Random($Seed)
+
+    for ($y = 0; $y -lt $H; $y++) {
+        # V is inverted relative to file order (see New-SkyGradient), and the
+        # profile is symmetric about the eye line.
+        $v  = 1.0 - ($y / ($H - 1.0))
+        $vv = [math]::Min($v, 1.0 - $v)
+        # CUBED, so the blue glow hugs the horizon and everything above ~V 0.7 is
+        # BLACK. A linear ramp leaves the whole zenith band a lighter navy, which
+        # is what made the top face read as a different sky from the sides: the
+        # cap samples the high-V rows, so those rows have to be the colour of the
+        # sides' upper band, not the colour of the horizon.
+        $t  = [math]::Pow((Smooth($vv / 0.5)), 3.0)
+        $r = [int]($Zenith[0] + ($Horizon[0] - $Zenith[0]) * $t)
+        $g = [int]($Zenith[1] + ($Horizon[1] - $Zenith[1]) * $t)
+        $b = [int]($Zenith[2] + ($Horizon[2] - $Zenith[2]) * $t)
+        for ($x = 0; $x -lt $W; $x++) {
+            $bmp.SetPixel($x, $y, [System.Drawing.Color]::FromArgb($r, $g, $b))
+        }
+    }
+
+    # STARS LIVE IN THE BOTTOM HALF OF THE FILE. Sky.fs takes V from the view
+    # ray's elevation as `V = dir.y*0.5 + 0.5`, so the zenith samples the LAST
+    # row and the eye line the middle row - the upper sky is rows H/2..H-1. A
+    # star field painted in rows 0..H/2 would be drawn below the horizon and
+    # never seen (measured: the first run of this generator put them there).
+    #
+    # They STOP at V ~0.88 (row 0.88H), i.e. ~25 degrees short of the zenith.
+    # Any equirectangular texture pinches at the pole: the last few rows are
+    # stretched across the tiny cap directly overhead, so a star there becomes
+    # a long arc - looking straight up read as a hyperspace effect. Keeping the
+    # zenith band star-free makes the pole a clean black disc.
+    $starTop = [int]($H * 0.56)
+    $starEnd = [int]($H * 0.88)
+    for ($i = 0; $i -lt $Stars; $i++) {
+        $sx = $rng.Next(0, $W)
+        $sy = $rng.Next($starTop, $starEnd)
+        # A power curve, so most stars are faint and a few are bright.
+        $k = [math]::Pow($rng.NextDouble(), 2.2)
+        $bright = 70 + [int](185.0 * $k)
+        $tint = $rng.Next(0, 3)
+        if ($tint -eq 0)      { $sr = $bright; $sg = [int]($bright * 0.92); $sb = [int]($bright * 0.74) }
+        elseif ($tint -eq 1)  { $sr = [int]($bright * 0.82); $sg = [int]($bright * 0.90); $sb = $bright }
+        else                  { $sr = $bright; $sg = $bright; $sb = $bright }
+        foreach ($dx in @(-$W, 0, $W)) {
+            $px = (($sx + $dx) % $W + $W) % $W
+            $bmp.SetPixel($px, $sy, [System.Drawing.Color]::FromArgb((Clamp255 $sr), (Clamp255 $sg), (Clamp255 $sb)))
+        }
+        # The brightest few get a dim neighbour, which reads as a real star
+        # rather than a dead pixel once the wall quads stretch the texture.
+        if ($k -gt 0.82 -and $sy + 1 -lt $H) {
+            $dim = [int]($bright * 0.45)
+            foreach ($dx in @(-$W, 0, $W)) {
+                $px = (($sx + $dx) % $W + $W) % $W
+                $bmp.SetPixel($px, $sy + 1, [System.Drawing.Color]::FromArgb((Clamp255 $dim), (Clamp255 $dim), (Clamp255 ([math]::Min(255, $dim + 12)))))
+            }
+        }
+    }
+
+    $bmp.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+    $bmp.Dispose()
+}
+
 $dayZenith  = @(68, 108, 172)
 $dayHorizon = @(200, 212, 220)
 $dayBelow   = @(150, 158, 168)
@@ -202,13 +291,26 @@ $duskZenith  = @(48, 42, 86)
 $duskHorizon = @(190, 150, 150)
 $duskBelow   = @(90, 72, 88)
 
+# NIGHT: black zenith, a dark blue horizon glow, stars.
+#
+# The zenith is nearly black ON PURPOSE. The sky cap samples the HIGH-V rows of
+# the same texture, so a panorama whose zenith is a bright nebula makes the top
+# of the sky a bright patch that does not meet the dark sides - the b143
+# Northwind sky, which read as a blue cloud hanging under a black starfield.
+# With a near-black zenith the cap and the walls are the same colour by
+# construction, which is the whole point of the two rules above.
+$nightZenith  = @(2, 3, 6)
+$nightHorizon = @(30, 38, 60)
+
 New-SkyGradient -Path (Join-Path $OutDir "sky_grad_day.png")  -Zenith $dayZenith  -Horizon $dayHorizon -Below $dayBelow -CloudAmp 14.0 -Seed 11
 New-SkyGradient -Path (Join-Path $OutDir "sky_grad_dusk.png") -Zenith $duskZenith -Horizon $duskHorizon -Below $duskBelow -CloudAmp 9.0 -Seed 23
+
+New-NightSky -Path (Join-Path $OutDir "sky_grad_night.png") -Zenith $nightZenith -Horizon $nightHorizon -Stars 800 -Seed 37
 
 New-SkyCap -Path (Join-Path $OutDir "sky_cap_day.png")  -Edge $dayZenith  -Glow 0.7 -Seed 5
 New-SkyCap -Path (Join-Path $OutDir "sky_cap_dusk.png") -Edge $duskZenith -Glow 0.45 -Seed 7
 
-foreach ($n in @("sky_grad_day.png", "sky_cap_day.png", "sky_grad_dusk.png", "sky_cap_dusk.png")) {
+foreach ($n in @("sky_grad_day.png", "sky_cap_day.png", "sky_grad_dusk.png", "sky_cap_dusk.png", "sky_grad_night.png")) {
     $p = Join-Path $OutDir $n
     $img = [System.Drawing.Image]::FromFile((Resolve-Path $p))
     Write-Host ("{0}  {1}x{2}  {3} bytes" -f $p, $img.Width, $img.Height, (Get-Item $p).Length)

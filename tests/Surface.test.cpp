@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <cctype>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -927,8 +928,51 @@ static void test_sky_samples_by_view_direction() {
     check(code.find("smoothstep(") != std::string::npos,
           "Sky.fs fades the sampled column near the zenith - the pole is a "
           "singularity, not a smooth disc");
-    check(code.find("fabs(dirW.x)") != std::string::npos,
+    check(code.find("abs(dirW.x)") != std::string::npos,
           "Sky.fs guards atan(0,0) at the poles - it is undefined in GLSL");
+}
+
+// GLSL HAS NO `f`-SUFFIXED MATH FUNCTIONS, AND A COMPILE ERROR IS SILENT.
+//
+// `fabs(dirW.x)` - C's spelling - made Sky.fs fail to compile. raylib reports
+// that as a TraceLog WARNING and SkyMaterial then falls back to raylib's default
+// material shader, so the game keeps drawing a sky that is merely WRONG (no
+// horizon fog, no direction-based UVs; the cap stretches the whole panorama)
+// instead of failing. It shipped for three builds and was diagnosed as "the sky
+// looks messy". A shader cannot be compiled in this headless suite, so this
+// lints the source for the C spellings that have no GLSL equivalent.
+static void test_shaders_use_glsl_spellings() {
+    namespace fs = std::filesystem;
+    static const char* kCOnly[] = {
+        "fabs(", "sqrtf(", "powf(", "sinf(", "cosf(", "tanf(", "atan2(",
+        "floorf(", "ceilf(", "expf(", "logf(", "fmod(",
+    };
+    int files = 0;
+    std::error_code ec;
+    for (auto it = fs::recursive_directory_iterator("GameData/Shaders", ec);
+         !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
+        if (!it->is_regular_file()) continue;
+        const std::string ext = it->path().extension().string();
+        if (ext != ".fs" && ext != ".vs") continue;
+        const std::string src = ReadFile(it->path().string().c_str());
+        if (src.empty()) continue;
+        files++;
+        const std::string code = StripLineComments(src);
+        for (const char* bad : kCOnly) {
+            const size_t at = code.find(bad);
+            if (at == std::string::npos) continue;
+            const std::string msg = it->path().filename().string() +
+                                    " uses '" + bad + "' - GLSL has no such "
+                                    "function, and a compile error falls back to "
+                                    "the default shader silently";
+            check(false, msg.c_str());
+        }
+    }
+    if (files == 0) {
+        printf("  SKIP  shader spelling lint (GameData/Shaders not found from cwd)\n");
+        return;
+    }
+    check(files > 0, "every shipped shader was linted");
 }
 
 static void test_shader_bit_parity() {
@@ -1994,6 +2038,7 @@ int main() {
     test_fog_curve_parity();
     test_skybox_has_one_implementation();
     test_sky_samples_by_view_direction();
+    test_shaders_use_glsl_spellings();
     test_full_bright_is_not_batched();
     test_glow_halo_pass_is_wired();
     test_no_zone_pvs_culling();

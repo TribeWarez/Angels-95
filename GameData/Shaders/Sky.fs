@@ -109,7 +109,13 @@ void main()
     // wraps as a real 360-degree sky dome, and the cap/wall seam disappears.
     // The generated gradients are horizontally periodic with integer harmonics
     // (tools/gen_sky_textures.ps1), so wrapping U is seamless for them too.
-    float azimU = (fabs(dirW.x) + fabs(dirW.z) > 1e-6)
+    // `abs`, not `fabs`: GLSL has no `fabs`, and a fragment-shader compile error
+    // is reported by raylib as a WARNING and then silently falls back to the
+    // default material shader - the sky keeps drawing, just with the quads'
+    // own texcoords and no fog, which reads as "the cap is a different sky from
+    // the sides" rather than as a broken shader. An `fabs()` here did exactly
+    // that for three builds.
+    float azimU = (abs(dirW.x) + abs(dirW.z) > 1e-6)
                       ? atan(dirW.x, dirW.z) * 0.15915494 + 0.5
                       : 0.5;   // atan(0,0) is undefined at the poles
 
@@ -117,8 +123,10 @@ void main()
     // point, so cloud or star detail that differs between them becomes a hard
     // starburst exactly where the player looks when they look straight up. Fade
     // the sampled column toward a single one as the ray approaches the zenith;
-    // the pole then reads as the smooth disc a sky dome gives.
-    float poleFade = smoothstep(0.80, 0.995, dirW.y);
+    // the pole then reads as the smooth disc a sky dome gives. Kept to the last
+    // few degrees: a wider fade pins the WHOLE cap to one texture column, which
+    // samples a smooth stripe of sky and drops every star that is not on it.
+    float poleFade = smoothstep(0.995, 0.9999, dirW.y);
     float u = mix(azimU, 0.5, poleFade);
 
     vec4 sky = texture(texture0, vec2(u, elevV)) * colDiffuse;

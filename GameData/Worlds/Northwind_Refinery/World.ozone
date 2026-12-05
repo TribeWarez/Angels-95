@@ -559,20 +559,23 @@ zone reverb -30 -30 0 30 30 14 1 name=northwind_hall
 # actions) - that def is what actually applies them on zone enter, so the two
 # must agree or the levelinfo values get overwritten a frame later.
 #
-# BOTH sky paths are the SAME panorama on purpose. The first path is the CAP
-# (the horizontal quad overhead) and the second the four SIDE walls; the cap has
-# to agree with the walls at the seam, and `Sky.fs` derives BOTH texcoord axes
-# from the view ray (U from azimuth, V from elevation) on every face, so feeding
-# the panorama in for both is continuous by construction. Do NOT pair a
-# `sky_cap_*` texture with an unrelated panorama: `sky_cap_dusk.png` is the
-# zenith colour of `sky_grad_dusk.png` and is authored against IT
-# (tools/gen_sky_textures.ps1), so mixing it with this one paints a hard-edged
-# purple diamond overhead - which is exactly what b141 shipped.
-levelinfo 7 8 3 0 15 30 0 GameData/Tex/Global/Sky/sky_night.png GameData/Tex/Global/Sky/sky_night.png gametype=deathmatch
+# BOTH sky paths are the SAME texture on purpose: `sky_grad_night.png`, the
+# generated night gradient (tools/gen_sky_textures.ps1). The first path is the CAP
+# (the horizontal quad overhead) and the second the four SIDE walls; the cap
+# samples the high-V rows, so those rows have to be the black the wall tops show.
+# The generator makes both true by construction (horizontal periodicity plus a
+# profile symmetric about the eye line), and `Sky.fs` derives BOTH texcoord axes
+# from the view ray (U from azimuth, V from elevation) on every face, so the seam
+# closes. Do NOT pair a `sky_cap_*` texture with an unrelated sky, and do not use
+# a panorama here: `sky_cap_dusk.png` is the zenith colour of `sky_grad_dusk.png`
+# and is authored against IT, and a panorama's bright band lands wherever the
+# artist put it - both paint a hard-edged patch overhead that does not match the
+# sides (b141 shipped the first, b143 the second).
+levelinfo 7 8 3 0 15 30 0 GameData/Tex/Global/Sky/sky_grad_night.png GameData/Tex/Global/Sky/sky_grad_night.png gametype=deathmatch
 # Snowfall: type 1 = snow, density 150, speed 2, near-white flakes, slight drift.
 # It read as invisible against the old noon palette (white on white); against a
 # dark sky the same field is obvious, so the density is only modestly raised.
-particles 1 150 2 240 244 255 0.6 0.2
+particles 1 177 2 240 244 255 0.6 0.2
 
 # ============================================================================
 # Player starts - two per yard, each facing into its own space
