@@ -1717,15 +1717,22 @@ private:
         m_serverScroll = std::clamp(m_serverScroll, 0, maxScroll);
 
         DrawRectangleRec({left.x, y, listW, left.Bottom() - y}, (Color){0, 0, 0, 110});
-        const float colName = listW * 0.42f;
-        const float colMap = listW * 0.26f;
-        const float colPl = listW * 0.12f;
-        const float colPing = listW * 0.10f;
+        // BUILD is the server's own `gamever` - the build id it reports in LAN
+        // discovery, its master heartbeat and /status (oz::kBuildVersion: "b157",
+        // "dev", ...). It is NOT the wire protocol number in the details pane:
+        // that one only answers "can I connect", while this tells you whether the
+        // server you are looking at is the build you just tested.
+        const float colName = listW * 0.34f;
+        const float colMap = listW * 0.22f;
+        const float colPl = listW * 0.10f;
+        const float colBuild = listW * 0.10f;
+        const float colPing = listW * 0.09f;
         DrawText("NAME", (int)(left.x + FS(6)), (int)y + FS(4), FS(10), angelsui::kTextDim);
         DrawText("MAP", (int)(left.x + colName), (int)y + FS(4), FS(10), angelsui::kTextDim);
         DrawText("PLAYERS", (int)(left.x + colName + colMap), (int)y + FS(4), FS(10), angelsui::kTextDim);
-        DrawText("PING", (int)(left.x + colName + colMap + colPl), (int)y + FS(4), FS(10), angelsui::kTextDim);
-        DrawText("TYPE", (int)(left.x + colName + colMap + colPl + colPing),
+        DrawText("BUILD", (int)(left.x + colName + colMap + colPl), (int)y + FS(4), FS(10), angelsui::kTextDim);
+        DrawText("PING", (int)(left.x + colName + colMap + colPl + colBuild), (int)y + FS(4), FS(10), angelsui::kTextDim);
+        DrawText("TYPE", (int)(left.x + colName + colMap + colPl + colBuild + colPing),
                  (int)y + FS(4), FS(10), angelsui::kTextDim);
         y += FS(20);
 
@@ -1744,17 +1751,26 @@ private:
             DrawText(r.map.c_str(), (int)(row.x + colName), (int)(row.y + FS(5)), FS(10), angelsui::kTextDim);
             DrawText(TextFormat("%d/%d", r.players, r.maxPlayers),
                      (int)(row.x + colName + colMap), (int)(row.y + FS(5)), FS(10), c);
+            // The server's OWN build id, straight from its heartbeat/discovery
+            // reply. "-" for a server that predates the field.
+            const std::string build = r.version.empty()
+                ? std::string("-")
+                : FitText(r.version, FS(10), colBuild - FS(8));
+            DrawText(build.c_str(), (int)(row.x + colName + colMap + colPl),
+                     (int)(row.y + FS(5)), FS(10),
+                     r.version.empty() ? angelsui::kTextDim : c);
             const char* ping = r.pingMs >= 0 ? TextFormat("%dms", r.pingMs) : "-";
             Color pc = r.pingMs >= 0 && r.pingMs < 60 ? (Color){120, 230, 140, 230}
                      : r.pingMs >= 0 && r.pingMs < 120 ? (Color){235, 210, 120, 230}
                      : r.pingMs >= 0 ? (Color){235, 130, 120, 230} : angelsui::kTextDim;
-            DrawText(ping, (int)(row.x + colName + colMap + colPl), (int)(row.y + FS(5)), FS(10), pc);
+            DrawText(ping, (int)(row.x + colName + colMap + colPl + colBuild),
+                     (int)(row.y + FS(5)), FS(10), pc);
             const char* type = r.favorite ? "FAV" : (r.lan && r.internet ? "LAN+NET" : (r.lan ? "LAN" : "NET"));
-            DrawText(type, (int)(row.x + colName + colMap + colPl + colPing),
+            DrawText(type, (int)(row.x + colName + colMap + colPl + colBuild + colPing),
                      (int)(row.y + FS(5)), FS(9), r.favorite ? (Color){255, 210, 100, 240} : angelsui::kTextDim);
             if (r.password) {
                 const int lw = MeasureText(type, FS(9));
-                DrawText("[pw]", (int)(row.x + colName + colMap + colPl + colPing + lw + FS(6)),
+                DrawText("[pw]", (int)(row.x + colName + colMap + colPl + colBuild + colPing + lw + FS(6)),
                          (int)(row.y + FS(5)), FS(9), (Color){230, 160, 120, 220});
             }
             if (hover && Clickable() && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {

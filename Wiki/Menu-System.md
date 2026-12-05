@@ -98,6 +98,14 @@ LAN discovery's `OZRESPONSE` appends an optional
 it. `AngelMaster`/internet scanning publishes the master list first, then probes
 `/status` in a pool of up to 8 threads (700ms timeout) instead of sequentially.
 
+The list has a **BUILD** column: each row shows the server's own `gamever` (its
+`oz::kBuildVersion` - "b157", "dev", ...), carried in the LAN reply, the master
+heartbeat/list and `/status`, so an old server is recognisable at a glance.
+`-` means the server predates the field. This is DIFFERENT from the `Protocol:`
+line in the details pane, which is the wire version (`net::PROTOCOL_VERSION`) and
+only answers "can this client connect"; the browser refuses a mismatch at Join
+with the server's build id in the message.
+
 `AngelServ --world <name>` pins the plain-co-op spawn world; the Host tab passes
 it through `LaunchHostedServer`. An unknown name refuses startup with a clear
 message. `--campaign` ignores `--world` (the mission frontier owns placement).
