@@ -2,18 +2,26 @@
 // The entity name must match the OZONE zone's name= exactly: zone enter/exit is
 // dispatched on that key, and the registry re-points world defs on every load.
 //
-// Fog is snow-haze: a cold grey-blue that reaches about 20% at 50 units, so the
-// far yard walls soften but the furnace glow still carries.
+// NIGHT. Everything here is mirrored in World.ozone's `levelinfo`/`light`
+// lines - the def is what applies on zone enter, so a mismatch means the
+// levelinfo values survive for one frame and are then overwritten (or the other
+// way round on exit).
+//
+// Fog is cold night haze: a deep blue-grey at 0.006, roughly 26% at 50 units and
+// 55% at 100, so the far yard walls dissolve into the dark while the warm lamp
+// pools and the furnace glow still read. Ambient is a dim blue (0.14,0.16,0.22)
+// rather than daylight's (0.42,0.46,0.55): the point lights are the light source
+// now, and a bright ambient flattens them out.
 entity "northwind_sky" : skyzone {
-    fog_color = (0.74, 0.79, 0.88)
-    fog_density = 0.0035
-    ambient_light = (0.42, 0.46, 0.55)
-    skybox = "GameData/Tex/Global/Sky/sky_noon.png"
+    fog_color = (0.08, 0.10, 0.15)
+    fog_density = 0.006
+    ambient_light = (0.14, 0.16, 0.22)
+    skybox = "GameData/Tex/Global/Sky/sky_cap_dusk.png"
     actions {
         on_enter {
-            set_fog 0.74 0.79 0.88 0.0035
-            set_ambient 0.42 0.46 0.55
-            set_skybox "GameData/Tex/Global/Sky/sky_noon.png"
+            set_fog 0.08 0.10 0.15 0.006
+            set_ambient 0.14 0.16 0.22
+            set_skybox "GameData/Tex/Global/Sky/sky_cap_dusk.png"
             say "Northwind Refinery - the stacks are still warm"
         }
         on_exit {

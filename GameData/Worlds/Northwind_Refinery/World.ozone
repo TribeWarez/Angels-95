@@ -515,10 +515,14 @@ add cyl -74 -60 18 3.5 3.5 18 16 0 2
 # ============================================================================
 # Lights
 # ============================================================================
-# Moonlight from the north-west, cold. The authored point is where the source
-# IS - a positive z is what makes it light the ground.
-light directional -60 40 70 150 170 210 0.9
-light directional 70 -50 45 90 100 130 0.35
+# Moonlight from the north-west: COOL and much dimmer than daylight. The warm
+# point lights (yard lamps, hall lamps, the furnace glow) carry the scene now, so
+# the moon only shapes the snow and rims the roofs.
+# moonlight from the north-west. The authored point is where the source IS - a
+# positive z is what makes it light the ground.
+light directional -60 40 70 130 150 200 0.45
+# A very weak cold bounce from the opposite side so shadowed faces are not black.
+light directional 70 -50 45 80 95 140 0.12
 # Yard lamps (poles at 9, so nothing is buried in a wall).
 light point -40 60 9 255 200 140 0.7 26 effect=4
 light point 40 110 9 255 200 140 0.6 26 effect=4
@@ -545,10 +549,18 @@ zone sky -130 -130 -20 130 130 60 1 name=northwind_sky
 zone reverb -30 -30 0 30 30 14 1 name=northwind_hall
 
 # ============================================================================
-# Level rules and weather
+# Level rules and weather - NIGHT
 # ============================================================================
-levelinfo 7 8 3 0 15 30 0 GameData/Tex/Global/Sky/sky_noon.png GameData/Tex/Global/Sky/sky_noon.png gametype=deathmatch
-particles 1 110 2 235 240 250 0.5 0.15
+# The plant at night: a moonlit snow sky, a cold dim ambient, a little haze, and
+# snowfall. The sky/fog/ambient values are MIRRORED in skyzone_northwind_sky.ozls
+# (its `fog_color`/`fog_density`/`ambient_light`/`skybox` fields and the on_enter
+# actions) - that def is what actually applies them on zone enter, so the two
+# must agree or the levelinfo values get overwritten a frame later.
+levelinfo 7 8 3 0 15 30 0 GameData/Tex/Global/Sky/sky_cap_dusk.png GameData/Tex/Global/Sky/sky_darknight.png gametype=deathmatch
+# Snowfall: type 1 = snow, density 150, speed 2, near-white flakes, slight drift.
+# It read as invisible against the old noon palette (white on white); against a
+# dark sky the same field is obvious, so the density is only modestly raised.
+particles 1 150 2 240 244 255 0.6 0.2
 
 # ============================================================================
 # Player starts - two per yard, each facing into its own space

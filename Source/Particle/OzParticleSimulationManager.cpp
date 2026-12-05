@@ -598,8 +598,13 @@ void OzParticleSimulationManager::UpdateWeather(float dt, Vector3 camPos) {
         // from reading as one flat sheet of dots. (Alpha starts randomised
         // rather than ramping in; a true fade-in needs an age curve, which the
         // two-stop lerp this pool uses cannot express.)
-        const unsigned char v = (unsigned char)FRandRange(0.78f, 1.0f);
-        const unsigned char alpha = (unsigned char)FRandRange(0.35f, 0.9f);
+        // `v` is a colour MULTIPLIER and `alpha` is a 0..255 byte. Both used to be
+        // declared `unsigned char` and assigned the raw float, which truncates
+        // any value below 1.0 to ZERO - so `base * v` was black and the alpha was
+        // 0, i.e. every weather particle was invisible. Snow has never rendered.
+        const float v = FRandRange(0.78f, 1.0f);
+        const unsigned char alpha =
+            (unsigned char)(FRandRange(0.35f, 0.9f) * 255.0f);
         p->colorStart = {(unsigned char)(base.r * v), (unsigned char)(base.g * v),
                          (unsigned char)(base.b * v), alpha};
         p->colorEnd   = {p->colorStart.r, p->colorStart.g, p->colorStart.b, 0};

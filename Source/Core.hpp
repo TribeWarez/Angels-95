@@ -376,6 +376,30 @@ static bool g_levelFogCaptured = false;
 //      upward-facing surface, which also settles a mid-air spawn without the
 //      per-frame clamp's 1-unit limit.
 // Only call this AFTER the world's collision volumes are built.
+// Is there a solid ABOVE this point, i.e. is the camera under a roof?
+//
+// Weather is an OUTDOOR effect: the hall, the corridors, the trenches, the boiler
+// room, the control hut and the dock canopy are all roofed, and snow falling
+// through a ceiling reads as a bug rather than atmosphere. One column test per
+// frame (not per particle): anything solid whose AABB contains the camera's x/z
+// and starts above the eye, within the weather's spawn height, counts.
+//
+// Collision volumes only - the models and brushes are the same data the player
+// collides with, so an author cannot get snow through geometry the player can
+// stand under.
+static bool SkyBlockedAbove(const Vector3& pos, float upTo) {
+    for (const auto& cv : OzoneLoader::Instance().GetCollisionVolumes()) {
+        if (cv.isHeightmap) continue;
+        const auto& b = cv.aabb;
+        if (pos.x < b.min.x || pos.x > b.max.x) continue;
+        if (pos.z < b.min.z || pos.z > b.max.z) continue;
+        // A ceiling: it starts above the eye (a floor under our feet does not
+        // count) and within the height the weather spawns from.
+        if (b.min.y > pos.y + 0.5f && b.min.y < pos.y + upTo) return true;
+    }
+    return false;
+}
+
 static bool SnapCameraFeetToGround(Camera3D& cam) {
     auto& loader = OzoneLoader::Instance();
     const float eye = PLAYER_EYE_HEIGHT;
@@ -2496,8 +2520,12 @@ if (inSkyZone)
         if (ParticlesEnabled && oz::diag::PerfOn("particles") &&
             !oz::diag::Bench().freezeSim) {
             OZ_PROFILE_SCOPE("world.weather");
-            OzParticleSimulationManager::Instance().UpdateWeather(
-                GetFrameTime(), AngelTechData.MainCamera.position);
+            // Outdoor-only: stop EMITTING under a roof. Flakes already in the air
+            // finish their fall (they retire on lifetime), so stepping into the
+            // hall does not snap the field off mid-snowfall.
+            if (!SkyBlockedAbove(AngelTechData.MainCamera.position, 32.0f))
+                OzParticleSimulationManager::Instance().UpdateWeather(
+                    GetFrameTime(), AngelTechData.MainCamera.position);
         }
 
         // Draw pawns / entity billboards exactly once per frame (kept out of

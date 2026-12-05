@@ -160,6 +160,20 @@ is the reference, and these are the constraints it is built to.
 - **A pickup on top of a prop needs a way up.** `rifle_01` sat at z 3.2 on the 3-high centre machine
   since the world was authored: the walk-up limit is 1.0 and a jump only rises 2.25, so no approach
   from the floor reached it. Either give the prop a stair or put the pickup where it can be taken.
+- **Northwind_Refinery is a NIGHT level, and four things have to agree.** `levelinfo`'s first
+  sky path is the **cap** and the second is the **sides** (`Skybox::Draw(capTex, sideTex)`); this
+  world is `sky_cap_dusk.png` (a 64x64 gradient with a moon glow) over `sky_darknight.png`. Using
+  the panorama for both, as the noon setup did, stretches it over the top face and shows as dark
+  slabs when you look up. The sky zone's `skyzone_northwind_sky.ozls` carries the same fog colour /
+  density / ambient / skybox and its `on_enter` actions re-apply them, so the two MUST be kept in
+  step - the def is what wins a frame later. Night values: fog (0.08,0.10,0.15) at 0.006, ambient
+  (0.14,0.16,0.22) instead of daylight's (0.42,0.46,0.55), the moon directional dimmed 0.9 -> 0.45
+  and cooled, the fill 0.35 -> 0.12. The warm point lights (yard lamps, hall lamps, the furnace)
+  are the light source now, which is what makes it read as a plant at night rather than a dark day.
+- **The snowfall is `particles 1 150 2 240 244 255 0.6 0.2`** and it was invisible until the
+  `FRandRange` truncation above was fixed - at density 110 the flakes also had to compete with a
+  white-on-white noon palette. It only EMITS outdoors (`SkyBlockedAbove`), so the roofed hall is
+  clear while the four yards snow.
 - **Modelled props are `Mesh.Static <path> x y z yaw [scale=N]`, and they have NO collision.** The
   Christmas pack lives with the world that dresses itself,
   `GameData/Worlds/Northwind_Refinery/Models/xmas/` - FBX plus its PNGs in ONE folder, because
