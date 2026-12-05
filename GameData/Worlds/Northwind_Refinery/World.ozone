@@ -515,14 +515,16 @@ add cyl -74 -60 18 3.5 3.5 18 16 0 2
 # ============================================================================
 # Lights
 # ============================================================================
-# Moonlight from the north-west: COOL and much dimmer than daylight. The warm
+# Moonlight from the north-west: COOL and FAR dimmer than daylight. The warm
 # point lights (yard lamps, hall lamps, the furnace glow) carry the scene now, so
-# the moon only shapes the snow and rims the roofs.
-# moonlight from the north-west. The authored point is where the source IS - a
-# positive z is what makes it light the ground.
-light directional -60 40 70 130 150 200 0.45
+# the moon only shapes the snow and rims the roofs. Measured: at 0.45 the snow
+# yard read as an overcast DAY - the snow albedo is near white, so a moonlight
+# term that would be "dim" on a dark texture still lands at midday on this map.
+# Keep it at 0.20 and let the lamps do the work. The authored point is where the
+# source IS - a positive z is what makes it light the ground.
+light directional -60 40 70 130 150 200 0.20
 # A very weak cold bounce from the opposite side so shadowed faces are not black.
-light directional 70 -50 45 80 95 140 0.12
+light directional 70 -50 45 80 95 140 0.05
 # Yard lamps (poles at 9, so nothing is buried in a wall).
 light point -40 60 9 255 200 140 0.7 26 effect=4
 light point 40 110 9 255 200 140 0.6 26 effect=4
@@ -556,7 +558,17 @@ zone reverb -30 -30 0 30 30 14 1 name=northwind_hall
 # (its `fog_color`/`fog_density`/`ambient_light`/`skybox` fields and the on_enter
 # actions) - that def is what actually applies them on zone enter, so the two
 # must agree or the levelinfo values get overwritten a frame later.
-levelinfo 7 8 3 0 15 30 0 GameData/Tex/Global/Sky/sky_cap_dusk.png GameData/Tex/Global/Sky/sky_darknight.png gametype=deathmatch
+#
+# BOTH sky paths are the SAME panorama on purpose. The first path is the CAP
+# (the horizontal quad overhead) and the second the four SIDE walls; the cap has
+# to agree with the walls at the seam, and `Sky.fs` derives BOTH texcoord axes
+# from the view ray (U from azimuth, V from elevation) on every face, so feeding
+# the panorama in for both is continuous by construction. Do NOT pair a
+# `sky_cap_*` texture with an unrelated panorama: `sky_cap_dusk.png` is the
+# zenith colour of `sky_grad_dusk.png` and is authored against IT
+# (tools/gen_sky_textures.ps1), so mixing it with this one paints a hard-edged
+# purple diamond overhead - which is exactly what b141 shipped.
+levelinfo 7 8 3 0 15 30 0 GameData/Tex/Global/Sky/sky_night.png GameData/Tex/Global/Sky/sky_night.png gametype=deathmatch
 # Snowfall: type 1 = snow, density 150, speed 2, near-white flakes, slight drift.
 # It read as invisible against the old noon palette (white on white); against a
 # dark sky the same field is obvious, so the density is only modestly raised.

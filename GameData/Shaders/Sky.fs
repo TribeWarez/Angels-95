@@ -97,7 +97,31 @@ void main()
     vec3 dirW = toFrag / max(dist, 0.0001);
 
     float elevV = clamp(dirW.y * 0.5 + 0.5, 0.0, 1.0);
-    vec4 sky = texture(texture0, vec2(fragTexCoord.x, elevV)) * colDiffuse;
+
+    // U COMES FROM AZIMUTH, for exactly the same reason V comes from elevation.
+    //
+    // It used to be `fragTexCoord.x`, i.e. each quad stretched the ENTIRE image
+    // across itself. That repeats the panorama on all four walls (a painted sun
+    // or a distinctive cloud mass appeared four times around the player) and
+    // smears it radially over the cap, so a star field read as arcs converging
+    // on the zenith - the "messy sky" of every outdoor screenshot. Azimuth is a
+    // property of the ray, so the six faces agree in U as well as V, the panorama
+    // wraps as a real 360-degree sky dome, and the cap/wall seam disappears.
+    // The generated gradients are horizontally periodic with integer harmonics
+    // (tools/gen_sky_textures.ps1), so wrapping U is seamless for them too.
+    float azimU = (fabs(dirW.x) + fabs(dirW.z) > 1e-6)
+                      ? atan(dirW.x, dirW.z) * 0.15915494 + 0.5
+                      : 0.5;   // atan(0,0) is undefined at the poles
+
+    // Equirectangular data pinches at the pole: every column converges on one
+    // point, so cloud or star detail that differs between them becomes a hard
+    // starburst exactly where the player looks when they look straight up. Fade
+    // the sampled column toward a single one as the ray approaches the zenith;
+    // the pole then reads as the smooth disc a sky dome gives.
+    float poleFade = smoothstep(0.80, 0.995, dirW.y);
+    float u = mix(azimU, 0.5, poleFade);
+
+    vec4 sky = texture(texture0, vec2(u, elevV)) * colDiffuse;
 
     // Term 1: the world's own fog, at this fragment, on the same curve the
     // geometry around it uses. This is the half that guarantees the seam closes.

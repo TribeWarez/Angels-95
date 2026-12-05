@@ -904,6 +904,33 @@ static void test_skybox_has_one_implementation() {
           "renders unfogged");
 }
 
+static void test_sky_samples_by_view_direction() {
+    const std::string sky = ReadFile("GameData/Shaders/Sky.fs");
+    if (sky.empty()) {
+        printf("  SKIP  sky UV mapping (Sky.fs not found from cwd)\n");
+        return;
+    }
+    const std::string code = StripLineComments(sky);
+
+    // U must come from the view ray's azimuth, like V comes from its elevation.
+    // Taking U from the quad's texcoord stretches the whole panorama across EACH
+    // wall and over the cap: an authored sun/cloud mass repeats on all four walls
+    // and a star field smears into arcs converging overhead. Both read as "the
+    // sky is messy", and both are invisible to a compile.
+    check(code.find("fragTexCoord.x") == std::string::npos,
+          "Sky.fs does not sample U from the quad's texcoord - that repeats the "
+          "panorama on every wall and stretches it over the cap");
+    check(code.find("atan(") != std::string::npos,
+          "Sky.fs derives U from azimuth (atan) so all six faces agree");
+    // Equirectangular data pinches at the pole; without a fade the zenith is a
+    // starburst, which is exactly where a player looks when they look up.
+    check(code.find("smoothstep(") != std::string::npos,
+          "Sky.fs fades the sampled column near the zenith - the pole is a "
+          "singularity, not a smooth disc");
+    check(code.find("fabs(dirW.x)") != std::string::npos,
+          "Sky.fs guards atan(0,0) at the poles - it is undefined in GLSL");
+}
+
 static void test_shader_bit_parity() {
     struct Pair { const char* sfName; uint32_t bit; };
     // Every flag the shader gives a #define to. The shader does not need all 28:
@@ -1966,6 +1993,7 @@ int main() {
     test_lighting_model_parity();
     test_fog_curve_parity();
     test_skybox_has_one_implementation();
+    test_sky_samples_by_view_direction();
     test_full_bright_is_not_batched();
     test_glow_halo_pass_is_wired();
     test_no_zone_pvs_culling();

@@ -7,21 +7,29 @@
 // levelinfo values survive for one frame and are then overwritten (or the other
 // way round on exit).
 //
+// SKY: the same `sky_night.png` panorama is used for the cap and the sides in
+// World.ozone. `Sky.fs` takes the sampled V from the view ray's elevation on
+// every face, so one image is continuous across the cap/wall seam. The
+// `sky_cap_*` textures are NOT generic zeniths: `sky_cap_dusk.png` is the
+// zenith colour of `sky_grad_dusk.png` only (tools/gen_sky_textures.ps1), and
+// pairing it with this panorama is what painted a purple diamond overhead.
+//
 // Fog is cold night haze: a deep blue-grey at 0.006, roughly 26% at 50 units and
 // 55% at 100, so the far yard walls dissolve into the dark while the warm lamp
-// pools and the furnace glow still read. Ambient is a dim blue (0.14,0.16,0.22)
-// rather than daylight's (0.42,0.46,0.55): the point lights are the light source
-// now, and a bright ambient flattens them out.
+// pools and the furnace glow still read. Ambient is a dim blue (0.10,0.12,0.20)
+// rather than daylight's (0.42,0.46,0.55): the ambient term is 0.33x the
+// albedo in LitFog, and snow is near-white, so anything above ~0.2 turns the
+// yard back into an overcast day.
 entity "northwind_sky" : skyzone {
     fog_color = (0.08, 0.10, 0.15)
     fog_density = 0.006
-    ambient_light = (0.14, 0.16, 0.22)
-    skybox = "GameData/Tex/Global/Sky/sky_cap_dusk.png"
+    ambient_light = (0.10, 0.12, 0.20)
+    skybox = "GameData/Tex/Global/Sky/sky_night.png"
     actions {
         on_enter {
             set_fog 0.08 0.10 0.15 0.006
-            set_ambient 0.14 0.16 0.22
-            set_skybox "GameData/Tex/Global/Sky/sky_cap_dusk.png"
+            set_ambient 0.10 0.12 0.20
+            set_skybox "GameData/Tex/Global/Sky/sky_night.png"
             say "Northwind Refinery - the stacks are still warm"
         }
         on_exit {

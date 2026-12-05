@@ -171,6 +171,16 @@ public:
             Color fallback;
         };
         const float D = kSkyboxDist;
+        // WHICH TEXTURE THE CAP USES IS A CONTENT DECISION, AND A LOAD-BEARING ONE.
+        //
+        // Sky.fs derives the sampled V from the view ray's ELEVATION on every
+        // face, not from each quad's texcoords, so a cap drawn with the SAME
+        // panorama as the walls is continuous at the seam by construction. The
+        // `sky_cap_*` assets are NOT generic zeniths: `sky_cap_dusk.png` is the
+        // zenith colour of `sky_grad_dusk.png` and only matches that gradient
+        // (tools/gen_sky_textures.ps1). Pairing a cap with an unrelated panorama
+        // paints a hard-edged coloured diamond overhead - that is what a b141
+        // Northwind build shipped, and it is why the two paths exist separately.
         const Face faces[6] = {
             // 0 top     at y=+D, normal -Y (faces down)
             { 0, {  0.0f,  D, 0.0f }, 180.0f, 0.0f,   0.0f, true,  { 80, 120, 200, 255 } },

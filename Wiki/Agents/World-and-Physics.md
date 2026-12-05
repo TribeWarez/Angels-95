@@ -161,15 +161,24 @@ is the reference, and these are the constraints it is built to.
   since the world was authored: the walk-up limit is 1.0 and a jump only rises 2.25, so no approach
   from the floor reached it. Either give the prop a stair or put the pickup where it can be taken.
 - **Northwind_Refinery is a NIGHT level, and four things have to agree.** `levelinfo`'s first
-  sky path is the **cap** and the second is the **sides** (`Skybox::Draw(capTex, sideTex)`); this
-  world is `sky_cap_dusk.png` (a 64x64 gradient with a moon glow) over `sky_darknight.png`. Using
-  the panorama for both, as the noon setup did, stretches it over the top face and shows as dark
-  slabs when you look up. The sky zone's `skyzone_northwind_sky.ozls` carries the same fog colour /
-  density / ambient / skybox and its `on_enter` actions re-apply them, so the two MUST be kept in
-  step - the def is what wins a frame later. Night values: fog (0.08,0.10,0.15) at 0.006, ambient
-  (0.14,0.16,0.22) instead of daylight's (0.42,0.46,0.55), the moon directional dimmed 0.9 -> 0.45
-  and cooled, the fill 0.35 -> 0.12. The warm point lights (yard lamps, hall lamps, the furnace)
-  are the light source now, which is what makes it read as a plant at night rather than a dark day.
+  sky path is the **cap** and the second is the **sides** (`Skybox::Draw(capTex, sideTex)`).
+  `Sky.fs` takes the sampled V from the view ray's **elevation on every face**, so handing the
+  SAME panorama in for both is continuous at the cap/wall seam; that is what this world does
+  (`sky_night.png` twice). The `sky_cap_*` textures are **not** generic zeniths -
+  `sky_cap_dusk.png` is the zenith colour of `sky_grad_dusk.png` and is authored against IT
+  (`tools/gen_sky_textures.ps1`), so pairing it with a panorama paints a hard-edged purple diamond
+  overhead. b141 shipped exactly that pairing; do not reintroduce it. The sky zone's
+  `skyzone_northwind_sky.ozls` carries the same fog colour / density / ambient / skybox and its
+  `on_enter` actions re-apply them, so the two MUST be kept in step - the def is what wins a frame
+  later. Night values: fog (0.08,0.10,0.15) at 0.006, ambient (0.10,0.12,0.20) instead of
+  daylight's (0.42,0.46,0.55), the moon directional dimmed 0.9 -> 0.20 and cooled, the fill
+  0.35 -> 0.05. The warm point lights (yard lamps, hall lamps, the furnace) are the light source
+  now, which is what makes it read as a plant at night rather than a dark day.
+  **The moon value is the one that decides whether the map reads as night, because snow is
+  near-white**: at 0.45 the yard is an overcast day no matter how dim the ambient is - verified by
+  zeroing both directionals (the scene drops to a blue-grey dusk) and then by re-running at 0.20.
+  LitFog's ambient term is only `ambient * 0.33 * albedo`, so ambient alone cannot brighten a dark
+  level and cannot darken a lit one; the directional and point lights are the whole story.
 - **The snowfall is `particles 1 150 2 240 244 255 0.6 0.2`** and it was invisible until the
   `FRandRange` truncation above was fixed - at density 110 the flakes also had to compete with a
   white-on-white noon palette. It only EMITS outdoors (`SkyBlockedAbove`), so the roofed hall is
