@@ -1011,7 +1011,7 @@ static int test_particle_burst() {
     // Over-requesting beyond the cap must not over-allocate the pool.
     sim.Burst({0, 0, 0}, {0, 1, 0}, 99999, 5.0f, 30.0f,
               {255, 255, 255, 255}, {0, 0, 0, 0}, 0.1f, 0.1f, 0.2f);
-    CHECK(sim.LiveCount() <= 4096);
+    CHECK(sim.LiveCount() <= OzParticleSimulationManager::PoolCap());
 
     // Retire everything.
     sim.Update(10.0f);
@@ -1052,7 +1052,7 @@ static int test_weather_spawns_and_recycles() {
     }
     const int capped = sim.LiveCount();
     CHECK(capped > 0);
-    CHECK(capped <= 1200);
+    CHECK(capped <= OzParticleSimulationManager::WeatherCap());
 
     // The accounting bug this pins: Update() is the only place particles age
     // out, so if it does not decrement the weather counter, `live` ratchets to
@@ -1066,7 +1066,7 @@ static int test_weather_spawns_and_recycles() {
     }
     CHECK(sim.LiveCount() > 0);
     // Still bounded after a long run (i.e. not accumulating without limit).
-    CHECK(sim.LiveCount() <= 1200);
+    CHECK(sim.LiveCount() <= OzParticleSimulationManager::WeatherCap());
     CHECK(sim.LiveCount() != afterLongRun || afterLongRun > 0);
 
     // A world that authors no weather must retire the previous world's field.
@@ -1079,7 +1079,7 @@ static int test_weather_spawns_and_recycles() {
     CHECK(sim.LiveCount() > 0);
     sim.ConfigureWeather(2, 100.0f, 1.0f, 255, 255, 255, 0, 0);
     const int afterSwitch = sim.LiveCount();
-    CHECK(afterSwitch <= 1200);
+    CHECK(afterSwitch <= OzParticleSimulationManager::WeatherCap());
 
     sim.Clear();
     sim.ClearWeather();

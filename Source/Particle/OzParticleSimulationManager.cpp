@@ -534,9 +534,11 @@ void OzParticleSimulationManager::UpdateWeather(float dt, Vector3 camPos) {
     if (count <= 0) return;
 
     // A box that follows the camera, so the field always surrounds the player
-    // without being authored per-level.
+    // without being authored per-level. The height is shared with the roof test
+    // in Core.hpp (kWeatherSpawnUp); bottom is the retire line below the eye.
     const float half = 26.0f;
-    const float top = 20.0f, bottom = -14.0f;
+    const float top = oz::particles::kWeatherSpawnUp;
+    const float bottom = -oz::particles::kWeatherSpawnDown;
     const float spd = m_weather.speed;
     Texture2D tex = DefaultTexture();
     const Color base = m_weather.color;
@@ -571,7 +573,12 @@ void OzParticleSimulationManager::UpdateWeather(float dt, Vector3 camPos) {
                 vz = m_weather.windZ + (FRand() - 0.5f) * 1.8f;
                 vy = -2.2f * spd;
                 grav = 0.0f;
-                life = 9.0f + FRand() * 3.0f;
+                // Long enough to cross the whole box: spawn is kWeatherSpawnUp
+                // (36) above the eye and the retire line 14 below, so at snow's
+                // ~4.4 u/s a flake needs ~11 s just to reach the ground. A 9-12 s
+                // lifetime retired them mid-air and the field only ever filled
+                // the top of the box.
+                life = 18.0f + FRand() * 5.0f;
                 szStart = 0.26f; szEnd = 0.18f;
             } break;
         }

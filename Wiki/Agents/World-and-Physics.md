@@ -182,10 +182,16 @@ is the reference, and these are the constraints it is built to.
   zeroing both directionals (the scene drops to a blue-grey dusk) and then by re-running at 0.20.
   LitFog's ambient term is only `ambient * 0.33 * albedo`, so ambient alone cannot brighten a dark
   level and cannot darken a lit one; the directional and point lights are the whole story.
-- **The snowfall is `particles 1 150 2 240 244 255 0.6 0.2`** and it was invisible until the
+- **The snowfall is `particles 1 450 2 240 244 255 0.6 0.2`** and it was invisible until the
   `FRandRange` truncation above was fixed - at density 110 the flakes also had to compete with a
-  white-on-white noon palette. It only EMITS outdoors (`SkyBlockedAbove`), so the roofed hall is
-  clear while the four yards snow.
+  white-on-white noon palette. Density is SPAWNS PER SECOND, and the live field is capped by the
+  particle manager's weather share (`MAX_WEATHER_PARTICLES`, 3000), so 450 saturates the box; the
+  old 1200 cap was already reached at 150 and made every number above it a no-op. The spawn box
+  follows the camera and is `oz::particles::kWeatherSpawnUp` (36) above the eye and 14 below;
+  snow's lifetime (18-23 s) covers that whole fall (50 units at ~4.4 u/s is ~11 s), otherwise the
+  flakes retire mid-air and only the top of the box ever has snow. It only EMITS outdoors
+  (`SkyBlockedAbove`), and the roof test uses the SAME `kWeatherSpawnUp` constant - a taller spawn
+  box with a fixed 32-unit test window lets snow fall through a high roof.
 - **Modelled props are `Mesh.Static <path> x y z yaw [scale=N]`, and they have NO collision.** The
   Christmas pack lives with the world that dresses itself,
   `GameData/Worlds/Northwind_Refinery/Models/xmas/` - FBX plus its PNGs in ONE folder, because

@@ -2547,10 +2547,13 @@ if (inSkyZone)
         if (ParticlesEnabled && oz::diag::PerfOn("particles") &&
             !oz::diag::Bench().freezeSim) {
             OZ_PROFILE_SCOPE("world.weather");
-            // Outdoor-only: stop EMITTING under a roof. Flakes already in the air
-            // finish their fall (they retire on lifetime), so stepping into the
-            // hall does not snap the field off mid-snowfall.
-            if (!SkyBlockedAbove(AngelTechData.MainCamera.position, 32.0f))
+            // Outdoor-only: stop EMITTING under a roof. The window is the weather
+            // spawn height, so a roof above the old 32 was outside it and snow
+            // fell through. It comes from the particle manager rather than a
+            // second number here - the two drifting apart is invisible until
+            // someone builds a high roof.
+            if (!SkyBlockedAbove(AngelTechData.MainCamera.position,
+                                 oz::particles::kWeatherSpawnUp + 2.0f))
                 OzParticleSimulationManager::Instance().UpdateWeather(
                     GetFrameTime(), AngelTechData.MainCamera.position);
         }

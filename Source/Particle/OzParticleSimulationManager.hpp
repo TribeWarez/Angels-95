@@ -9,6 +9,13 @@
 namespace oz {
 namespace particles {
 
+// The weather box follows the camera: flakes spawn `kWeatherSpawnUp` above the
+// eye and rise from `kWeatherSpawnDown` below it for the rising types. Exposed
+// because the OUTDOOR-ONLY roof test in Core.hpp has to use the same ceiling -
+// a taller spawn box than the test's window lets snow fall through a high roof.
+inline constexpr float kWeatherSpawnUp   = 36.0f;
+inline constexpr float kWeatherSpawnDown = 14.0f;
+
 // The ONE definition of an emission cone, shared by OZONE `ParticleEmitter`
 // nodes and gameplay Burst() calls.
 //
@@ -155,6 +162,12 @@ public:
 
     int LiveCount() const { return m_live; }
 
+    // The weather share of the pool. Public so tests (and the level's own
+    // density choice) can state the cap by name instead of hardcoding a number
+    // that moves with the pool size.
+    static constexpr int WeatherCap() { return MAX_WEATHER_PARTICLES; }
+    static constexpr int PoolCap() { return MAX_PARTICLES; }
+
     // Per-source accounting. One pool is shared by three sources with THREE
     // different claims on it, so "how many particles" alone cannot answer
     // "is the ambient field starving combat feedback?".
@@ -203,7 +216,7 @@ private:
         bool gameplay = false;
     };
 
-    static constexpr int MAX_PARTICLES = 4096;
+    static constexpr int MAX_PARTICLES = 8192;
 
     // Pool share-out. Three sources contend for ONE pool and they do not have
     // equal claim on it:
@@ -223,7 +236,11 @@ private:
     // The reserve is a hard floor for bursts and doubles as the ceiling for
     // weather (MAX_WEATHER_PARTICLES) plus everything else for emitters.
     static constexpr int kGameplayReserve = 512;
-    static constexpr int MAX_WEATHER_PARTICLES = 1200;
+    // Raised from 1200 with the taller snow box: the field is a fixed volume
+    // around the camera, so a higher ceiling with the old cap only made the
+    // flakes thinner. The pool doubled at the same time (MAX_PARTICLES 8192) so
+    // the EMITTER share did not shrink to pay for it.
+    static constexpr int MAX_WEATHER_PARTICLES = 3000;
     static constexpr int kEmitterMax = MAX_PARTICLES - kGameplayReserve - MAX_WEATHER_PARTICLES;
 
     // Which source is claiming a slot. The claim sets the particle's tags AND

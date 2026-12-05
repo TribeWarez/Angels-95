@@ -572,10 +572,14 @@ zone reverb -30 -30 0 30 30 14 1 name=northwind_hall
 # artist put it - both paint a hard-edged patch overhead that does not match the
 # sides (b141 shipped the first, b143 the second).
 levelinfo 7 8 3 0 15 30 0 GameData/Tex/Global/Sky/sky_grad_night.png GameData/Tex/Global/Sky/sky_grad_night.png gametype=deathmatch
-# Snowfall: type 1 = snow, density 150, speed 2, near-white flakes, slight drift.
-# It read as invisible against the old noon palette (white on white); against a
-# dark sky the same field is obvious, so the density is only modestly raised.
-particles 1 177 2 240 244 255 0.6 0.2
+# Snowfall: type 1 = snow, density 450, speed 2, near-white flakes, slight drift.
+# Density is spawns per second and the live field is bounded by the particle
+# manager's weather cap (3000), so the box is full at this value. It read as
+# invisible against the old noon palette (white on white); against the dark sky
+# the same field is obvious. The b150 pass raised the cap, the spawn ceiling (36
+# above the eye) and the flake lifetime so the whole column is populated instead
+# of just the top of it.
+particles 1 450 2 240 244 255 0.6 0.2
 
 # ============================================================================
 # Player starts - two per yard, each facing into its own space
