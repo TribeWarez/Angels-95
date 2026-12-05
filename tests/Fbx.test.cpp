@@ -161,12 +161,62 @@ static int test_rejects_non_fbx() {
     PASS(); return 0; END_TEST();
 }
 
+static int test_uv_origin_is_flipped() {
+    TEST("FBX V is flipped to raylib's top-left origin (the atlas quadrants land right)");
+    oz::fbx::MeshData md;
+    std::string err;
+    if (!oz::fbx::Load(kTree, md, &err)) { fprintf(stdout, "FAIL: %s\n", err.c_str()); return 1; }
+
+    // The shipped atlas is 4 quadrants: bark top-left, bough sprite with alpha
+    // top-right, a dark sheet bottom-left, red/green bauble fields bottom-right.
+    // raylib samples with V=0 at the TOP; FBX stores V=0 at the BOTTOM. Without
+    // the flip the bough sprite (v 0.5..1 in FBX) lands on the red baubles
+    // (v 0..0.5 in the image) and the whole tree renders red - which is exactly
+    // what shipped in b137. This asserts the quadrant mapping, not a raw number.
+    struct Acc { double u = 0, v = 0; int n = 0; };
+    auto meanUv = [&](const char* material) {
+        Acc a;
+        for (const auto& g : md.groups) {
+            if (g.material < 0 || (size_t)g.material >= md.materials.size()) continue;
+            if (md.materials[(size_t)g.material].name != material) continue;
+            for (uint32_t i = 0; i < g.count; i++) {
+                const size_t v = (size_t)g.first + i;
+                a.u += md.uvs[v * 2];
+                a.v += md.uvs[v * 2 + 1];
+                a.n++;
+            }
+        }
+        if (a.n) { a.u /= a.n; a.v /= a.n; }
+        return a;
+    };
+
+    const Acc bark = meanUv("treebark");
+    const Acc bough = meanUv("leaves");
+    if (!bark.n || !bough.n) { printf("FAIL: expected treebark + leaves groups\n"); return 1; }
+
+    // Bark is the atlas's TOP-LEFT quadrant.
+    if (bark.u > 0.5 || bark.v > 0.5) {
+        printf("FAIL: bark mean uv (%.2f,%.2f), expected top-left (u<0.5, v<0.5)\n",
+               bark.u, bark.v);
+        return 1;
+    }
+    // The bough sprite is TOP-RIGHT: same V half, other U half. A missing V flip
+    // moves it to the red field, which shares its U half but not its V half.
+    if (bough.u < 0.5 || bough.v > 0.5) {
+        printf("FAIL: bough mean uv (%.2f,%.2f), expected top-right (u>0.5, v<0.5)\n",
+               bough.u, bough.v);
+        return 1;
+    }
+    PASS(); return 0; END_TEST();
+}
+
 int main() {
     fprintf(stdout, "=== FBX import tests ===\n");
     int failures = 0;
     failures += test_tree_imports_geometry_and_uvs();
     failures += test_tree_transform_and_units();
     failures += test_tree_material_groups();
+    failures += test_uv_origin_is_flipped();
     failures += test_rigged_fbx_imports_bind_pose();
     failures += test_rejects_non_fbx();
     fprintf(stdout, "\n%d/%d passed, %d failed\n", tests_passed, tests_total, failures);

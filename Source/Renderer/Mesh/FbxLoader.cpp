@@ -660,7 +660,13 @@ bool LoadFromMemory(const uint8_t* data, size_t size, const std::string& baseDir
                     }
                     if (ui * 2 + 1 < uv->size()) {
                         outUv[0] = (float)(*uv)[ui * 2];
-                        outUv[1] = (float)(*uv)[ui * 2 + 1];
+                        // FBX (and every DCC that exports it) puts V=0 at the
+                        // BOTTOM of the texture; raylib samples with V=0 at the
+                        // TOP. Without this flip every material samples the
+                        // mirrored row - for the Christmas tree the bough sprite
+                        // (top-right quadrant) landed on the red bauble field
+                        // (bottom-right), so the whole tree came out red.
+                        outUv[1] = 1.0f - (float)(*uv)[ui * 2 + 1];
                     }
                 }
             };
