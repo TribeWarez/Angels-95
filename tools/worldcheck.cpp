@@ -1053,7 +1053,7 @@ int main(int argc, char** argv) {
         if (p.args.size() < 4) { err("Mesh entity has too few args"); continue; }
         float x, y, z;
         meshPos(p, x, y, z);
-        float scale = p.args.size() >= 5 ? p.args[4] : 1.0f;
+        float scale = (p.args.size() >= 5) ? p.args[4] : p.meshScale;
         auto it = models.find(p.meshPath);
         if (it != models.end()) {
             // NOTE: model-local axes are NOT reliably Z-up. Blender-exported
