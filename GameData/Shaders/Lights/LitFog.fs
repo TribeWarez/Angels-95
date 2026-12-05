@@ -255,7 +255,12 @@ void main()
         baseColor.rgb = mix(baseColor.rgb, baseColor.rgb * detailColor.rgb, DetailBlend);
     }
 
-    vec3 normal = applyNormalMap(normalize(fragNormal), fragTexCoord);
+    vec3 N = normalize(fragNormal);
+    // Back faces exist: cut-out foliage cards are drawn with culling OFF, and
+    // their normals describe the front only. Without this flip the reverse side
+    // is lit as if it faced away from every light and renders black.
+    if (!gl_FrontFacing) N = -N;
+    vec3 normal = applyNormalMap(N, fragTexCoord);
     vec3 viewDir = normalize(viewPos - fragPosition);
     vec3 lightAccum = vec3(0.0);
     vec3 specAccum = vec3(0.0);

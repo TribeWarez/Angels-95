@@ -49,6 +49,12 @@ struct MeshMaterial {
     // Alpha cutout against the diffuse map: 0 = opaque (the default for every
     // existing material), 0.5 for a texel atlas with transparent gaps.
     float alphaCutoff = 0.0f;
+    // Draw with back-face culling OFF. Cut-out cards (tree branches, bulbs,
+    // banners) have no back geometry, so a one-sided draw hides them from half
+    // the world. The CPU toggle is per draw, not per material upload: raylib's
+    // Material has no culling field, and the shader flips the normal on a back
+    // face (gl_FrontFacing) so the reverse side is lit, not black.
+    bool doubleSided = false;
     bool Valid() const { return diffuse.id > 0 || normal.id > 0 || emissive.id > 0; }
 };
 

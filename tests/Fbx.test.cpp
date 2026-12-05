@@ -129,6 +129,21 @@ static int test_tree_material_groups() {
         fprintf(stdout, "FAIL: no lights emission material\n");
         return 1;
     }
+    // CUT-OUT MATERIALS ARE TWO-SIDED. The tree's branch cards are single
+    // planes; with back-face culling on, the tree lost half its branches when
+    // seen from the other side (reported in-game, invisible in the loader log).
+    // This pack authors no `DoubleSided` property, so the rule is: an
+    // alpha-cutout material is a card by construction and must not be culled.
+    // The bark is opaque and closed, and stays culled - two-sided-everything
+    // would double the overdraw of the trunk for nothing.
+    int cutouts = 0, twoSided = 0;
+    for (const auto& m : md.materials) {
+        if (m.alphaCutoff > 0.0f) { cutouts++; CHECK(m.doubleSided); }
+        if (m.doubleSided) twoSided++;
+    }
+    CHECK(cutouts > 0);
+    CHECK(twoSided == cutouts);
+    CHECK(twoSided < (int)md.materials.size());
     PASS(); return 0; END_TEST();
 }
 

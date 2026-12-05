@@ -52,6 +52,12 @@ struct Material {
     // for the bulb quads and the leaf cards, which is FBX's "use the alpha
     // channel" idiom: without a cutout the bulbs draw as solid red rectangles.
     float alphaCutoff = 0.0f;
+    // Draw with back-face culling OFF. A cut-out card is ONE plane with no back
+    // geometry, so culling removes it from half the world: the Christmas tree's
+    // branches vanished when viewed from the other side. Set from the file's
+    // own `DoubleSided` property when it declares one, and implied by
+    // alphaCutoff because every shipped cut-out card is foliage.
+    bool doubleSided = false;
 };
 
 // A contiguous run of indices that all use one material.

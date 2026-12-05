@@ -297,7 +297,12 @@ void main()
 
     float alpha = baseColor.a * uAlpha;
 
-    vec3 normal = applyNormalMap(normalize(fragNormal), uv);
+    vec3 N = normalize(fragNormal);
+    // Two-sided brush draws (alpha-blended cards, a masked brush) do not cull,
+    // so a back face must use the flipped normal or it is lit as if it faced
+    // away from every light. Matches LitFog.fs.
+    if (!gl_FrontFacing) N = -N;
+    vec3 normal = applyNormalMap(N, uv);
     if (HasFlag(SF_NO_SMOOTH)) normal = normal;   // reserved: flat shading hook
 
     vec3 viewDir = normalize(viewPos - fragPosition);

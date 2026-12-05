@@ -370,6 +370,7 @@ bool LoadFromMemory(const uint8_t* data, size_t size, const std::string& baseDir
     std::vector<Geom> geoms;
     std::unordered_map<int64_t, Model> models;
     std::unordered_map<int64_t, std::string> materialName;
+    std::unordered_map<int64_t, bool> materialTwoSided;
     std::unordered_map<int64_t, std::string> texturePath;   // id -> resolved
     for (const auto& obj : objects->children) {
         if (obj.props.empty()) continue;
@@ -399,6 +400,15 @@ bool LoadFromMemory(const uint8_t* data, size_t size, const std::string& baseDir
             models[id] = m;
         } else if (obj.name == "Material") {
             materialName[id] = name;
+            // Two-sided flag, when the file states one. FBX spells it
+            // `DoubleSided` (a bool property in Properties70); a few exporters
+            // use `TwoSided`. A material that does not declare it is still
+            // treated as two-sided when it is alpha-cutout - see materialFor.
+            std::vector<double> v;
+            const Node* p70 = obj.find("Properties70");
+            if ((prop70(p70, "DoubleSided", v) || prop70(p70, "TwoSided", v)) &&
+                !v.empty() && v[0] != 0.0)
+                materialTwoSided[id] = true;
         } else if (obj.name == "Texture") {
             std::string authored;
             if (const Node* rel = obj.find("RelativeFilename"); rel && !rel->props.empty())
@@ -504,6 +514,12 @@ bool LoadFromMemory(const uint8_t* data, size_t size, const std::string& baseDir
             // FBX's TransparencyFactor means "the diffuse alpha is a mask".
             if (tit->second.transparent) m.alphaCutoff = 0.5f;
         }
+        // A declared DoubleSided wins; otherwise a cut-out mask implies it,
+        // because a masked material is a foliage/decoration CARD - one plane,
+        // no back geometry - and culling it makes the object disappear from
+        // whichever side the author did not model.
+        auto ts = materialTwoSided.find(fbId);
+        m.doubleSided = (ts != materialTwoSided.end() && ts->second) || m.alphaCutoff > 0.0f;
         const int idx = (int)out.materials.size();
         out.materials.push_back(std::move(m));
         outMat[fbId] = idx;

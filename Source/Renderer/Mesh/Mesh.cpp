@@ -1,5 +1,6 @@
 #include "Mesh.hpp"
 #include "FbxLoader.hpp"
+#include "../CullState.hpp"
 #include "../../Package/PackageAssetLoader.hpp"
 #include "../../Diagnostics/FrameProfiler.hpp"
 #include "raymath.h"
@@ -257,6 +258,7 @@ bool Mesh::BuildFbxModel(const oz::fbx::MeshData& md, const std::string& baseDir
         slot.normal = norm;
         slot.emissiveScale = src.emissiveScale;
         slot.alphaCutoff = src.alphaCutoff;
+        slot.doubleSided = src.doubleSided;
         m_materialSlots[(size_t)i] = slot;
     }
 
@@ -381,6 +383,23 @@ void Mesh::ApplyMaterialMaps() {
     }
 }
 
+namespace {
+
+// Two-sided = back-face culling OFF for this draw. ScopedCullOff restores the
+// caller's state, which is ON for generated brush geometry - see
+// Renderer/CullState.hpp, where the single tracked flag lives.
+void DrawMeshCulled(const ::Mesh& mesh, const Material& mat, const Matrix& transform,
+                    bool twoSided) {
+    if (!twoSided) {
+        DrawMesh(mesh, mat, transform);
+        return;
+    }
+    oz::ScopedCullOff cullOff;
+    DrawMesh(mesh, mat, transform);
+}
+
+}  // namespace
+
 void Mesh::DrawSlotSubmesh(int index, const Matrix& transform, Shader litShader) {
     if (!m_valid || index < 0 || index >= m_model.meshCount || m_model.materialCount <= 0)
         return;
@@ -396,7 +415,9 @@ void Mesh::DrawSlotSubmesh(int index, const Matrix& transform, Shader litShader)
         mat.shader = m_baseShaders[(size_t)slot];
     }
     mat.maps[MATERIAL_MAP_DIFFUSE].color = WHITE;
-    DrawMesh(m_model.meshes[index], mat, transform);
+    const bool twoSided = (size_t)slot < m_materialSlots.size() &&
+                          m_materialSlots[(size_t)slot].doubleSided;
+    DrawMeshCulled(m_model.meshes[index], mat, transform, twoSided);
     if (litShader.id > 0) ClearMaterialGates(litShader);
 }
 
@@ -426,7 +447,12 @@ void Mesh::Draw(const MeshTransform& t, Shader litShader) {
     ApplyMaterialMaps();
     if (litShader.id > 0) BindMaterial(litShader);
 
-    DrawModelEx(m_model, t.position, {0.0f, 1.0f, 0.0f}, t.yaw, t.scale, WHITE);
+    if (m_material.doubleSided) {
+        oz::ScopedCullOff cullOff;
+        DrawModelEx(m_model, t.position, {0.0f, 1.0f, 0.0f}, t.yaw, t.scale, WHITE);
+    } else {
+        DrawModelEx(m_model, t.position, {0.0f, 1.0f, 0.0f}, t.yaw, t.scale, WHITE);
+    }
     if (litShader.id > 0) ClearMaterialGates(litShader);
 }
 
@@ -461,7 +487,10 @@ void Mesh::DrawSubmesh(int index, const MeshTransform& t, Shader litShader, Colo
     Matrix matRot   = MatrixRotateY(t.yaw * DEG2RAD);
     Matrix matTrans = MatrixTranslate(t.position.x, t.position.y, t.position.z);
     Matrix transform = MatrixMultiply(MatrixMultiply(matScale, matRot), matTrans);
-    DrawMesh(m_model.meshes[index], mat, transform);
+    const bool twoSided = (size_t)matIdx < m_materialSlots.size()
+                              ? m_materialSlots[(size_t)matIdx].doubleSided
+                              : m_material.doubleSided;
+    DrawMeshCulled(m_model.meshes[index], mat, transform, twoSided);
     if (litShader.id > 0) ClearMaterialGates(litShader);
 }
 
@@ -484,7 +513,10 @@ void Mesh::DrawSubmeshMatrix(int index, const Matrix& transform, Shader litShade
         if (tex.id > 0) mat.maps[MATERIAL_MAP_DIFFUSE].texture = tex;
     }
     mat.maps[MATERIAL_MAP_DIFFUSE].color = tint;
-    DrawMesh(m_model.meshes[index], mat, transform);
+    const bool twoSided = (size_t)matIdx < m_materialSlots.size()
+                              ? m_materialSlots[(size_t)matIdx].doubleSided
+                              : m_material.doubleSided;
+    DrawMeshCulled(m_model.meshes[index], mat, transform, twoSided);
     if (litShader.id > 0) ClearMaterialGates(litShader);
 }
 
@@ -499,7 +531,10 @@ void Mesh::DrawMatrix(const Matrix& transform, Shader litShader) {
     for (int i = 0; i < m_model.meshCount; i++) {
         int mi = m_model.meshMaterial ? m_model.meshMaterial[i] : 0;
         if (mi < 0 || mi >= m_model.materialCount) mi = 0;
-        DrawMesh(m_model.meshes[i], m_model.materials[mi], transform);
+        const bool twoSided = (size_t)mi < m_materialSlots.size()
+                                  ? m_materialSlots[(size_t)mi].doubleSided
+                                  : m_material.doubleSided;
+        DrawMeshCulled(m_model.meshes[i], m_model.materials[mi], transform, twoSided);
     }
     if (litShader.id > 0) ClearMaterialGates(litShader);
 }
