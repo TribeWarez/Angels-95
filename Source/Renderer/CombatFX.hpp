@@ -208,7 +208,15 @@ public:
         const Texture2D tex = m_glowTex[GlowIndex(element)];
         if (tex.id == 0 || size <= 0.0f) return;
         BeginBlendMode(BLEND_ADDITIVE);
+        // Additive, NOT a depth stencil: the billboard's transparent corner
+        // texels still rasterise, so with depth writes on the quad punches a
+        // square hole in every mesh drawn later in the frame. That is why the
+        // view-model and the props behind the muzzle flickered out while the
+        // flash was up. Depth TEST stays on, so a flash behind a wall is still
+        // hidden by the wall.
+        rlDisableDepthMask();
         DrawBillboard(camera, tex, pos, size, color);
+        rlEnableDepthMask();
         EndBlendMode();
     }
 
@@ -410,6 +418,7 @@ public:
         // before the muzzle flashes so an impact on the same frame covers it.
         if (!m_charges.empty()) {
             BeginBlendMode(BLEND_ADDITIVE);
+            rlDisableDepthMask();   // see the muzzle flash below
             for (const auto& c : m_charges) {
                 const float dur = c.duration > 0.0f ? c.duration : 1.0f;
                 float t = c.elapsed / dur;
@@ -431,6 +440,7 @@ public:
                     DrawCircle3D(feet, r, {1.0f, 0.0f, 0.0f}, 90.0f, ring);
                 }
             }
+            rlEnableDepthMask();
             EndBlendMode();
         }
 
@@ -438,6 +448,12 @@ public:
         // old DrawSphere read as a debug ball sitting on the muzzle every shot.
         if (!m_flashes.empty()) {
             BeginBlendMode(BLEND_ADDITIVE);
+            // NO DEPTH WRITES. The glow quad has transparent corners that still
+            // rasterise; writing depth for them occluded every mesh drawn after
+            // this pass (pawns, props, particles, the view-model), which read as
+            // "the gun goes transparent/hidden on every shot". The depth TEST
+            // stays on so a flash behind a wall is still hidden by the wall.
+            rlDisableDepthMask();
             for (const auto& f : m_flashes) {
                 float t = f.timer / f.duration;   // 1 -> 0 over the flash
                 Color c = {(unsigned char)(f.color.r > 0 ? f.color.r : 255),
@@ -450,6 +466,7 @@ public:
                                   m_muzzleAnchorValid ? m_muzzleAnchor : f.pos,
                                   0.55f + 0.35f * t, c);
             }
+            rlEnableDepthMask();
             EndBlendMode();
         }
 

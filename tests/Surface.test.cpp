@@ -1013,6 +1013,41 @@ static void test_viewmodel_muzzle_shares_transform() {
           "the client feeds the current muzzle point to CombatFX every frame");
 }
 
+// ADDITIVE PASSES MUST NOT WRITE DEPTH.
+//
+// A muzzle flash, a spell glow and the charge telegraph are billboards with
+// transparent corners, but every texel still rasterises. With depth writes on,
+// the quad punches a SQUARE hole in everything drawn later in the frame - the
+// view-model, props, pawns, particles - which reads as "the gun goes
+// transparent/hidden when I shoot". The depth TEST must stay on, so a flash
+// behind a wall is still hidden by the wall; only the WRITE is wrong.
+static void test_additive_passes_do_not_write_depth() {
+    const std::string src = ReadFile("Source/Renderer/CombatFX.hpp");
+    if (src.empty()) {
+        printf("  SKIP  additive depth-write lint (CombatFX.hpp not found from cwd)\n");
+        return;
+    }
+    const std::string code = StripLineComments(src);
+
+    const std::string begin = "BeginBlendMode(BLEND_ADDITIVE);";
+    size_t at = 0;
+    int passes = 0;
+    while ((at = code.find(begin, at)) != std::string::npos) {
+        const size_t end = code.find("EndBlendMode();", at);
+        if (end == std::string::npos) break;
+        const std::string block = code.substr(at, end - at);
+        const std::string what =
+            "additive pass #" + std::to_string(++passes) +
+            " in CombatFX disables the depth WRITE (a billboard's transparent "
+            "corners otherwise occlude every mesh drawn after it)";
+        check(block.find("rlDisableDepthMask();") != std::string::npos,
+              what.c_str());
+        at = end;
+    }
+    check(passes >= 3,
+          "every additive pass in CombatFX (charge, flash, glow) was linted");
+}
+
 static void test_shader_bit_parity() {
     struct Pair { const char* sfName; uint32_t bit; };
     // Every flag the shader gives a #define to. The shader does not need all 28:
@@ -2078,6 +2113,7 @@ int main() {
     test_sky_samples_by_view_direction();
     test_shaders_use_glsl_spellings();
     test_viewmodel_muzzle_shares_transform();
+    test_additive_passes_do_not_write_depth();
     test_full_bright_is_not_batched();
     test_glow_halo_pass_is_wired();
     test_no_zone_pvs_culling();
