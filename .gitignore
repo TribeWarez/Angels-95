@@ -126,3 +126,6 @@ __pycache__/
 
 # VS Code extension packaging output (tools/vscode/package-vsix.ps1)
 tools/vscode/dist/
+
+# Dev capture output (--shot writes here; regenerate, never commit).
+/shots/
