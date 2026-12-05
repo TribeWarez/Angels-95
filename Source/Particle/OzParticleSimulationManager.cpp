@@ -607,11 +607,17 @@ void OzParticleSimulationManager::UpdateWeather(float dt, Vector3 camPos) {
             } break;
         }
 
-        Particle* p = Acquire(Source::Weather);
-        if (!p) break;   // weather budget or pool exhausted
-
         const float rx = (FRand() * 2.0f - 1.0f) * half;
         const float rz = (FRand() * 2.0f - 1.0f) * half;
+        // WORLD-relative: this flake's own column decides whether it may exist,
+        // not the camera's. A room stays dry even when the player outside can
+        // see into it, and the field keeps running while indoors so stepping out
+        // does not "start" the snow.
+        if (m_roofTest && m_roofTest({camPos.x + rx, camPos.y, camPos.z + rz}, top))
+            continue;
+
+        Particle* p = Acquire(Source::Weather);
+        if (!p) break;   // weather budget or pool exhausted
         // Falling fields start at the top of the box, rising fields at the
         // bottom, so the whole field traverses the view instead of leaving it.
         // Prewarming instead scatters the first cohort through the whole column

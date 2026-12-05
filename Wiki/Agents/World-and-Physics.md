@@ -194,10 +194,13 @@ is the reference, and these are the constraints it is built to.
   invisible. `ConfigureWeather` PREWARMS the column: the first `UpdateWeather` spawns the whole
   steady-state population with random heights and ages, because ramping in at `density` per
   second both looks empty for the first seconds and builds ONE synchronized cohort that falls out
-  of view together (the same 5/5 pulse). It only EMITS outdoors (`SkyBlockedAbove`), and the roof
-  test uses the SAME `kWeatherSpawnUp` constant - a taller spawn box with a fixed 32-unit test
-  window lets snow fall through a high roof. `test_weather_field_does_not_pulse` pins the
-  prewarm (full within 2 s) and 60 s of steadiness; disabling the prewarm fails it.
+  of view together (the same 5/5 pulse). The field is WORLD-relative: a flake is rejected at ITS
+  OWN column when a ceiling is over it (the client installs `SkyBlockedAbove` as the manager's
+  `RoofTest`), so a corridor stays dry even when seen from outside - and emission does not stop
+  while the camera is indoors, so stepping outside does not "start" the snow. Crossing that
+  boundary re-prewarms the column. `test_weather_field_does_not_pulse` pins the prewarm (full
+  within 2 s) and 60 s of steadiness; `test_weather_roof_test_is_per_flake` pins the per-flake
+  rejection.
 - **Modelled props are `Mesh.Static <path> x y z yaw [scale=N]`, and they have NO collision.** The
   Christmas pack lives with the world that dresses itself,
   `GameData/Worlds/Northwind_Refinery/Models/xmas/` - FBX plus its PNGs in ONE folder, because

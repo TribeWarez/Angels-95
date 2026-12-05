@@ -113,10 +113,30 @@ public:
                           int r, int g, int b, float windX, float windZ);
     void ClearWeather();
 
+    // A roof test supplied by the CLIENT: true when a solid ceiling lies above
+    // `pos` within `upTo`. The manager cannot reach OzoneLoader (the headless
+    // suites link it without the world loader), so the client installs the same
+    // `SkyBlockedAbove` the player collides with.
+    //
+    // Weather is WORLD-relative: without this, a flake spawned in the box around
+    // the camera fell through the roof of a room the player could see into, and
+    // the only way to hide it was to stop emitting whenever the CAMERA was under
+    // a roof - which then made the snow visibly "start" the moment you stepped
+    // outside. The test is per FLake at ITS OWN column, once at spawn (220/s plus
+    // the prewarm burst, affordable); a per-particle test in the draw path would
+    // run thousands of times a frame.
+    using RoofTest = bool (*)(const Vector3& pos, float upTo);
+    void SetRoofTest(RoofTest fn) { m_roofTest = fn; }
+
     // Spawn weather around the camera for one frame. Separate from Update() on
     // purpose: Update() is fed only emitter definitions and must stay free of any
     // camera/gameplay input, so the weather spawn cannot be folded into it.
     void UpdateWeather(float dt, Vector3 camPos);
+
+    // Re-fill the fall column on the next update. Called when the player crosses
+    // an indoor/outdoor boundary, so stepping outside is already snowing rather
+    // than starting from an empty field.
+    void PrewarmWeather() { m_weather.prewarm = true; }
 
     // Draw all live particles in the 3D pass. `transientLights` (optional) are
     // effect lights that should be sampled before world lights; pass
@@ -327,6 +347,10 @@ private:
         bool prewarm = false;
     };
     Weather m_weather;
+
+    // Client-installed roof test (see SetRoofTest). Null in the headless
+    // suites, which must keep spawning without a world.
+    RoofTest m_roofTest = nullptr;
 
     std::vector<Particle> m_pool;
     int m_next = 0;

@@ -1021,6 +1021,13 @@ void AngelTechInit()
     // invisible there. See SkyMaterial.hpp.
     oz::SkyMaterial::Instance().Init("GameData/Shaders/");
 
+    // Give the weather system the world's own roof test. Weather spawns in a box
+    // around the camera, and each flake must be rejected at ITS column when a
+    // ceiling is over it - otherwise a corridor the player can see into fills
+    // with snow. The manager cannot reach OzoneLoader (headless suites link it
+    // without the world loader), so the callback is installed here.
+    OzParticleSimulationManager::Instance().SetRoofTest(&SkyBlockedAbove);
+
     // Initialize combat FX (procedural decal/particle textures)
     CombatFX::Instance().Init();
 
@@ -2547,15 +2554,22 @@ if (inSkyZone)
         if (ParticlesEnabled && oz::diag::PerfOn("particles") &&
             !oz::diag::Bench().freezeSim) {
             OZ_PROFILE_SCOPE("world.weather");
-            // Outdoor-only: stop EMITTING under a roof. The window is the weather
-            // spawn height, so a roof above the old 32 was outside it and snow
-            // fell through. It comes from the particle manager rather than a
-            // second number here - the two drifting apart is invisible until
-            // someone builds a high roof.
-            if (!SkyBlockedAbove(AngelTechData.MainCamera.position,
-                                 oz::particles::kWeatherSpawnUp + 2.0f))
-                OzParticleSimulationManager::Instance().UpdateWeather(
-                    GetFrameTime(), AngelTechData.MainCamera.position);
+            // Weather is WORLD-RELATIVE, not gated on the camera's own roof:
+            // the field keeps running indoors (so stepping outside is already
+            // snowing) and each flake is rejected at ITS column by the roof test
+            // the particle manager has installed - see SetRoofTest. Crossing an
+            // indoor/outdoor boundary re-fills the column, so the transition is
+            // instant instead of ramping in at `density` per second.
+            static bool s_cameraUnderRoof = false;
+            const bool underRoof =
+                SkyBlockedAbove(AngelTechData.MainCamera.position,
+                                oz::particles::kWeatherSpawnUp + 2.0f);
+            if (underRoof != s_cameraUnderRoof) {
+                s_cameraUnderRoof = underRoof;
+                OzParticleSimulationManager::Instance().PrewarmWeather();
+            }
+            OzParticleSimulationManager::Instance().UpdateWeather(
+                GetFrameTime(), AngelTechData.MainCamera.position);
         }
 
         // Draw pawns / entity billboards exactly once per frame (kept out of

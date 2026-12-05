@@ -1088,6 +1088,45 @@ static int test_weather_spawns_and_recycles() {
 
 // Weather shares the pool with gameplay particles, so a burst must still find
 // room and must still be counted.
+// The roof test is per FLAKE, at the flake's column, not at the camera's.
+// Weather spawns in a box around the camera; testing only the camera meant snow
+// fell inside any room the player could see into, and stopping emission while
+// the camera was indoors made the field visibly "start" on stepping outside.
+static bool RoofEverywhere(const Vector3&, float) { return true; }
+static bool RoofNowhere(const Vector3&, float) { return false; }
+
+static int test_weather_roof_test_is_per_flake() {
+    TEST("weather flakes are rejected at their own column (world-relative)");
+    auto& sim = OzParticleSimulationManager::Instance();
+    sim.Clear();
+    sim.ClearWeather();
+
+    // A ceiling over every column: the field must stay empty even though the
+    // spawner keeps running (no camera gate any more).
+    sim.SetRoofTest(&RoofEverywhere);
+    sim.ConfigureWeather(1, 220.0f, 2.0f, 255, 255, 255, 0.0f, 0.0f);
+    for (int i = 0; i < 60 * 10; i++) {
+        sim.Update(1.0f / 60.0f);
+        sim.UpdateWeather(1.0f / 60.0f, {10.0f, 0.0f, 0.0f});
+    }
+    CHECK_EQ(sim.WeatherLiveCount(), 0);
+
+    // No ceiling anywhere: the same field fills (the prewarm from the configure
+    // above is spent, so re-arm it the way a boundary crossing does).
+    sim.SetRoofTest(&RoofNowhere);
+    sim.PrewarmWeather();
+    for (int i = 0; i < 120; i++) {
+        sim.Update(1.0f / 60.0f);
+        sim.UpdateWeather(1.0f / 60.0f, {10.0f, 0.0f, 0.0f});
+    }
+    CHECK(sim.WeatherLiveCount() > 1000);
+
+    sim.SetRoofTest(nullptr);   // the singleton is shared with the other tests
+    sim.Clear();
+    sim.ClearWeather();
+    PASS(); return 0; END_TEST();
+}
+
 // Reported: "the snow falls for 5 seconds and then stops for 5 seconds".
 //
 // That is the weather field pulsing at its cap. When density x lifetime exceeds
@@ -2213,6 +2252,7 @@ int main() {
     failures += test_shipped_pawn_cfgs_parse_cleanly();
     failures += test_particle_burst();
     failures += test_weather_spawns_and_recycles();
+    failures += test_weather_roof_test_is_per_flake();
     failures += test_weather_field_does_not_pulse();
     failures += test_weather_shares_pool_with_burst();
     failures += test_particle_pool_budget();
