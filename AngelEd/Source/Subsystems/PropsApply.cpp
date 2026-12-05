@@ -6,6 +6,7 @@
 
 #include "../../../Source/Pawn/OzPawnSystem.hpp"
 #include "../../../Source/World/OzOzoneLoader.hpp"
+#include "../../../Source/World/SurfaceFlags.hpp"
 #include "../../../Source/World/ZoneManager.hpp"
 // Subsystems/PropsApply.cpp
 //
@@ -121,12 +122,27 @@ void ApplyPanelProperties(const std::vector<ed::Event>& events) {
                         r->position.z += pz - center.z;
                     }
                 }
-                OzoneLoader::Instance().ApplyRenderableUV(
-                    rIdx,
-                    g_editorPanels.propTexScaleU,
-                    g_editorPanels.propTexScaleV,
-                    g_editorPanels.propTexOffsetU,
-                    g_editorPanels.propTexOffsetV);
+                // Brush-wide UV scale/offset is SURFACE state, not just a mesh
+                // transform. `surface.def.uvScale*` is what BuildFaceMeshes reads
+                // for every face without an override, and what the exporter reads
+                // back through DeriveLegacySurfaceMirror. Calling
+                // ApplyRenderableUV directly updated only the MODEL's texcoords,
+                // which nothing samples for a brush on the per-face draw path,
+                // and the next CommitRenderable re-derived the legacy mirrors
+                // from the untouched def - so the edit was invisible AND lost.
+                // That is "brush-wide U/V scale does nothing, per-face works".
+                if (OzoneRenderable* r = OzoneLoader::Instance().Get(rIdx)) {
+                    oz::surface::SurfaceProps def = r->surface.def;
+                    def.uvScaleU  = g_editorPanels.propTexScaleU;
+                    def.uvScaleV  = g_editorPanels.propTexScaleV;
+                    def.uvOffsetU = g_editorPanels.propTexOffsetU;
+                    def.uvOffsetV = g_editorPanels.propTexOffsetV;
+                    // The SAME entry point the Surface dialog's brush-wide scope
+                    // uses: it writes def, re-derives the legacy mirror, applies
+                    // the model UVs and rebuilds the face sub-meshes.
+                    OzoneLoader::Instance().SetRenderableFace(
+                        rIdx, oz::surface::FACE_NONE, def);
+                }
             }
             // Rebuild collision volumes from the updated renderable
             OzoneLoader::Instance().RebuildCollisionVolumes();

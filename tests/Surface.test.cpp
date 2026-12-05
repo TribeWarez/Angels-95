@@ -152,6 +152,26 @@ static void test_brush_default_and_override() {
     partial.texSlot = 4;
     b.SetFace(FACE_NY, partial);
     check(b.Resolve(FACE_NY).texSlot == 4, "partial override keeps the default flags");
+
+    // UV SCALE/OFFSET FOLLOW THE SAME PRECEDENCE, and that is what the editor's
+    // brush-wide U/V fields rely on: BuildFaceMeshes transforms each face from
+    // `Resolve(face).uvScale*`, so writing the value to `def` is what makes a
+    // brush-wide scale visible on a per-face-drawn brush. Writing only the
+    // model's texcoords (ApplyRenderableUV alone) is invisible there.
+    BrushSurface uv;
+    uv.def.uvScaleU = 3.5f;
+    uv.def.uvOffsetV = 0.25f;
+    check(uv.Resolve(FACE_PX).uvScaleU == 3.5f,
+          "brush-wide U scale reaches an un-overridden face");
+    check(uv.Resolve(FACE_PX).uvOffsetV == 0.25f,
+          "brush-wide V offset reaches an un-overridden face");
+    SurfaceProps own;
+    own.uvScaleU = 9.0f;
+    uv.SetFace(FACE_PZ, own);
+    check(uv.Resolve(FACE_PZ).uvScaleU == 9.0f,
+          "a per-face U scale still wins over the brush-wide one");
+    check(uv.Resolve(FACE_NZ).uvScaleU == 3.5f,
+          "the other faces keep the brush-wide value");
 }
 
 static void test_brush_needs_per_face() {
@@ -1046,6 +1066,34 @@ static void test_additive_passes_do_not_write_depth() {
     }
     check(passes >= 3,
           "every additive pass in CombatFX (charge, flash, glow) was linted");
+}
+
+// The editor's BRUSH-WIDE UV fields must go through the surface, not through a
+// bare mesh transform.
+//
+// `ApplyRenderableUV` rewrites the model's texcoords and, for a brush on the
+// per-face draw path, rebuilds the face sub-meshes from `surface.Resolve()` -
+// the OLD def. So calling it directly from the Properties panel changed nothing
+// on screen, and the next CommitRenderable re-derived the legacy mirror from the
+// untouched def, losing the edit on save too. It must write `surface.def` and go
+// through SetRenderableFace(FACE_NONE), the same entry point the Surface dialog's
+// brush-wide scope uses.
+static void test_brush_wide_uv_goes_through_surface() {
+    const std::string src = ReadFile("AngelEd/Source/Subsystems/PropsApply.cpp");
+    if (src.empty()) {
+        printf("  SKIP  brush-wide UV path (PropsApply.cpp not found from cwd)\n");
+        return;
+    }
+    const std::string code = StripLineComments(src);
+    check(code.find("ApplyRenderableUV(") == std::string::npos,
+          "the Properties panel does not call ApplyRenderableUV directly - that "
+          "bypasses surface.def and is invisible on a per-face-drawn brush");
+    check(code.find("oz::surface::FACE_NONE") != std::string::npos &&
+          code.find("SetRenderableFace(") != std::string::npos,
+          "brush-wide U/V scale is written through SetRenderableFace(FACE_NONE)");
+    check(code.find("def.uvScaleU") != std::string::npos &&
+          code.find("def.uvOffsetV") != std::string::npos,
+          "the panel's U/V fields are copied onto the brush-wide surface default");
 }
 
 static void test_shader_bit_parity() {
@@ -2114,6 +2162,7 @@ int main() {
     test_shaders_use_glsl_spellings();
     test_viewmodel_muzzle_shares_transform();
     test_additive_passes_do_not_write_depth();
+    test_brush_wide_uv_goes_through_surface();
     test_full_bright_is_not_batched();
     test_glow_halo_pass_is_wired();
     test_no_zone_pvs_culling();

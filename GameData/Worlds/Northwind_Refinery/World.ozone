@@ -1,55 +1,6 @@
-# OZONE world - Northwind_Refinery
-# Snowbound fuel refinery, shut down for the winter with the stacks still warm.
-#
-# INTENT
-#   Fantasy: the plant closed for Christmas and left the lights on. Cold outside,
-#   orange inside. Snow settles on the tanks; the furnace never went out.
-#   One moment: crossing the tank yard in falling snow with the furnace glow
-#   spilling out of the south stack, and the whole plant mapped in your head.
-#
-#   Deathmatch pacing:
-#     the four yards are the open fights; the hall is the contested middle;
-#     the corridors are the flanks. Every yard sees two others, none sees all.
-#
-#   Routes (every space has at least two ways out, so nothing is a dead end):
-#     HALL - corridor - YARD              the direct door
-#     HALL - boiler room - WEST YARD      the indoor loop on the west flank
-#     NORTH YARD - pipe trench - EAST YARD  the long flank behind the walls
-#     HALL catwalk ring at 7              a third level, both perches and both
-#                                         bridges, reached by two stair runs
-#
-# Layout (Z-up, x=east, y=north, z=up)
-#
-#                 NORTH YARD - tank farm          (x -45..45,  y  50..120)
-#                        |         pipe trench (y 96..104 -> x 66..74) \
-#                   N corridor (x -6..6,  y 30..50)                     \
-#                        |                                              \
-#   WEST YARD -- W corr -- CENTRAL HALL -- E corr -- EAST YARD  <--------+
-#   loading      (y -6..6)  x -30..30    (y -6..6)   processing
-#   x -120..-50   [boiler]   y -30..30                x  50..120
-#                        |                             |
-#                   S corridor (x -6..6, y -50..-30)   |
-#                        |                             |
-#                 SOUTH YARD - furnace court       (cooling tower)
-#                 (x -45..45, y -120..-50)
-#
-#   "boiler" is the 20 x 24 room between the hall's west wall (x -30) and the
-#   west yard's east wall (x -50), y -30..-6, with a 6-high door on each side.
-#
-# GEOMETRY NOTES
-#   Box size args are <sx> <up> <sy> - the vertical size is the THIRD number,
-#   because the file is Z-up but the mesh builder takes (w, h, d) with h up.
-#   Every floor top is z=0 so nothing z-fights. Yards are open to the sky with
-#   10-high perimeter walls; the hall is 14 high with a roof at 14. Corridors are
-#   8-high tunnels. Doorways are the full corridor cross-section (12 x 8), well
-#   over the 5.5 a jump needs. The hall catwalk tops out at 7, so the space under
-#   it has 6.5 of clearance - never a stand-but-cannot-jump trap.
-#
+# OZONE world exported from AngelEd
 # Format: ozone v1.0
 
-# ============================================================================
-# Floors - one slab per space, all tops at z=0
-# ============================================================================
 add box 0 0 -0.4 60 0.8 60 0 3
 add box 0 85 -0.4 90 0.8 70 0 1
 add box 0 -85 -0.4 90 0.8 70 0 1
@@ -59,55 +10,28 @@ add box 0 40 -0.4 12 0.8 20 0 3
 add box 0 -40 -0.4 12 0.8 20 0 3
 add box -40 0 -0.4 20 0.8 12 0 3
 add box 40 0 -0.4 20 0.8 12 0 3
-
-# ============================================================================
-# Central hall - the refinery proper: 60 x 60, ceiling underside at 14
-# ============================================================================
-# North and south walls, split around the corridor mouths.
 add box -18 30 7 24 14 1 0 2
 add box 18 30 7 24 14 1 0 2
 add box -18 -30 7 24 14 1 0 2
 add box 18 -30 7 24 14 1 0 2
-# West and east walls, split around the side corridors. The west wall's south
-# run also carries the boiler-room door (y -24..-16), so the hall has a second
-# way into the loading yard.
 add box -30 -27 7 1 14 6 0 2
 add box -30 -11 7 1 14 10 0 2
 add box -30 -20 10 1 8 8 0 2
 add box -30 18 7 1 14 24 0 2
 add box 30 -18 7 1 14 24 0 2
 add box 30 18 7 1 14 24 0 2
-# Roof (14.0 -> 14.8) with a small overhang.
 add box 0 0 14.4 61 0.8 61 0 6
-
-# Four support columns. cz is the TOP of a cylinder, so 14 spans 0..14.
 add cyl -26 -26 14 0.9 0.9 14 16 0 2
 add cyl 26 -26 14 0.9 0.9 14 16 0 2
 add cyl -26 26 14 0.9 0.9 14 16 0 2
 add cyl 26 26 14 0.9 0.9 14 16 0 2
-
-# Process machinery - chest-high cover in the middle of the room.
 add box 0 0 1.5 14 3 10 0 4
 add box -14 12 1 8 2 6 0 5
 add box 14 -12 1 8 2 6 0 5
 add box -20 -10 1 2 2 2 0 7
 add box 8 -13 1 2 2 2 0 7
-# Stairs up the east face of the machine block, so its 3-high top is a perch
-# you can walk onto. Without them the rifle_01 on that top (z 3.2) was
-# unreachable: the walk-up limit is 1.0 and a jump only rises 2.25, so no
-# approach from the floor could get there. `worldcheck` reports it as an
-# unreachable pickup.
-#
-# The treads are 2 DEEP on purpose. A 1-wide tread cannot be climbed by a
-# 1.5-wide body: standing on it, the next riser is already inside your
-# footprint, so the body overlaps it and the move is refused. 2 leaves the
-# footprint clear of the riser in front.
 add box 9 0 0.5 2 1 6 0 5
 add box 8 0 1 2 2 6 0 5
-
-# --- East catwalk: steps rise north along the east wall. Each tread is a solid
-#     block from the floor (a floating slab would be a low ceiling you can stand
-#     under but not jump in). Top 7, 0.5 thick, so the catwalk's underside is 6.5.
 add box 28 -27.5 0.5 4 1 1 0 5
 add box 28 -26.5 1 4 2 1 0 5
 add box 28 -25.5 1.5 4 3 1 0 5
@@ -116,10 +40,6 @@ add box 28 -23.5 2.5 4 5 1 0 5
 add box 28 -22.5 3 4 6 1 0 5
 add box 28 -21.5 3.5 4 7 1 0 5
 add box 28 0.75 6.75 4 0.5 43.5 0 4
-
-# --- West catwalk + stairs, the mirror of the east run. Two perches instead of
-#     one, so the machinery in the middle is cross-fired and neither catwalk is
-#     a free camp.
 add box -28 -27.5 0.5 4 1 1 0 5
 add box -28 -26.5 1 4 2 1 0 5
 add box -28 -25.5 1.5 4 3 1 0 5
@@ -128,54 +48,21 @@ add box -28 -23.5 2.5 4 5 1 0 5
 add box -28 -22.5 3 4 6 1 0 5
 add box -28 -21.5 3.5 4 7 1 0 5
 add box -28 0.75 6.75 4 0.5 43.5 0 4
-
-# --- Two bridges close the loop: a ring at 7 around the whole hall with the
-#     tree in the middle. Underside 6.5 is the clearance the catwalks already
-#     have, so the floor beneath both stays a normal place to walk AND jump.
-#     The north one is at y 20..24, clear of the tree: its bottom tier is a 2.4
-#     cone centred on y 15, and a bridge over it would have made the tier a
-#     3-high platform with 3.5 of headroom.
 add box 0 -19 6.75 52 0.5 4 0 4
 add box 0 22 6.75 52 0.5 4 0 4
-# Railings, so the ring reads as a catwalk instead of a ledge to walk off.
 add box 0 -21 7.35 52 0.7 0.3 0 4
 add box 0 -17 7.35 52 0.7 0.3 0 4
 add box 0 20 7.35 52 0.7 0.3 0 4
 add box 0 24 7.35 52 0.7 0.3 0 4
-
-# --- The tree. A MODELLED prop now (GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx), not CSG:
-#     the FBX carries its own UVs and three per-polygon material groups, and the
-#     lights group has a separate 256x128 atlas plus an emission map, so the
-#     bulbs glow without the foliage sampling their UVs. 2.03 m tall at scale 1;
-#     scale=3.2 makes it ~6.5, matching the CSG tree it replaces (and clearing
-#     the bridges at 6.5). A Mesh.* prop has no collision, so the trunk gets an
-#     invisible cylinder - without it you walk straight through the tree in the
-#     middle of the hall.
-Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx 0 15 0 scale=4.0
-# Trunk collider, capped at 1.5: any standable top lower than 1.55 leaves less
-# than the 5.05 a jump needs under the hall roof at 14 (5.4 above a star top at 8.6);
-# a headroom trap. 1.5 is high enough to stop you walking through the trunk.
-add cyl 0 15 1.5 1.0 1.0 1.5 12 0 0 flags=32
-# Star on top of the tree (2.03 * 4.0 = 8.12 tall). Its TOP is at 8.6, which keeps
-add sph 0 15 8.25 0.35 10 flags=16384 surfGlow=(1,0.9,0.4)
-# Girder crane just under the roof, with its trolley. It has to sit at 12.1 and
-# not 11.5: the catwalk below tops out at 7, and a beam 5.0 above it is a
-# stand-but-cannot-jump trap (it needs 5.05).
+add cyl 0 15 1.5 1 1 1.5 12 0 flags=32
+add sph 0 15 8.25 0.35 16 flags=16384 surfGlow=(1,0.9,0.4)
 add box 0 -8 13.05 58 1.9 1 0 5
 add box 6 -8 11.9 4 1.4 1.6 0 7
-# Ceiling pipe runs. They hug the roof at 13.2 for the same reason - at 10 they
-# would leave 3.6 above the catwalk.
 add box 0 29 13.6 56 0.8 0.8 0 5
 add box 0 -29 13.6 56 0.8 0.8 0 5
-# More machinery at chest height, so the hall floor has lanes instead of one
-# open middle: the ring above and these below give three levels to fight on.
 add box -20 0 1.5 4 3 6 0 5
 add box 20 8 1.25 6 2.5 4 0 7
-add sph -20 0 3.3 0.3 8 flags=16384 surfGlow=(1,0.6,0.25)
-
-# Lintels: the corridor tunnels are 8 high but the hall wall openings and the
-# yard wall gaps are taller, so without these you see a slit of sky above each
-# door. 8.8 -> 14 on the hall side, 8.8 -> 10 on the yard side.
+add sph -20 0 3.3 0.3 16 flags=16384 surfGlow=(1,0.6,0.25)
 add box 0 30 11.4 12 5.2 1 0 2
 add box 0 -30 11.4 12 5.2 1 0 2
 add box -30 0 11.4 1 5.2 12 0 2
@@ -184,81 +71,38 @@ add box 0 50 9.4 12 1.2 1 0 2
 add box 0 -50 9.4 12 1.2 1 0 2
 add box -50 0 9.4 1 1.2 12 0 2
 add box 50 0 9.4 1 1.2 12 0 2
-
-# ============================================================================
-# Corridors - 12 wide, 8-high tunnels joining hall to yards
-# ============================================================================
-# North (y 30..50)
 add box -6 40 4 1 8 20 0 4
 add box 6 40 4 1 8 20 0 4
 add box 0 40 8.4 13 0.8 20 0 6
-# South (y -50..-30)
 add box -6 -40 4 1 8 20 0 4
 add box 6 -40 4 1 8 20 0 4
 add box 0 -40 8.4 13 0.8 20 0 6
-# West (x -50..-30)
 add box -40 -6 4 20 8 1 0 4
 add box -40 6 4 20 8 1 0 4
 add box -40 0 8.4 20 0.8 13 0 6
-# East (x 30..50)
 add box 40 -6 4 20 8 1 0 4
 add box 40 6 4 20 8 1 0 4
 add box 40 0 8.4 20 0.8 13 0 6
-
-# ============================================================================
-# Boiler room - the hall's second way into the loading yard
-# ============================================================================
-# A 20 x 24 annex wedged between the hall and the west yard, with a door on
-# each side, so the west flank is a loop instead of a dead end: corridor out,
-# boiler room back. 10 high, not 8 - the boiler is 4 tall and a roof at 8 would
-# have left it 4u of headroom, which is a stand-but-cannot-jump trap. The doors
-# are 6 high, over the 5.5 a jump needs.
 add box -40 -18 -0.4 20 0.8 24 0 4
 add box -40 -30 5 20 10 1 0 2
 add box -40 -18 10.4 21 0.8 25 0 6
-# The boiler, its header pipe, and the coal bunker.
 add cyl -43 -25 4 2.4 2.4 4 16 0 5
 add box -40 -28.4 6.6 18 0.8 0.8 0 5
 add cyl -32 -28.4 6.6 0.5 0.5 1.2 8 0 5
 add box -36 -10 0.75 3 1.5 3 0 7
 add box -47 -12 1 2 2 2 0 7
-light point -40 -20 7 255 190 120 0.8 17 effect=4
-
-# ============================================================================
-# Pipe trench - north yard to east yard, behind the walls
-# ============================================================================
-# An L of covered trench across the dead ground north-east of the plant: the
-# long way round, in cover, which connects the two northern yards without
-# crossing the hall. Interior 8 wide and 8 high with the floor at 0.
-# East-west leg, y 96..104. Its south wall stops at x 66, because the corner is
-# the turn into the north-south leg - running it to 74 sealed the junction.
 add box 59.5 100 -0.4 30 0.8 10 0 4
 add box 55 96 4 22 8 1 0 2
 add box 59.5 104 4 30 8 1 0 2
 add box 59.5 100 8.4 30 0.8 10 0 6
-# North-south leg, x 66..74. The WEST wall must stop at y 96 (the east-west
-# leg's south edge): running it the full 44..105 to close the outside corner
-# walls the leg off from the east-west leg at x 66, which left both halves of
-# the trench as blind stubs you had to walk back out of. Only the OUTER (east)
-# wall runs the whole length.
 add box 70 74.5 -0.4 10 0.8 61 0 4
 add box 66 70 4 1 8 52 0 2
 add box 74 74.5 4 1 8 61 0 2
 add box 70 74.5 8.4 10 0.8 61 0 6
-# Wall pipe runs at 6.5: 6.1 of clearance under them, so the floor below stays
-# jumpable. The valve bodies are 2.6, which leaves 5.4.
 add box 60 97.4 6.5 28 0.8 0.8 0 5
 add box 70.6 62 6.5 0.8 0.8 30 0 5
 add cyl 68 90 2.6 1.1 1.1 2.6 12 0 5
 add cyl 68 90 5.4 0.9 0.9 0.6 12 0 5
-light point 70 99 7 255 200 150 0.8 19 effect=4
-
-# ============================================================================
-# Yard perimeter walls - 10 tall, open to the sky
-# ============================================================================
-# North yard (x -45..45, y 50..120): door at x -6..6, plus the trench door at
-# y 96..104. The trench interior is 8 high, so the opening is too and the lintel
-# is only the 2 units above it.
 add box -25.5 50 5 39 10 1 0 2
 add box 25.5 50 5 39 10 1 0 2
 add box 0 120 5 90 10 1 0 2
@@ -266,14 +110,11 @@ add box -45 85 5 1 10 70 0 2
 add box 45 73 5 1 10 46 0 2
 add box 45 112 5 1 10 16 0 2
 add box 45 100 9 1 2 8 0 2
-# South yard (x -45..45, y -120..-50): door at x -6..6
 add box -25.5 -50 5 39 10 1 0 2
 add box 25.5 -50 5 39 10 1 0 2
 add box 0 -120 5 90 10 1 0 2
 add box -45 -85 5 1 10 70 0 2
 add box 45 -85 5 1 10 70 0 2
-# West yard (x -120..-50, y -45..45): door at y -6..6, plus the boiler-room
-# door at y -24..-16 (the hall's second way out this side).
 add box -50 -34.5 5 1 10 21 0 2
 add box -50 -11 5 1 10 10 0 2
 add box -50 -20 8 1 4 8 0 2
@@ -281,8 +122,6 @@ add box -50 25.5 5 1 10 39 0 2
 add box -120 0 5 1 10 90 0 2
 add box -85 45 5 70 10 1 0 2
 add box -85 -45 5 70 10 1 0 2
-# East yard (x 50..120, y -45..45): door at y -6..6, plus the trench door at
-# x 66..74 on the north wall.
 add box 50 -25.5 5 1 10 39 0 2
 add box 50 25.5 5 1 10 39 0 2
 add box 120 0 5 1 10 90 0 2
@@ -290,153 +129,97 @@ add box 58 45 5 16 10 1 0 2
 add box 97 45 5 46 10 1 0 2
 add box 70 45 9 8 2 1 0 2
 add box 85 -45 5 70 10 1 0 2
-
-# ============================================================================
-# North yard - tank farm
-# ============================================================================
 add cyl -25 72 14 6 6 14 16 0 2
 add cyl 25 72 14 6 6 14 16 0 2
 add cyl 0 100 12 5 5 12 16 0 2
-# Tank hatches, sitting on the cylinder tops.
 add cyl -25 72 14.6 1.2 1.2 0.6 12 0 5
 add cyl 25 72 14.6 1.2 1.2 0.6 12 0 5
-add cyl 0 100 12.6 1.0 1.0 0.6 12 0 5
-# Overhead pipe runs between the front tanks and the back of the yard.
+add cyl 0 100 12.6 1 1 0.6 12 0 5
 add box -25 86 8 1.2 1.2 16 0 5
 add box 25 86 8 1.2 1.2 16 0 5
-# Crates and a pump block - cover that tops out over 1.5.
 add box 15 62 1.5 3 3 3 0 7
 add box 18 65 1 2 2 2 0 7
 add box -15 62 1.5 3 3 3 0 7
 add box -36 100 1.5 3 3 3 0 7
 add box 38 104 1.5 3 3 3 0 7
 add box -10 108 1 2 2 2 0 4
-# Snow drifts - 0.4 high, walkable, purely to break up the flat white.
 add box -38 66 0.2 10 0.4 8 0 8
 add box 30 100 0.2 12 0.4 10 0 8
-# Manifold header between the two front tanks, and a riser on each.
 add box 0 72 6.5 38 0.7 0.7 0 5
 add cyl -19 72 6 0.5 0.5 6 8 0 5
 add cyl 19 72 6 0.5 0.5 6 8 0 5
-# Containment bund round the back tank: 1.2 high, so it reads as a wall and
-# still clears a jump.
 add box 0 93.5 0.6 16 1.2 1 0 6
 add box 0 106.5 0.6 16 1.2 1 0 6
 add box -8 100 0.6 1 1.2 14 0 6
 add box 8 100 0.6 1 1.2 14 0 6
-# Loading gantry across the yard on two legs, plus a floodlight mast.
 add box -30 62 4 0.8 8 0.8 0 4
 add box 30 62 4 0.8 8 0.8 0 4
 add box 0 62 8.4 61 0.8 0.8 0 5
 add box 6 62 7.5 4 1 1.6 0 7
 add box -43 108 4 0.5 8 0.5 0 4
-add box -43 108 8.3 1.6 0.6 1 0 0 flags=16384 surfGlow=(1,0.85,0.55)
-# A parked tanker trailer behind the gantry.
+add box -43 108 8.3 1.6 0.6 1 0 flags=16384 surfGlow=(1,0.85,0.55)
 add box 12 92 1.6 4 3.2 12 0 4
 add box 12 92 3.4 3.6 0.4 11 0 7
-# Reindeer, wandering the tank yard (the pack's quadruped reads naturally in its
-# bind pose; the humanoid packs do not - see the note in World-and-Physics).
-Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/reindeer.fbx 10 68 0 200 scale=1.0
-
-# ============================================================================
-# South yard - furnace court
-# ============================================================================
-# The stack. cz=40 is the top, so it spans 0..40.
 add cyl 0 -95 40 3 4 40 16 0 5
 add box 0 -95 0.25 12 0.5 12 0 4
-# Furnace house with its own vent stack.
 add box -22 -80 5 18 10 12 0 4
 add cyl -22 -80 16 1.5 2 6 12 0 5
 add box -22 -80 10.4 14 0.8 8 0 6
-# Conveyor run on legs.
 add box 12 -78 1.5 20 3 3 0 7
 add box 4 -78 0.75 1 1.5 1 0 4
 add box 20 -78 0.75 1 1.5 1 0 4
-# Crates and a drift.
 add box 25 -100 1.5 3 3 3 0 7
 add box -30 -105 1.5 3 3 3 0 7
 add box 30 -60 1 2 2 2 0 7
 add box -32 -112 0.2 10 0.4 8 0 8
-# Cooling tower - the yard's landmark, and the tallest thing on this side.
 add cyl 30 -110 16 5 8 16 16 0 2
 add box 30 -110 16.4 11 0.8 11 0 6
-# Quench pit: a glowing spill inside a 1.4-high rim. The rim clears a jump and
-# the slab inside is a normal step, and the whole thing is under open sky.
-add box -8 -108 0.15 10 0.3 10 0 0 flags=16384 surfGlow=(1,0.32,0.05)
+add box -8 -108 0.15 10 0.3 10 0 flags=16384 surfGlow=(1,0.32,0.05)
 add box -8 -113.5 0.7 12 1.4 1 0 6
 add box -8 -102.5 0.7 12 1.4 1 0 6
 add box -13.5 -108 0.7 1 1.4 12 0 6
 add box -2.5 -108 0.7 1 1.4 12 0 6
-# A second conveyor. Solid to the floor like the first one - a floating slab is
-# a low ceiling, not a conveyor.
 add box -14 -66 1.75 18 3.5 3 0 7
 add box -14 -66 3.6 3 0.3 2 0 4
-# A scrap pump block and a drift.
 add box 10 -112 1.5 4 3 4 0 5
 add box 38 -62 0.2 10 0.4 8 0 8
-
-# ============================================================================
-# West yard - loading dock
-# ============================================================================
-# The dock is exactly 1.0 high, which is the walk-up step limit.
 add box -85 -30 0.5 60 1 16 0 3
-# Pipe racks run the length of the open yard at 8. They stop at y=-20 so they
-# never pass over the 1.0-high dock, and 7.9 of clearance keeps the ground under
-# them a normal place to walk and jump.
 add box -70 10 8.5 1.2 1.2 60 0 5
 add box -62 10 8 1 1 60 0 4
 add box -70 -20 3.95 1 7.9 1 0 4
 add box -70 30 3.95 1 7.9 1 0 4
 add box -62 -20 3.75 1 7.5 1 0 4
 add box -62 30 3.75 1 7.5 1 0 4
-# Crates and a drift.
 add box -60 20 1.5 3 3 3 0 7
 add box -110 -20 1.5 3 3 3 0 7
 add box -100 40 0.2 10 0.4 8 0 8
-# Truck canopy over the dock bay. Underside 6.75 over a 1.0-high dock leaves
-# 5.75, so the bay floor is still a place you can jump.
 add box -85 -30 7 46 0.5 18 0 6
 add box -106 -22.5 3.875 1 5.75 1 0 4
 add box -64 -22.5 3.875 1 5.75 1 0 4
 add box -106 -37.5 3.875 1 5.75 1 0 4
 add box -64 -37.5 3.875 1 5.75 1 0 4
-# Stacked containers, deliberately west of the pipe racks so nothing stands
-# under a 7.5-high pipe with less than a jump of clearance.
 add box -102 6 1.2 12 2.4 5 0 7
 add box -102 6 3.6 12 2.4 5 0 4
 add box -88 6 1.2 12 2.4 5 0 7
-# Gatehouse at the west end: 10 x 8, 6 high, open on its east side. Interior is
-# exactly 6, which clears the 5.05 a jump needs, so it stays empty on purpose.
 add box -114 -17 3 10 6 1 0 2
 add box -114 -7 3 10 6 1 0 2
 add box -119 -12 3 1 6 10 0 2
 add box -109 -15 3 1 6 4 0 2
 add box -109 -8 3 1 6 2 0 2
 add box -114 -12 6.4 11 0.8 11 0 6
-light point -114 -12 4 255 200 140 0.7 15 effect=4
-
-# ============================================================================
-# East yard - processing
-# ============================================================================
 add box 62 20 6 6 12 6 0 4
 add box 72 20 6 6 12 6 0 4
 add box 67 30 5 6 10 6 0 5
-# Pipe run along the yard.
 add box 90 -20 6.5 1 1 50 0 5
-# Control hut: interior 6 high, doorway the full height of the south wall.
 add box 72 10 3 4 6 1 0 2
 add box 80 10 3 4 6 1 0 2
 add box 76 22 3 12 6 1 0 2
 add box 70 16 3 1 6 12 0 2
 add box 82 16 3 1 6 12 0 2
 add box 76 16 6.4 13 0.8 13 0 6
-# Crates and a drift.
 add box 55 -30 1.5 3 3 3 0 7
 add box 110 30 1.5 3 3 3 0 7
 add box 105 -20 0.2 10 0.4 8 0 8
-# Distillation column, 20 up, with two ring platforms and a stair up to the
-# lower one. The rings are 6.5 above the floor - the same clearance the hall
-# catwalk has - so the ground beside the column is not a trap.
 add cyl 64 -12 20 2.5 2.5 20 16 0 4
 add box 64 -16 6.75 10 0.5 2 0 4
 add box 64 -8 6.75 10 0.5 2 0 4
@@ -453,55 +236,20 @@ add box 61 -20.5 2 2 4 1 0 5
 add box 61 -19.5 2.5 2 5 1 0 5
 add box 61 -18.5 3 2 6 1 0 5
 add box 61 -17.5 3.5 2 7 1 0 5
-# Exchanger bank along the south wall, tied together by a header.
 add box 76 -34 3 8 6 4 0 4
 add box 90 -34 3 8 6 4 0 4
 add box 104 -34 3 8 6 4 0 4
 add box 90 -34 6.5 30 0.8 0.8 0 5
-# Pumps flanking the trench exit, so the door is not a bare hole in the wall.
 add box 78 40 1.5 3 3 3 0 7
 add box 62 40 1.5 3 3 3 0 7
-light point 56 -30 10 200 220 255 0.8 24 effect=4
-
-# ============================================================================
-# Trees in the snow yards
-# ============================================================================
-# The same modelled tree, at EIGHT different scales, planted in the four open
-# yards (the snow-floored outside zones). Placed against the existing props rather
-# than by eye - each sits clear of the tank farm's gantry and bund, the furnace
-# court's stack and conveyor, the loading yard's dock canopy and pipe racks, and
-# the processing yard's column, pipe run and exchanger bank. Every one gets an
-# invisible trunk collider (a Mesh.* prop has no collision), and all of them are
-# under open sky, so a 1.5-high standable top cannot become a headroom trap here.
-#
-# North yard - tank farm
-Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx -33 88 0 20 scale=4.2
-add cyl -33 88 1.5 1.0 1.0 1.5 12 0 0 flags=32
-Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx 32 92 0 200 scale=5.4
-add cyl 32 92 1.5 1.0 1.0 1.5 12 0 0 flags=32
-# South yard - furnace court
-Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx -36 -68 0 120 scale=3.6
-add cyl -36 -68 1.5 1.0 1.0 1.5 12 0 0 flags=32
-Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx 38 -82 0 250 scale=5.8
-add cyl 38 -82 1.5 1.0 1.0 1.5 12 0 0 flags=32
-# West yard - loading dock
-Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx -96 26 0 60 scale=3.8
-add cyl -96 26 1.5 1.0 1.0 1.5 12 0 0 flags=32
-Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx -82 -12 0 300 scale=5.0
-add cyl -82 -12 1.5 1.0 1.0 1.5 12 0 0 flags=32
-# East yard - processing
-Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx 102 8 0 180 scale=4.4
-add cyl 102 8 1.5 1.0 1.0 1.5 12 0 0 flags=32
-Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx 94 26 0 90 scale=3.4
-add cyl 94 26 1.5 1.0 1.0 1.5 12 0 0 flags=32
-
-# ============================================================================
-# Skyline - plant that is not in play
-# ============================================================================
-# The four dead corners OUTSIDE the yards, filled so the 10-high perimeter has
-# something to silhouette against. Nothing here is reachable or connected: it
-# only shows over the walls from the yards, which is what an open box of a map
-# otherwise lacks at eye level. All inside the sky zone.
+add cyl -33 88 1.5 1 1 1.5 12 0 flags=32
+add cyl 32 92 1.5 1 1 1.5 12 0 flags=32
+add cyl -36 -68 1.5 1 1 1.5 12 0 flags=32
+add cyl 38 -82 1.5 1 1 1.5 12 0 flags=32
+add cyl -96 26 1.5 1 1 1.5 12 0 flags=32
+add cyl -82 -12 1.5 1 1 1.5 12 0 flags=32
+add cyl 102 8 1.5 1 1 1.5 12 0 flags=32
+add cyl 94 26 1.5 1 1 1.5 12 0 flags=32
 add cyl 95 95 34 3.5 3.5 34 16 0 2
 add box 108 72 8 14 16 14 0 2
 add box 78 116 7 18 14 10 0 2
@@ -512,78 +260,7 @@ add cyl 74 -112 22 4 4 22 16 0 2
 add box -92 -92 8 24 16 16 0 2
 add cyl -74 -60 18 3.5 3.5 18 16 0 2
 
-# ============================================================================
-# Lights
-# ============================================================================
-# Moonlight from the north-west: COOL and FAR dimmer than daylight. The warm
-# point lights (yard lamps, hall lamps, the furnace glow) carry the scene now, so
-# the moon only shapes the snow and rims the roofs. Measured: at 0.45 the snow
-# yard read as an overcast DAY - the snow albedo is near white, so a moonlight
-# term that would be "dim" on a dark texture still lands at midday on this map.
-# Keep it at 0.20 and let the lamps do the work. The authored point is where the
-# source IS - a positive z is what makes it light the ground.
-light directional -60 40 70 130 150 200 0.20
-# A very weak cold bounce from the opposite side so shadowed faces are not black.
-light directional 70 -50 45 80 95 140 0.05
-# Yard lamps (poles at 9, so nothing is buried in a wall).
-light point -40 60 9 255 200 140 0.7 26 effect=4
-light point 40 110 9 255 200 140 0.6 26 effect=4
-light point -40 -110 9 255 200 140 0.6 26 effect=4
-light point 40 -60 9 255 200 140 0.6 26 effect=4
-light point -110 0 9 255 200 140 0.6 26 effect=4
-light point 110 0 9 255 200 140 0.6 26 effect=4
-# Hall lamps, hung under the roof.
-light point -20 -20 10 255 210 160 0.8 28 effect=4
-light point 20 -20 10 255 210 160 0.8 28 effect=4
-light point -20 20 10 255 210 160 0.8 28 effect=4
-light point 20 20 10 255 210 160 0.8 28 effect=4
-# The furnace glow in front of the stack, and the tree.
-light point 0 -88 4 255 140 60 1.6 30 effect=3
-light point 3 15 5 255 220 160 0.6 12
-# New areas: the cooling tower's floodlight, and the dock canopy.
-light point 30 -96 9 255 165 85 0.9 26 effect=4
-light point -85 -30 5 255 215 160 0.7 22 effect=4
-
-# ============================================================================
-# Zones
-# ============================================================================
-zone sky -130 -130 -20 130 130 60 1 name=northwind_sky
-zone reverb -30 -30 0 30 30 14 1 name=northwind_hall
-
-# ============================================================================
-# Level rules and weather - NIGHT
-# ============================================================================
-# The plant at night: a moonlit snow sky, a cold dim ambient, a little haze, and
-# snowfall. The sky/fog/ambient values are MIRRORED in skyzone_northwind_sky.ozls
-# (its `fog_color`/`fog_density`/`ambient_light`/`skybox` fields and the on_enter
-# actions) - that def is what actually applies them on zone enter, so the two
-# must agree or the levelinfo values get overwritten a frame later.
-#
-# BOTH sky paths are the SAME texture on purpose: `sky_grad_night.png`, the
-# generated night gradient (tools/gen_sky_textures.ps1). The first path is the CAP
-# (the horizontal quad overhead) and the second the four SIDE walls; the cap
-# samples the high-V rows, so those rows have to be the black the wall tops show.
-# The generator makes both true by construction (horizontal periodicity plus a
-# profile symmetric about the eye line), and `Sky.fs` derives BOTH texcoord axes
-# from the view ray (U from azimuth, V from elevation) on every face, so the seam
-# closes. Do NOT pair a `sky_cap_*` texture with an unrelated sky, and do not use
-# a panorama here: `sky_cap_dusk.png` is the zenith colour of `sky_grad_dusk.png`
-# and is authored against IT, and a panorama's bright band lands wherever the
-# artist put it - both paint a hard-edged patch overhead that does not match the
-# sides (b141 shipped the first, b143 the second).
-levelinfo 7 8 3 0 15 30 0 GameData/Tex/Global/Sky/sky_grad_night.png GameData/Tex/Global/Sky/sky_grad_night.png gametype=deathmatch
-# Snowfall: type 1 = snow, density 220, speed 2, near-white flakes, slight drift.
-# Density is SPAWNS PER SECOND, and the steady-state field is density x the
-# flake's LIFETIME (~12.3 s: 11.4 s to cross the 50-unit box plus jitter), so
-# ~2700 - just under the particle manager's weather cap (3000). That margin is
-# load-bearing: a density whose product EXCEEDS the cap fills the field, hits the
-# cap, stops spawning until flakes die, then refills - the reported
-# 5-seconds-on/5-off pulse.
-particles 1 220 2 240 244 255 0.6 0.2
-
-# ============================================================================
-# Player starts - two per yard, each facing into its own space
-# ============================================================================
+# Entities
 playerstart -38 58 0.2 180
 playerstart 38 112 0.2 0
 playerstart -38 -112 0.2 180
@@ -592,10 +269,6 @@ playerstart -112 38 0.2 90
 playerstart -60 -42 0.2 90
 playerstart 112 38 0.2 270
 playerstart 112 -38 0.2 270
-
-# ============================================================================
-# Pickups - weapons, health and ammo, one contested spot on the catwalk
-# ============================================================================
 pickup rifle_01 0 0 3.2 30
 pickup shotgun_01 -100 30 1.2 30
 pickup smg_01 100 -30 1.2 30
@@ -610,9 +283,54 @@ pickup Ammo -40 62 1.2 30
 pickup Ammo 40 -62 1.2 30
 pickup Ammo 20 20 1.2 30
 pickup ManaVial -85 0 1.2 30
-# The new routes pay for themselves: one on each catwalk, one in the boiler
-# room, and a Medkit halfway down the trench - the long way round is worth it.
 pickup HealthVial 68 -12 7.2 30
 pickup HealthVial -28 10 7.2 30
 pickup Ammo -36 -14 1.2 30
 pickup Medkit 70 70 1.2 30
+light directional -60 40 70 130 150 200 0.2
+light directional 70 -50 45 80 95 140 0.05
+light point -40 60 9 255 200 140 0.7 26 effect=4
+light point -20 20 10 255 210 160 0.8 28 effect=4
+light point 3 15 5 255 220 160 0.6 12
+light point 20 20 10 255 210 160 0.8 28 effect=4
+light point -41.25 105 6.25 255 200 140 0.7 26 effect=4
+light point -40 -20 7 255 190 120 0.8 17 effect=4
+light point -20 -20 10 255 210 160 0.8 28 effect=4
+light point -110 0 9 255 200 140 0.6 26 effect=4
+light point 20 -20 10 255 210 160 0.8 28 effect=4
+light point -85 -30 5 255 215 160 0.7 22 effect=4
+light point -114 -12 4 255 200 140 0.7 15 effect=4
+light point 40 110 9 255 200 140 0.6 26 effect=4
+light point 56 -30 10 200 220 255 0.8 24 effect=4
+light point 70 99 7 255 200 150 0.8 19 effect=4
+light point 40 -60 9 255 200 140 0.6 26 effect=4
+light point 0 -88 4 255 140 60 1.6 30 effect=3
+light point -40 -110 9 255 200 140 0.6 26 effect=4
+light point 110 0 9 255 200 140 0.6 26 effect=4
+light point 30 -96 9 255 165 85 0.9 26 effect=4
+zone sky -130 -130 -20 130 130 60 1 name=northwind_sky gravity=18 jump=9 terminal=60 water_gravity=8 water_drag=0.95 swim_up=5 ladder_speed=6 fly_mult=1.5
+zone reverb -30 -30 0 30 30 14 1 name=northwind_hall gravity=18 jump=9 terminal=60 water_gravity=8 water_drag=0.95 swim_up=5 ladder_speed=6 fly_mult=1.5
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx 0 15 0 4
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/reindeer.fbx 10 68 0 200
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx -33 88 0 20 scale=4.2
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx 32 92 0 200 scale=5.4
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx -36 -68 0 120 scale=3.6
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx 38 -82 0 250 scale=5.8
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx -96 26 0 60 scale=3.8
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx -82 -12 0 300 scale=5
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx 102 8 0 180 scale=4.4
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx 94 26 0 90 scale=3.4
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx 0 15 0 4
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/reindeer.fbx 10 68 0 200
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx -33 88 0 20 scale=4.2
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx 32 92 0 200 scale=5.4
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx -36 -68 0 120 scale=3.6
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx 38 -82 0 250 scale=5.8
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx -96 26 0 60 scale=3.8
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx -82 -12 0 300 scale=5
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx 102 8 0 180 scale=4.4
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx 94 26 0 90 scale=3.4
+levelinfo 7 8 3 0 15 30 0 GameData/Tex/Global/Sky/sky_grad_night.png GameData/Tex/Global/Sky/sky_grad_night.png gametype=deathmatch
+particles 1 220 2 240 244 255 0.6 0.2
+
+# End of OZONE export
