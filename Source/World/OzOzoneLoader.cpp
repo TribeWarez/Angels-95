@@ -363,13 +363,17 @@ static bool ParseOzoneEntity(const OzonePrimitive& prim,
         case OzonePrimitiveType::ENTITY_MESH_STATIC:
         case OzonePrimitiveType::ENTITY_MESH_SKELETAL: {
             // Mesh.Static|Skeletal <meshPath> x y z yaw [scale=N] [tex=path] [anim=Clip] [speed=N]
-            if (prim.args.size() >= 4) {
+            // `yaw` may be omitted when the line carries only `scale=`: a missing
+            // yaw is 0, not "the scale, misread as an angle". The scale has its
+            // own field (prim.meshScale) so it can never shift the positionals.
+            if (prim.args.size() >= 3) {
                 MeshObjectNode node;
                 node.meshPath = StripQuotes(prim.meshPath);
                 node.texturePath = StripQuotes(prim.texPath);
                 node.position = {prim.args[0], prim.args[2], prim.args[1]}; // Z-up -> Y-up
-                node.yaw = prim.args[3];
-                node.scale = prim.args.size() >= 5 ? prim.args[4] : 1.0f;
+                node.yaw = (prim.args.size() >= 4) ? prim.args[3] : 0.0f;
+                // A 5th positional number is the legacy spelling and still wins.
+                node.scale = (prim.args.size() >= 5) ? prim.args[4] : prim.meshScale;
                 node.skeletal = (prim.type == OzonePrimitiveType::ENTITY_MESH_SKELETAL);
                 node.windAffected = prim.meshWind;
                 node.animClip = StripQuotes(prim.animClip);

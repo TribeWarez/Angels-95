@@ -205,9 +205,14 @@ is the reference, and these are the constraints it is built to.
   Christmas pack lives with the world that dresses itself,
   `GameData/Worlds/Northwind_Refinery/Models/xmas/` - FBX plus its PNGs in ONE folder, because
   `FbxLoader` resolves textures by FILENAME beside the mesh (the files store absolute `.fbm` paths
-  from the authoring machine). `Mesh.Static .../xmastree.fbx 0 15 0 scale=4.0` replaced the CSG tree
+  from the authoring machine). `Mesh.Static .../xmastree.fbx 0 15 0 0 scale=4.0` replaced the CSG tree
   (the FBX is 2.03 m tall at scale 1, so 4.0 is ~8.1); eight more stand in the four snow-floored
-  yards at scales 3.4-5.8, deliberately different so no two yards read the same. Because a `Mesh.*`
+  yards at scales 3.4-5.8, deliberately different so no two yards read the same. **`scale=` is parsed
+  into its own field (`OzonePrimitive::meshScale`) and is NEVER appended to the positional `args`** -
+  it used to be, so the yaw-less line this world originally shipped (`0 15 0 scale=4.0`) parsed as
+  yaw=4/scale=1 and the hall tree stood quarter-sized and rotated. The editor then saved that misread
+  back out as `0 15 0 4`, making it permanent. Write the yaw explicitly (`0 15 0 0 scale=4.0`); the
+  loader defaults a missing yaw to 0, but `worldcheck` still requires the 4th arg. Because a `Mesh.*`
   prop is not collision, anything the player must not walk through needs its own invisible brush
   (`flags=32` = SURF_INVISIBLE) - each tree gets a 1.5-high trunk cylinder. **Cap a collider like that
   at 1.55 where anything is overhead**: its top is a standable floor, and the hall tree's star top at

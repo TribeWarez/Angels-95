@@ -57,6 +57,11 @@ struct OzonePrimitive {
     float texOffsetU = 0.0f;        // texture shift U
     float texOffsetV = 0.0f;        // texture shift V
     std::string meshPath;           // GameEngine.Mesh.*: model path (mesh=Skeletal/default)
+    // GameEngine.Mesh.* `scale=` — kept OUT of `args`. It used to be pushed into
+    // the positional list, so `Mesh.Static <path> x y z scale=4` (a yaw-less
+    // line) parsed as x/y/z/yaw=4 with scale 1: the prop came back at a quarter
+    // size, rotated. That survived because the 4th number is still a number.
+    float meshScale = 1.0f;
     std::string materialName;       // GameEngine.Mesh.*: baked material graph name
     std::string animClip;           // GameEngine.Mesh.Skeletal: embedded clip name
     std::string animFile;           // GameEngine.Mesh.Skeletal: external .ozanim file

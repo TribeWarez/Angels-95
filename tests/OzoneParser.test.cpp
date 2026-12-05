@@ -172,12 +172,30 @@ static void test_mesh_static() {
     bool ok = e.size() == 1 && e[0].type == OzonePrimitiveType::ENTITY_MESH_STATIC
         && e[0].meshPath == "GameData/Models/Crate.glb"
         && e[0].texPath == "GameData/Tex/crate.png"
-        && e[0].args.size() == 5
-        && e[0].args[0] == 1.0f && e[0].args[3] == 90.0f && e[0].args[4] == 2.0f;
+        && e[0].args.size() == 4
+        && e[0].args[0] == 1.0f && e[0].args[3] == 90.0f
+        && e[0].meshScale == 2.0f;
     if (ok) { pass_count++; printf("PASS\n"); }
-    else printf("FAIL: size=%zu args=%zu mesh=%s\n",
+    else printf("FAIL: size=%zu args=%zu scale=%.2f mesh=%s\n",
                 e.size(), e.size() ? e[0].args.size() : 0,
+                e.size() ? e[0].meshScale : 0.0f,
                 e.size() ? e[0].meshPath.c_str() : "");
+
+    // `scale=` must NOT be appended to the positional args. It used to be, so a
+    // yaw-less line - exactly how the Northwind hall tree was authored - parsed
+    // as x/y/z/yaw=4 with scale 1 and came back quarter-sized and rotated. A
+    // missing yaw is 0.
+    test_count++;
+    printf("  TEST GameEngine.Mesh.Static without a yaw keeps scale separate... ");
+    auto e2 = OzoneParser::parse_string(
+        "Mesh.Static GameData/Models/Tree.glb 0 15 0 scale=4.0\n");
+    bool ok2 = e2.size() == 1
+        && e2[0].args.size() == 3
+        && e2[0].meshScale == 4.0f;
+    if (ok2) { pass_count++; printf("PASS\n"); }
+    else printf("FAIL: args=%zu scale=%.2f\n",
+                e2.size() ? e2[0].args.size() : 0,
+                e2.size() ? e2[0].meshScale : 0.0f);
 }
 
 static void test_mesh_skeletal() {

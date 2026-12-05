@@ -565,7 +565,7 @@ std::vector<OzonePrimitive> OzoneParser::parse_string(const std::string& content
                 while (ls >> s) {
                     float mv;
                     if (s.rfind("scale=", 0) == 0) {
-                        if (TryFloat(s.substr(6), mv)) prim.args.push_back(mv);
+                        if (TryFloat(s.substr(6), mv)) prim.meshScale = mv;
                         else OZ_WARN("OZONE line %d: mesh scale '%s' is not a number", lineNo, s.c_str());
                         continue;
                     }
