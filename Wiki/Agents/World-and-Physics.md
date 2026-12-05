@@ -164,12 +164,14 @@ is the reference, and these are the constraints it is built to.
   Christmas pack lives with the world that dresses itself,
   `GameData/Worlds/Northwind_Refinery/Models/xmas/` - FBX plus its PNGs in ONE folder, because
   `FbxLoader` resolves textures by FILENAME beside the mesh (the files store absolute `.fbm` paths
-  from the authoring machine). `Mesh.Static .../xmastree.fbx 0 15 0 scale=3.2` replaced the CSG tree;
-  the FBX is 2.03 m tall at scale 1, so 3.2 keeps the old ~6.5 height. Because a `Mesh.*` prop is not
-  collision, anything the player must not walk through needs its own invisible brush (`flags=32` =
-  SURF_INVISIBLE) - the trunk got a 1.0-radius cylinder. **Cap a collider like that at 1.55 high** in
-  the hall: its top is a standable floor, and any standable height under the star at z 6.6 leaves less
-  than the 5.05 a jump needs, which `worldcheck` reports as a headroom trap.
+  from the authoring machine). `Mesh.Static .../xmastree.fbx 0 15 0 scale=4.0` replaced the CSG tree
+  (the FBX is 2.03 m tall at scale 1, so 4.0 is ~8.1); eight more stand in the four snow-floored
+  yards at scales 3.4-5.8, deliberately different so no two yards read the same. Because a `Mesh.*`
+  prop is not collision, anything the player must not walk through needs its own invisible brush
+  (`flags=32` = SURF_INVISIBLE) - each tree gets a 1.5-high trunk cylinder. **Cap a collider like that
+  at 1.55 where anything is overhead**: its top is a standable floor, and the hall tree's star top at
+  8.6 leaves 5.4 under the roof at 14, which is the margin `worldcheck` needs. Moving that star to
+  8.65 made the gap exactly 5.00 and was reported as a headroom trap.
 - **Verticality must not create headroom traps.** The hall is a ring at 7: two catwalks plus two
   bridges, reached by two stair runs. Its underside is 6.5, which is the same clearance the
   catwalks already had, so the floor below stays walkable *and* jumpable. Anything hanging over a
@@ -193,7 +195,7 @@ is the reference, and these are the constraints it is built to.
   unreachable - so the 10-high perimeter walls have something to stand against. Keep them inside the
   `zone sky` box: `worldcheck --perf` warns if a `Mesh.` lands outside it, and brushes sticking out
   would move the sky volume.
-- Budget check: `worldcheck <world> --perf`. This map is 306 primitives / 256 brushes / ~301
+- Budget check: `worldcheck <world> --perf`. This map is 318 primitives / 258 brushes / ~323
   estimated draw calls with 20 declared lights (peak 5 in range), against a 500 draw-call and
   24-light budget, and `worldcheck` reports 0 errors / 0 warnings / **0 headroom traps** - keep it
   that way.

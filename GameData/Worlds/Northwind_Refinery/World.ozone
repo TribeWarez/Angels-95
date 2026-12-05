@@ -151,13 +151,13 @@ add box 0 24 7.35 52 0.7 0.3 0 4
 #     the bridges at 6.5). A Mesh.* prop has no collision, so the trunk gets an
 #     invisible cylinder - without it you walk straight through the tree in the
 #     middle of the hall.
-Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx 0 15 0 scale=3.2
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx 0 15 0 scale=4.0
 # Trunk collider, capped at 1.5: any standable top lower than 1.55 leaves less
-# than the 5.05 a jump needs under the star at 6.6, and worldcheck reports it as
+# than the 5.05 a jump needs under the hall roof at 14 (5.4 above a star top at 8.6);
 # a headroom trap. 1.5 is high enough to stop you walking through the trunk.
 add cyl 0 15 1.5 1.0 1.0 1.5 12 0 0 flags=32
-# Star on top of the tree.
-add sph 0 15 6.95 0.35 10 flags=16384 surfGlow=(1,0.9,0.4)
+# Star on top of the tree (2.03 * 4.0 = 8.12 tall). Its TOP is at 8.6, which keeps
+add sph 0 15 8.25 0.35 10 flags=16384 surfGlow=(1,0.9,0.4)
 # Girder crane just under the roof, with its trolley. It has to sit at 12.1 and
 # not 11.5: the catwalk below tops out at 7, and a beam 5.0 above it is a
 # stand-but-cannot-jump trap (it needs 5.05).
@@ -462,6 +462,38 @@ add box 90 -34 6.5 30 0.8 0.8 0 5
 add box 78 40 1.5 3 3 3 0 7
 add box 62 40 1.5 3 3 3 0 7
 light point 56 -30 10 200 220 255 0.8 24 effect=4
+
+# ============================================================================
+# Trees in the snow yards
+# ============================================================================
+# The same modelled tree, at EIGHT different scales, planted in the four open
+# yards (the snow-floored outside zones). Placed against the existing props rather
+# than by eye - each sits clear of the tank farm's gantry and bund, the furnace
+# court's stack and conveyor, the loading yard's dock canopy and pipe racks, and
+# the processing yard's column, pipe run and exchanger bank. Every one gets an
+# invisible trunk collider (a Mesh.* prop has no collision), and all of them are
+# under open sky, so a 1.5-high standable top cannot become a headroom trap here.
+#
+# North yard - tank farm
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx -33 88 0 20 scale=4.2
+add cyl -33 88 1.5 1.0 1.0 1.5 12 0 0 flags=32
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx 32 92 0 200 scale=5.4
+add cyl 32 92 1.5 1.0 1.0 1.5 12 0 0 flags=32
+# South yard - furnace court
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx -36 -68 0 120 scale=3.6
+add cyl -36 -68 1.5 1.0 1.0 1.5 12 0 0 flags=32
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx 38 -82 0 250 scale=5.8
+add cyl 38 -82 1.5 1.0 1.0 1.5 12 0 0 flags=32
+# West yard - loading dock
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx -96 26 0 60 scale=3.8
+add cyl -96 26 1.5 1.0 1.0 1.5 12 0 0 flags=32
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx -82 -12 0 300 scale=5.0
+add cyl -82 -12 1.5 1.0 1.0 1.5 12 0 0 flags=32
+# East yard - processing
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx 102 8 0 180 scale=4.4
+add cyl 102 8 1.5 1.0 1.0 1.5 12 0 0 flags=32
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx 94 26 0 90 scale=3.4
+add cyl 94 26 1.5 1.0 1.0 1.5 12 0 0 flags=32
 
 # ============================================================================
 # Skyline - plant that is not in play
