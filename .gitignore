@@ -91,6 +91,8 @@ GameData/Screenshots/*
 # a developer checkout.
 !GameData/Screenshots/Editor.png
 !GameData/Screenshots/AngelEd_b122.png
+# b145 night pass: the README hero image under the badges.
+!GameData/Screenshots/Northwind_Refinery_*.png
 !GameData/Screenshots/CitadelRuins_*.png
 !GameData/Screenshots/Dessert_Dreams_*.png
 !GameData/Screenshots/Dust_Ravine_*.png
