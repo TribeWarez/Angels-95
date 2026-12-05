@@ -63,6 +63,19 @@ struct MeshMaterial {
 // handed to the filesystem/package loader.
 std::string ResolveMeshAsset(const std::string& baseDir, const std::string& rel);
 
+// Y offset that puts a model's BOUNDS BOTTOM on the ground at `feetY`.
+//
+// A character GLB can be authored with its body a whole MODEL UNIT above its
+// origin (bounds min.y != 0). An instance transform scales that baked offset
+// along with the geometry, so at the ~8.66 scale the player model normalises to,
+// a min.y of 1.0 holds the body 8.66 units in the air - the online "player model
+// is flying above the direction arrow" report. Subtract this from the draw
+// position and the feet land on the floor; a model authored at the origin
+// (min.y == 0) is unchanged.
+inline float MeshFeetOffsetY(const BoundingBox& bounds, float scaleY) {
+    return -bounds.min.y * scaleY;
+}
+
 class Mesh {
 public:
     Mesh() = default;

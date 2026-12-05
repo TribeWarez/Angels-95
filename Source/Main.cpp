@@ -349,6 +349,16 @@ void DrawRemotePlayers3D(Shader litShader) {
             // a lowered stance (static stub - no skeletal crouch clip yet).
             float yScale = (rp.stance == net::STANCE_CROUCH) ? 0.65f : 1.0f;
             mt.scale = {modelScale, modelScale * yScale, modelScale};
+            // Place the model's BOUNDS BOTTOM on the feet. A character GLB is
+            // authored with its body ~1 MODEL UNIT above its origin (bounds
+            // min.y != 0), and this transform scales that baked offset along
+            // with the geometry: at the normalising scale of ~8.66 the body
+            // floated ~9 units over the player's head - reported online as "the
+            // player model is flying above the direction arrow". The aim line is
+            // drawn from the feet, so it stayed on the floor and made the offset
+            // obvious. Models authored at the origin (min.y == 0) are unchanged.
+            const BoundingBox& mb = mesh->Bounds();
+            mt.position.y += oz::MeshFeetOffsetY(mb, mt.scale.y);
             pm.DrawInstance(rp.characterId, mt, litShader, clip, clipTime);
         } else {
             // Fallback capsule scaled to the local player box so remote avatars

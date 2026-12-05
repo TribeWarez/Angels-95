@@ -2149,6 +2149,25 @@ static int test_viewmodel_muzzle_reprojection() {
     PASS(); return 0; END_TEST();
 }
 
+static int test_mesh_feet_offset() {
+    TEST("MeshFeetOffsetY puts a model's bounds bottom on the feet");
+    // Origin at the feet: no shift, the common case.
+    const BoundingBox floorAuthored{{-0.5f, 0.0f, -0.5f}, {0.5f, 1.8f, 0.5f}};
+    CHECK(oz::MeshFeetOffsetY(floorAuthored, 3.0f) == 0.0f);
+
+    // Body authored one model unit above its origin (the online character's
+    // shape): at the normalising scale the draw position must drop by the
+    // SCALED offset, or the model floats that far above its feet.
+    const BoundingBox hoverAuthored{{-0.1f, 1.0f, -0.1f}, {0.1f, 1.323f, 0.1f}};
+    const float scale = 8.659f;
+    const float off = oz::MeshFeetOffsetY(hoverAuthored, scale);
+    CHECK(off < 0.0f);
+    CHECK(std::fabs(off - (-1.0f * scale)) < 1e-4f);
+    // Applying the offset puts the transformed bounds minimum ON the feet.
+    CHECK(hoverAuthored.min.y * scale + off == 0.0f);
+    PASS(); return 0; END_TEST();
+}
+
 static int test_light_sort_is_tier_then_distance() {
     TEST("LitLightning_SortByDistance orders active, tier, then nearest");
     const Vector3 cam = {0, 0, 0};
@@ -2284,6 +2303,7 @@ int main() {
     failures += test_pawn_cull_box_is_conservative();
     failures += test_light_sort_is_tier_then_distance();
     failures += test_viewmodel_muzzle_pick();
+    failures += test_mesh_feet_offset();
     failures += test_viewmodel_muzzle_reprojection();
     failures += test_registry_revision_bumps_on_def_mutation();
 
