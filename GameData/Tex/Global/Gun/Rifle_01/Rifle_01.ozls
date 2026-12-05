@@ -23,11 +23,14 @@ entity "rifle_01" : weapon {
         projectile_submesh = 4
         projectile_scale = 8.0
         projectile_color = (0.6, 1.0, 0.4)
-        // Same held-size convention as Pistol_01.ozls: ~0.52 unit rifle at
-        // 0.76 forward, so the stock is not sitting on the near plane.
+        // Same held-size convention as Pistol_01.ozls: a ~0.72-unit rifle at
+        // 0.77 forward, so the stock clears the eye by ~0.41 - the near-clip
+        // floor ViewModel::Draw warns about. Scaling it up rather than pulling
+        // it in is what makes it read as held: the near end still moves closer
+        // (the box grows toward the camera) while the muzzle stays in frame.
         viewmodel_offset = (0.32, -0.26, 0.77)
         viewmodel_rot = (0, 110, 0)
-        viewmodel_scale = 0.95
+        viewmodel_scale = 1.30
         // Sound stats: quote-free, space-free asset paths. Heavier and lower
         // than the pistol via pitch, reusing the one shipped gunshot wav.
         fire_sound = GameData/Audio/Sounds/Guns/machgf3b.wav
