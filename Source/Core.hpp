@@ -2130,9 +2130,9 @@ static void SweepProjectilesVsWorld(float dt)
 // all see the same state, because this is a per-frame call, not a sim-step one).
 //
 // The `engulfed` case is the trap. Walking into a hidden (non-solid) brush and then
-// looking away would solidify it AROUND the player, and a blocked move rolls back
-// the whole step (PlayerPhysics::RestorePosition), which reads as being stuck in a
-// wall. So a brush never becomes solid while the player's body is inside it -
+// looking away would solidify it AROUND the player; ResolveSlide would then have
+// to shove the body out sideways (its embedded-start recovery), which reads as
+// being spat out of a wall. So a brush never becomes solid while the player's body is inside it -
 // where "inside" deliberately excludes resting on top, or every quantum floor
 // would switch off the moment the player stood on it.
 // ---------------------------------------------------------------------------
@@ -2394,19 +2394,28 @@ if (inSkyZone)
         OzoneLoader::Instance().DrawGlowGeometry(AngelTechData.MainCamera);
     }
 
-    // OZONE brush collision — chunk-accelerated query, delegated to the
-    // physics module via the adapter below.
+    // OZONE brush collision: collide-and-slide from the frame-start position
+    // (OldX/Y/Z, captured in Main.cpp before this frame's walk + vertical
+    // integration) to where that motion put the camera. Runs BEFORE the ground
+    // clamp so the clamp sees the resolved position.
+    //
+    // This replaced "test PlayerBounds, then roll the whole frame back": those
+    // bounds were last frame's, so the frame that entered a wall went unseen and
+    // every later rollback restored the player INTO the brush - jumping or
+    // running into a wall locked the player in place.
     {
         oz::physics::OzoneCollisionQuery q;
-        const Vector3 cp = AngelTechData.MainCamera.position;
-        // Feet point along the gravity axis: the obstacle test measures its
-        // step-up tolerance from here, so it must move with the body's up, not
-        // drop a world-Y coordinate (which a tilted body would read as a wall).
-        const Vector3 playerFeet = Vector3Subtract(
-            cp, Vector3Scale(g_playerMovement.up, g_playerMovement.EyeHeight));
-        if (oz::physics::PlayerPhysics().TestObstacleOverlap(
-                g_playerMovement.PlayerBounds, playerFeet, g_playerMovement.up, q))
-            ObjectCollision = true;
+        oz::physics::PlayerPhysics::Motion motion;
+        motion.onGround = g_playerMovement.onGround;
+        motion.velocityUp = g_playerMovement.velocityUp;
+        const Vector3 from = {g_playerMovement.OldX, g_playerMovement.OldY,
+                              g_playerMovement.OldZ};
+        const auto slide = oz::physics::PlayerPhysics().ResolveSlide(
+            AngelTechData.MainCamera, from, motion, g_playerMovement.Width,
+            g_playerMovement.Height, g_playerMovement.EyeHeight, g_playerMovement.up,
+            q, g_playerMovement.isNoClip);
+        g_playerMovement.velocityUp = motion.velocityUp;
+        ObjectCollision = slide.blocked;
     }
 
     // OZONE ground clamp -- delegated to the physics module (heightmap first,
@@ -2596,15 +2605,8 @@ if (inSkyZone)
             oz::ViewModel::Instance().Draw(AngelTechData.MainCamera, AngelTechData.Lights);
         }
     }
-    // Collision rollback - delegated to the physics module.
-    if (ObjectCollision)
-    {
-        oz::physics::PlayerPhysics().RestorePosition(
-            AngelTechData.MainCamera,
-            g_playerMovement.OldX, g_playerMovement.OldY, g_playerMovement.OldZ,
-            g_playerMovement.isNoClip);
-        ObjectCollision = false;
-    }
+    // (No end-of-frame collision rollback: ResolveSlide above already left the
+    // player at a free position. See the note there.)
 
     // Zone reverb - the simulated DSP (mix/decay + music ducking) is applied
     // by SoundManager on zone transitions.

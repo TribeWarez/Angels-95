@@ -1994,6 +1994,124 @@ static int test_gravity_integrator_falls_along_up() {
     PASS(); return 0; END_TEST();
 }
 
+// --- Collide-and-slide (PlayerPhysics::ResolveSlide) -----------------------
+// A box world with the same step rule as OzoneCollisionQuery::OverlapsObstacle
+// (+Y only): a box whose top is within kStepHeight of the feet is walkable.
+struct BoxWorldQuery : oz::physics::PlayerPhysics::CollisionQuery {
+    std::vector<BoundingBox> boxes;
+    oz::physics::GroundSample SampleGround(float, float, float) override {
+        return oz::physics::GroundSample{0.0f, false};
+    }
+    bool OverlapsObstacle(const BoundingBox& b, Vector3 feet, const Vector3&) override {
+        for (const auto& a : boxes) {
+            if (!CheckCollisionBoxes(b, a)) continue;
+            if (a.max.y <= feet.y + oz::physics::kStepHeight) continue;
+            return true;
+        }
+        return false;
+    }
+};
+
+static const float kSlideEye = 2.0f, kSlideH = 2.8f, kSlideW = 1.5f;
+
+static oz::physics::PlayerPhysics::SlideResult slide_once(BoxWorldQuery& q, Camera3D& cam,
+                                                          Vector3 delta,
+                                                          oz::physics::PlayerPhysics::Motion& m) {
+    const Vector3 from = cam.position;
+    cam.position = Vector3Add(cam.position, delta);
+    cam.target = Vector3Add(cam.target, delta);
+    return oz::physics::PlayerPhysics().ResolveSlide(cam, from, m, kSlideW, kSlideH,
+                                                     kSlideEye, {0, 1, 0}, q, false);
+}
+
+// The reported bug: jumping diagonally into a wall froze the player. The old
+// rollback tested last frame's bounds, so the first frame inside the wall went
+// unseen and every later frame restored the body INTO the brush.
+static int test_slide_jump_into_wall_keeps_moving() {
+    TEST("ResolveSlide: jumping into a wall slides along it, never locks");
+    BoxWorldQuery q;
+    q.boxes.push_back(BoundingBox{{2.0f, 0.0f, -50.0f}, {3.0f, 10.0f, 50.0f}});
+    Camera3D cam{};
+    cam.position = {0.0f, kSlideEye, 0.0f};
+    cam.target = {1.0f, kSlideEye, 0.0f};
+    oz::physics::PlayerPhysics::Motion m;
+    m.velocityUp = 5.0f;
+    for (int i = 0; i < 10; ++i)
+        slide_once(q, cam, {0.6f, 0.2f, 0.5f}, m);
+    // Flush against the face (x max = 2 - 0.75), not left at a step gap...
+    CHECK(cam.position.x <= 1.25f + 1e-4f);
+    CHECK(cam.position.x > 1.20f);
+    // ...and the other axes kept going the whole time.
+    CHECK_APROX(cam.position.z, 5.0f, 1e-3f);
+    CHECK_APROX(cam.position.y, kSlideEye + 2.0f, 1e-3f);
+    // The view moved with the body: still looking +X.
+    CHECK_APROX(cam.target.x - cam.position.x, 1.0f, 1e-3f);
+    // And the player can walk away from the wall.
+    const float x0 = cam.position.x;
+    slide_once(q, cam, {-0.5f, 0.0f, 0.0f}, m);
+    CHECK_APROX(cam.position.x, x0 - 0.5f, 1e-4f);
+    PASS(); return 0; END_TEST();
+}
+
+// A body that is already inside a brush (stand-up under a ledge, step snap into
+// an overhang, a pre-fix save position) must be pushed out, not frozen there.
+static int test_slide_embedded_start_is_freed() {
+    TEST("ResolveSlide: a body embedded in a brush is pushed free and can move");
+    BoxWorldQuery q;
+    q.boxes.push_back(BoundingBox{{2.0f, 0.0f, -50.0f}, {3.0f, 10.0f, 50.0f}});
+    Camera3D cam{};
+    cam.position = {1.6f, kSlideEye, 0.0f};   // hull x max 2.35: 0.35 inside
+    cam.target = {1.6f, kSlideEye, 1.0f};
+    oz::physics::PlayerPhysics::Motion m;
+    auto r = slide_once(q, cam, {0.0f, 0.0f, 1.0f}, m);
+    CHECK(r.unstuck);
+    CHECK(!r.embedded);
+    CHECK(!q.OverlapsObstacle(oz::physics::BodyBoundsAt(cam.position, {0, 1, 0}, kSlideW,
+                                                        kSlideH, kSlideEye),
+                              {cam.position.x, cam.position.y - kSlideEye, cam.position.z},
+                              {0, 1, 0}));
+    CHECK(cam.position.z > 0.99f);
+    PASS(); return 0; END_TEST();
+}
+
+static int test_slide_ceiling_ends_the_jump() {
+    TEST("ResolveSlide: a head bump zeroes velocityUp instead of pinning to the ceiling");
+    BoxWorldQuery q;
+    // Ceiling slab: underside 3.0 above the feet (body is 2.8 tall).
+    q.boxes.push_back(BoundingBox{{-10.0f, 3.0f, -10.0f}, {10.0f, 4.0f, 10.0f}});
+    Camera3D cam{};
+    cam.position = {0.0f, kSlideEye, 0.0f};
+    cam.target = {0.0f, kSlideEye, 1.0f};
+    oz::physics::PlayerPhysics::Motion m;
+    m.velocityUp = 6.0f;
+    auto r = slide_once(q, cam, {0.0f, 0.5f, 0.3f}, m);
+    CHECK(r.hitCeiling);
+    CHECK_APROX(m.velocityUp, 0.0f, 1e-6f);
+    CHECK(cam.position.y <= kSlideEye + 0.2f + 1e-4f);
+    CHECK(cam.position.y > kSlideEye + 0.15f);
+    CHECK_APROX(cam.position.z, 0.3f, 1e-4f);          // horizontal unaffected
+    PASS(); return 0; END_TEST();
+}
+
+static int test_slide_no_tunnel_and_steps_pass() {
+    TEST("ResolveSlide: a long step cannot tunnel a thin wall; low steps don't block");
+    BoxWorldQuery q;
+    q.boxes.push_back(BoundingBox{{2.0f, 0.0f, -5.0f}, {2.1f, 10.0f, 5.0f}});  // thin wall
+    q.boxes.push_back(BoundingBox{{-5.0f, 0.0f, 2.0f}, {-2.0f, 0.5f, 5.0f}});  // 0.5 step
+    Camera3D cam{};
+    cam.position = {0.0f, kSlideEye, 0.0f};
+    cam.target = {1.0f, kSlideEye, 0.0f};
+    oz::physics::PlayerPhysics::Motion m;
+    slide_once(q, cam, {6.0f, 0.0f, 0.0f}, m);          // hitch frame
+    CHECK(cam.position.x < 1.26f);
+    cam.position = {-3.5f, kSlideEye, 0.0f};
+    cam.target = {-3.5f, kSlideEye, 1.0f};
+    auto r = slide_once(q, cam, {0.0f, 0.0f, 3.0f}, m);
+    CHECK(!r.blocked);
+    CHECK_APROX(cam.position.z, 3.0f, 1e-4f);
+    PASS(); return 0; END_TEST();
+}
+
 // The frustum planes were built from only the two DIAGONAL corners of each
 // face, so near/far had zero normals and left/right/top/bottom were duplicates.
 // Culling was dead for years (hasBounds was never assigned), which hid this;
@@ -2260,6 +2378,10 @@ int main() {
     failures += test_gravity_basis_y_up_is_the_old_basis();
     failures += test_gravity_basis_tilted();
     failures += test_gravity_integrator_falls_along_up();
+    failures += test_slide_jump_into_wall_keeps_moving();
+    failures += test_slide_embedded_start_is_freed();
+    failures += test_slide_ceiling_ends_the_jump();
+    failures += test_slide_no_tunnel_and_steps_pass();
     failures += test_skyzone_crud();
     failures += test_skyzone_active();
     failures += test_skyzone_transition_emits_exit_then_enter();

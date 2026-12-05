@@ -3,6 +3,7 @@
 #include "raymath.h"
 #include "../Input/Keybinds.hpp"
 #include "../GameplayFlags.hpp"
+#include "../Physics/PlayerPhysics.hpp"
 #include <cmath>
 
 // PlayerMovement — per-frame physics and movement state
@@ -277,20 +278,8 @@ public:
     // Per axis the perpendicular half-extent of a disc of radius w whose normal is
     // `up` is w*sqrt(1 - up_i^2); at +Y gravity that collapses to exactly the old
     // {x +- Width/2, feet..feet+Height, z +- Width/2} box.
+    // Same box the slide resolver collides with (oz::physics::BodyBoundsAt).
     void UpdateBounds(Camera3D& cam) {
-        const float w = Width * 0.5f;
-        const Vector3 feet = Vector3Subtract(cam.position, Vector3Scale(up, EyeHeight));
-        const Vector3 head = Vector3Add(feet, Vector3Scale(up, Height));
-        const Vector3 half = {
-            w * sqrtf(fmaxf(0.0f, 1.0f - up.x * up.x)),
-            w * sqrtf(fmaxf(0.0f, 1.0f - up.y * up.y)),
-            w * sqrtf(fmaxf(0.0f, 1.0f - up.z * up.z)) };
-        PlayerBounds = (BoundingBox){
-            (Vector3){fminf(feet.x, head.x) - half.x,
-                      fminf(feet.y, head.y) - half.y,
-                      fminf(feet.z, head.z) - half.z},
-            (Vector3){fmaxf(feet.x, head.x) + half.x,
-                      fmaxf(feet.y, head.y) + half.y,
-                      fmaxf(feet.z, head.z) + half.z}};
+        PlayerBounds = oz::physics::BodyBoundsAt(cam.position, up, Width, Height, EyeHeight);
     }
 };

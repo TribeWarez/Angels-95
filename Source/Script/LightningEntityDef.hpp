@@ -154,7 +154,7 @@ struct EntityDef {
     float animSpeed = 1.0f;
     // Movement speed multiplier authored per entity (`movement_speed = 1.4`).
     // Applied to the player's base walk speed; reserved for NPC/remote use too.
-    float movementSpeed = 1.0f;
+    float movementSpeed = 1.1f;
 
     // Player stat defaults (used when spawning "Player" entity)
     float defaultHealth = 100.0f;

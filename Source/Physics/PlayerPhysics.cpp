@@ -158,6 +158,153 @@ void PlayerPhysics::UpdateGroundVertical(Camera3D& cam, Motion& motion, Vector3 
     }
 }
 
+// ---------------------------------------------------------------------------
+// Collide-and-slide (see the header for the why).
+// ---------------------------------------------------------------------------
+namespace {
+
+struct HullProbe {
+    PlayerPhysics::CollisionQuery& q;
+    Vector3 up;
+    float width, height, eyeHeight;
+
+    bool Blocked(Vector3 eye) const {
+        const BoundingBox b = BodyBoundsAt(eye, up, width, height, eyeHeight);
+        const Vector3 feet = {eye.x - up.x * eyeHeight, eye.y - up.y * eyeHeight,
+                              eye.z - up.z * eyeHeight};
+        return q.OverlapsObstacle(b, feet, up);
+    }
+};
+
+inline float& Axis(Vector3& v, int k) { return k == 0 ? v.x : (k == 1 ? v.y : v.z); }
+
+// Nearest free spot around an embedded body: sideways first (out of a wall),
+// then along +up (out of a floor lip), then -up (out from under a ceiling the
+// step snap or a stand-up pushed the head into). Smallest distance wins.
+bool FindFreeSpot(const HullProbe& probe, Vector3& pos) {
+    static const float kDist[] = {0.05f, 0.1f, 0.2f, 0.35f, 0.5f, 0.75f, 1.0f, 1.5f};
+    // Tangent basis of the plane perpendicular to `up`, so "sideways" stays
+    // sideways in a tilted gravity zone.
+    const Vector3 up = probe.up;
+    Vector3 ref = fabsf(up.y) < 0.9f ? Vector3{0, 1, 0} : Vector3{1, 0, 0};
+    Vector3 t1 = {up.y * ref.z - up.z * ref.y, up.z * ref.x - up.x * ref.z,
+                  up.x * ref.y - up.y * ref.x};
+    const float l1 = sqrtf(t1.x * t1.x + t1.y * t1.y + t1.z * t1.z);
+    t1 = {t1.x / l1, t1.y / l1, t1.z / l1};
+    const Vector3 t2 = {up.y * t1.z - up.z * t1.y, up.z * t1.x - up.x * t1.z,
+                        up.x * t1.y - up.y * t1.x};
+    const float d = 0.70710678f;
+    const Vector3 dirs[] = {
+        t1, {-t1.x, -t1.y, -t1.z}, t2, {-t2.x, -t2.y, -t2.z},
+        {(t1.x + t2.x) * d, (t1.y + t2.y) * d, (t1.z + t2.z) * d},
+        {(t1.x - t2.x) * d, (t1.y - t2.y) * d, (t1.z - t2.z) * d},
+        {(-t1.x + t2.x) * d, (-t1.y + t2.y) * d, (-t1.z + t2.z) * d},
+        {(-t1.x - t2.x) * d, (-t1.y - t2.y) * d, (-t1.z - t2.z) * d},
+        up, {-up.x, -up.y, -up.z}};
+    for (float dist : kDist) {
+        for (const Vector3& dir : dirs) {
+            const Vector3 c = {pos.x + dir.x * dist, pos.y + dir.y * dist,
+                               pos.z + dir.z * dist};
+            if (!probe.Blocked(c)) { pos = c; return true; }
+        }
+    }
+    return false;
+}
+
+} // namespace
+
+PlayerPhysics::SlideResult PlayerPhysics::ResolveSlide(Camera3D& cam, Vector3 from,
+                                                       Motion& motion, float width,
+                                                       float height, float eyeHeight,
+                                                       const Vector3& up,
+                                                       CollisionQuery& q, bool isNoClip) {
+    SlideResult r;
+    if (isNoClip)
+        return r;
+
+    const HullProbe probe{q, up, width, height, eyeHeight};
+    const Vector3 to = cam.position;
+    Vector3 delta = {to.x - from.x, to.y - from.y, to.z - from.z};
+    const float len = sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
+
+    Vector3 pos = from;
+    if (len > kTeleportDistance) {
+        // Teleport: check the destination only.
+        pos = to;
+        delta = {0, 0, 0};
+    }
+
+    if (probe.Blocked(pos)) {
+        if (FindFreeSpot(probe, pos)) {
+            r.unstuck = true;
+        } else {
+            // Nothing free within reach. Freezing here is the old lock, so let
+            // the move through and try again next frame.
+            r.embedded = true;
+            return r;
+        }
+    }
+
+    // Order: the dominant up axis first, so a rising jump gains height before the
+    // horizontal test - which is what lets a jump carry the body over a ledge
+    // whose top it has cleared (the step rule then stops counting it as a wall).
+    int order[3] = {0, 1, 2};
+    {
+        const float a[3] = {fabsf(up.x), fabsf(up.y), fabsf(up.z)};
+        int k = (a[1] >= a[0] && a[1] >= a[2]) ? 1 : (a[0] >= a[2] ? 0 : 2);
+        order[0] = k;
+        order[1] = (k + 1) % 3;
+        order[2] = (k + 2) % 3;
+    }
+
+    int n = (int)ceilf(len / kSlideStep);
+    if (n < 1) n = 1;
+    if (n > 256) n = 256;
+    Vector3 step = {delta.x / n, delta.y / n, delta.z / n};
+    bool stopped[3] = {false, false, false};
+
+    for (int i = 0; i < n; ++i) {
+        for (int oi = 0; oi < 3; ++oi) {
+            const int k = order[oi];
+            if (stopped[k]) continue;
+            const float s = Axis(step, k);
+            if (s == 0.0f) continue;
+            Vector3 c = pos;
+            Axis(c, k) += s;
+            if (!probe.Blocked(c)) { pos = c; continue; }
+
+            // Blocked: close the gap so the body rests flush against the face
+            // (a 0.25 step would otherwise leave a visible invisible-wall gap).
+            float lo = 0.0f, hi = 1.0f;
+            for (int it = 0; it < 6; ++it) {
+                const float mid = 0.5f * (lo + hi);
+                Vector3 m = pos;
+                Axis(m, k) += s * mid;
+                if (probe.Blocked(m)) hi = mid; else lo = mid;
+            }
+            Axis(pos, k) += s * lo;
+            stopped[k] = true;
+            r.blocked = true;
+        }
+    }
+
+    // Head bump: motion along +up that was cut short ends the jump, otherwise
+    // velocityUp keeps pushing the head into the ceiling for the rest of the arc
+    // and the player hangs there.
+    const float wantUp = delta.x * up.x + delta.y * up.y + delta.z * up.z;
+    const float gotUp = (pos.x - from.x) * up.x + (pos.y - from.y) * up.y +
+                        (pos.z - from.z) * up.z;
+    if (wantUp > 1e-5f && gotUp < wantUp - 1e-4f && motion.velocityUp > 0.0f) {
+        motion.velocityUp = 0.0f;
+        r.hitCeiling = true;
+    }
+
+    const Vector3 corr = {pos.x - to.x, pos.y - to.y, pos.z - to.z};
+    cam.position = pos;
+    cam.target = {cam.target.x + corr.x, cam.target.y + corr.y, cam.target.z + corr.z};
+    return r;
+}
+
 void PlayerPhysics::RestorePosition(Camera3D& cam, float oldX, float oldY, float oldZ,
                                     bool isNoClip) {
     if (!isNoClip) {
