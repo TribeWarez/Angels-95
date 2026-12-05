@@ -10,6 +10,7 @@
 #include "../Source/Pawn/PlayerMovement.hpp"
 #include "../Source/Physics/PlayerPhysics.hpp"
 #include "../Source/Renderer/Mesh/SkeletalMesh.hpp"
+#include "../Source/Renderer/ViewModel.hpp"
 #include "../Source/Script/LightningEntityRegistry.hpp"
 #include "../Source/Script/LightningEntityManager.hpp"
 #include "../Source/Script/LightningEntityDef.hpp"
@@ -2000,6 +2001,74 @@ static int test_pawn_cull_box_is_conservative() {
 // Which lights survive the budget is decided by this ordering, so a refactor of
 // the sort (it is decorate-sort now, not a comparator that recomputed distances)
 // must not change the contract.
+static int test_viewmodel_muzzle_pick() {
+    TEST("ViewModel muzzle picks the BARREL end, whatever axis the asset uses");
+    const Vector3 centre = {0.0f, 0.0f, 0.0f};
+
+    // The transform Draw() builds, reduced to a rigid one: T(-centre) * R * S *
+    // T(off), row-vector. `off.z` is negative because the model sits in FRONT of
+    // the camera (view -Z).
+    auto localFor = [&](const Matrix& rot, float offX) {
+        return MatrixMultiply(
+            MatrixMultiply(MatrixTranslate(-centre.x, -centre.y, -centre.z), rot),
+            MatrixMultiply(MatrixScale(1.0f, 1.0f, 1.0f),
+                           MatrixTranslate(offX, -0.15f, -0.45f)));
+    };
+
+    // A rifle long along Z with its barrel at -Z: the glTF/Blender convention.
+    // The old rule took the largest extent's b.max side, i.e. the STOCK.
+    const BoundingBox zBox{{-0.05f, -0.10f, -0.60f}, {0.05f, 0.10f, 0.60f}};
+    const Vector3 zMuzzle =
+        oz::PickMuzzleLocal(zBox, centre, localFor(MatrixIdentity(), 0.2f));
+    CHECK(zMuzzle.z == zBox.min.z);
+    CHECK(zMuzzle.x == centre.x);   // on the barrel axis, not a corner
+
+    // A pistol long along X. The old "deepest view z" variant would have picked
+    // a SIDE of the box here; the muzzle is the +X end.
+    const BoundingBox xBox{{-0.60f, -0.10f, -0.05f}, {0.60f, 0.10f, 0.05f}};
+    const Vector3 xMuzzle =
+        oz::PickMuzzleLocal(xBox, centre, localFor(MatrixIdentity(), 0.2f));
+    CHECK(xMuzzle.x == xBox.max.x);
+
+    // Left-hand mirroring rotates the whole model AND negates offset.x (see
+    // ViewModel::ComputeFrame). The chosen point must stay the same physical
+    // end of the mesh, not flip to the stock.
+    const Vector3 mMuzzle = oz::PickMuzzleLocal(
+        xBox, centre, localFor(MatrixRotateY(180.0f * DEG2RAD), -0.2f));
+    CHECK(mMuzzle.x == xBox.max.x);
+    PASS(); return 0; END_TEST();
+}
+
+static int test_viewmodel_muzzle_reprojection() {
+    TEST("muzzle reprojection keeps the gun's SCREEN position across fovs");
+    const float aspect = 16.0f / 9.0f;
+    const float vmFov = 65.0f, worldFov = 45.0f;
+    // Camera at the origin looking down -Z: the identity camera matrix keeps the
+    // hand-check simple.
+    const Vector3 muzzleView = {0.12f, -0.06f, -0.5f};
+    const Vector3 world = oz::ReprojectMuzzleToWorld(muzzleView, vmFov, worldFov,
+                                                    aspect, MatrixIdentity());
+
+    // Projecting `world` with the WORLD camera must land on the same NDC as the
+    // original point does through the VIEW-MODEL camera. That equality is what
+    // "the flash sits on the barrel" means; it fails if the reprojection is
+    // skipped (the old behaviour: a flash drawn at the barrel's world position
+    // but with the world fov drifts off the gun toward the screen edges).
+    auto ndc = [&](const Vector3& v, float fov) {
+        const float d = -v.z;
+        const float t = std::tan(fov * 0.5f * DEG2RAD);
+        return Vector2{(v.x / d) / (t * aspect), (v.y / d) / t};
+    };
+    const Vector2 a = ndc(muzzleView, vmFov);
+    const Vector2 b = ndc(world, worldFov);
+    CHECK(std::fabs(a.x - b.x) < 1e-4f);
+    CHECK(std::fabs(a.y - b.y) < 1e-4f);
+    // The depth is preserved: the flash is not pulled in front of the gun (which
+    // would make it draw through walls the barrel is behind).
+    CHECK(std::fabs(Vector3Length(world) - Vector3Length(muzzleView)) < 1e-4f);
+    PASS(); return 0; END_TEST();
+}
+
 static int test_light_sort_is_tier_then_distance() {
     TEST("LitLightning_SortByDistance orders active, tier, then nearest");
     const Vector3 cam = {0, 0, 0};
@@ -2132,6 +2201,8 @@ int main() {
     failures += test_frustum_planes_are_valid();
     failures += test_pawn_cull_box_is_conservative();
     failures += test_light_sort_is_tier_then_distance();
+    failures += test_viewmodel_muzzle_pick();
+    failures += test_viewmodel_muzzle_reprojection();
     failures += test_registry_revision_bumps_on_def_mutation();
 
     fprintf(stdout, "==================\n");

@@ -975,6 +975,44 @@ static void test_shaders_use_glsl_spellings() {
     check(files > 0, "every shipped shader was linted");
 }
 
+// The view-model transform and the muzzle query must be ONE implementation.
+//
+// They were two: Draw() added recoil, head-bob and the reload dip to the
+// transform, MuzzleWorldPos() did not, so the first shot of a burst lined up
+// and every later one spawned its flash where the barrel had been before the
+// kick. The hand-written left-hand mirror in MuzzleWorldPos was a second copy
+// of the rule as well. This is a source check because the real thing needs a
+// GL context, but the drift it guards is a text-level one.
+static void test_viewmodel_muzzle_shares_transform() {
+    const std::string src = ReadFile("Source/Renderer/ViewModel.cpp");
+    if (src.empty()) {
+        printf("  SKIP  viewmodel muzzle transform (ViewModel.cpp not found from cwd)\n");
+        return;
+    }
+    const std::string code = StripLineComments(src);
+
+    // Both entry points build the transform through the shared helper.
+    check(code.find("ViewModel::ComputeFrame") != std::string::npos,
+          "ViewModel has one transform builder (ComputeFrame)");
+    check(CountCalls(code, "ComputeFrame(camera)") >= 2,
+          "both Draw() and MuzzleWorldPos() use ComputeFrame - a second transform "
+          "is how the muzzle flash fell behind the recoiling gun");
+    // The old hand-written mirror inside MuzzleWorldPos must be gone: there is
+    // exactly one `g_weaponHand` branch, in ComputeFrame.
+    check(CountCalls(code, "g_weaponHand != 0") == 1,
+          "the left-hand mirror exists once, in ComputeFrame, not again in the "
+          "muzzle query");
+
+    // The flash follows the gun rather than the point it was armed at.
+    const std::string fx = ReadFile("Source/Renderer/CombatFX.hpp");
+    const std::string core = ReadFile("Source/Core.hpp");
+    check(!fx.empty() && StripLineComments(fx).find("m_muzzleAnchor") != std::string::npos,
+          "CombatFX has a per-frame muzzle anchor for the flash");
+    check(!core.empty() &&
+              StripLineComments(core).find("SetMuzzleAnchor(") != std::string::npos,
+          "the client feeds the current muzzle point to CombatFX every frame");
+}
+
 static void test_shader_bit_parity() {
     struct Pair { const char* sfName; uint32_t bit; };
     // Every flag the shader gives a #define to. The shader does not need all 28:
@@ -2039,6 +2077,7 @@ int main() {
     test_skybox_has_one_implementation();
     test_sky_samples_by_view_direction();
     test_shaders_use_glsl_spellings();
+    test_viewmodel_muzzle_shares_transform();
     test_full_bright_is_not_batched();
     test_glow_halo_pass_is_wired();
     test_no_zone_pvs_culling();

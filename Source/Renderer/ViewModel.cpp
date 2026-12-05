@@ -228,6 +228,12 @@ void ViewModel::SetWeapon(const EntityDef* def, int variantIndex) {
     m_offset   = VmStatVec3(def, "viewmodel_offset", {0.22f, -0.18f, 0.45f});
     m_rot      = VmStatVec3(def, "viewmodel_rot", {0.0f, 0.0f, 0.0f});
     m_scale    = VmStatFloat(def, "viewmodel_scale", 1.0f);
+    // Explicit muzzle point (offset from the bounds centre, model units). This
+    // is the ONLY exact answer for an asymmetrical weapon; the box heuristic in
+    // MuzzleWorldPos is the fallback for defs that do not author it.
+    m_muzzle = VmStatVec3(def, "viewmodel_muzzle", {0.0f, 0.0f, 0.0f});
+    m_muzzleExplicit = def && def->stats.vec3s.find("viewmodel_muzzle") !=
+                                 def->stats.vec3s.end();
     m_fov      = VmStatFloat(def, "viewmodel_fov", kViewModelFov);
     m_depth    = VmStatFloat(def, "viewmodel_depth", kViewModelDepth);
     if (m_fov < 10.0f)  m_fov = 10.0f;
@@ -422,6 +428,82 @@ void ViewModel::Update(float dt) {
     }
 }
 
+// Model -> camera space, in raylib's row-vector convention:
+//
+//     T(-centre) * R * S * T(offset)
+//
+// raylib is row-vector: v*M, and MatrixMultiply(A,B) == A*B, so in v*(A*B) the
+// LEFTMOST matrix is applied FIRST. The per-vertex order we want is
+// "subtract centre -> rotate -> scale -> translate into camera space", so the
+// chain reads left-to-right in that same order. This used to be T(off) * R * S,
+// which applied the translate FIRST: the 90 deg yaw then rotated the offset
+// itself and a weapon authored at offset.x = +0.22 rendered at -0.45, off-screen
+// to the left. Every shipped weapon offset was tuned against that broken order.
+static Matrix BuildLocalTransform(const Vector3& center, const Vector3& pivotOff,
+                                  const Vector3& rotDeg, float scale) {
+    return MatrixMultiply(
+        MatrixMultiply(
+            MatrixTranslate(-center.x, -center.y, -center.z),
+            MatrixRotateXYZ({rotDeg.x * DEG2RAD, rotDeg.y * DEG2RAD,
+                             rotDeg.z * DEG2RAD})),
+        MatrixMultiply(
+            MatrixScale(scale, scale, scale),
+            MatrixTranslate(pivotOff.x, pivotOff.y, pivotOff.z)));
+}
+
+// The camera-space transform Draw() rasterises. ONE implementation, because
+// MuzzleWorldPos() has to answer with the same matrix: recoil, head-bob and the
+// reload dip used to live only inside Draw(), so the muzzle query returned the
+// un-kicked gun and every shot after the first of a burst spawned its flash
+// where the barrel had been.
+ViewModel::Frame ViewModel::ComputeFrame(const Camera3D& camera) const {
+    Frame f{};
+    f.camWorld = MatrixInvert(GetCameraMatrix(camera));
+
+    // Procedural recoil kick (toward the viewer) + a small pitch pop.
+    const float kick = m_recoil * 0.05f * (m_recoilMax > 0.0f ? m_recoilMax : 1.0f);
+    const float rpitch = -m_recoil * 9.0f;
+
+    // Reload dip / tilt. A skeletal Reload clip owns the motion when present, so
+    // the procedural dip is skipped then (it used to run on top of the clip).
+    float dip = 0.0f, rtilt = 0.0f;
+    const bool reloadClipOwnsMotion = (m_skel && m_clipReload >= 0);
+    if (m_reloadT > 0.0f && m_reloadSeconds > 0.0f && !reloadClipOwnsMotion) {
+        const float p = fminf(1.0f, m_reloadT / m_reloadSeconds);
+        dip = -0.09f * p;
+        rtilt = 28.0f * p;
+    }
+
+    Vector3 off = {m_offset.x, m_offset.y + dip, -m_offset.z + kick};
+    Vector3 rotDeg = {m_rot.x + rpitch, m_rot.y, m_rot.z + rtilt};
+
+    // Weapon hand: mirror the view-model across the camera's YZ plane for the
+    // left hand. Mirroring a right-handed weapon means offset.x -> -x and the
+    // yaw/roll rotations -> -yaw/-roll (pitch is unaffected). This is the SAME
+    // rule the muzzle query uses because it IS the same matrix - the old
+    // hand-written mirror in MuzzleWorldPos could not account for a mesh drawn
+    // with a negative axis scale.
+    if (g_weaponHand != 0) {
+        off.x = -off.x;
+        rotDeg.y = -rotDeg.y;
+        rotDeg.z = -rotDeg.z;
+    }
+
+    // Head-bob sway: the camera bobs (Core.hpp); the weapon sways on the same
+    // phase so it does not stay rigidly locked to a moving eye.
+    off.y += sinf(m_bobPhase) * m_bobAmount * 0.6f;
+    off.x += cosf(m_bobPhase * 0.5f) * m_bobAmount * 0.4f;
+
+    // Fit normalises wildly different source scales into a usable held size;
+    // viewmodel_scale stays a relative tuning multiplier on top of that.
+    f.fitScale = m_scale * ComputeFitScale(m_mesh->Bounds());
+    f.off = off;
+    f.rotDeg = rotDeg;
+    f.local = BuildLocalTransform(m_center, off, rotDeg, f.fitScale);
+    f.world = MatrixMultiply(f.local, f.camWorld);
+    return f;
+}
+
 void ViewModel::Draw(Camera3D& camera, Shader litShader) {
     // Bind to the currently selected weapon (cheap when unchanged).
     EntityInstance* ent = LightningEntityManager::Instance().SelectedEntity();
@@ -436,74 +518,15 @@ void ViewModel::Draw(Camera3D& camera, Shader litShader) {
         s_loggedKey = m_key;
     }
 
-    // Camera world matrix (view -> world).
-    Matrix camWorld = MatrixInvert(GetCameraMatrix(camera));
-
-    // Procedural recoil kick (toward the viewer) + a small pitch pop.
-    float kick = m_recoil * 0.05f * (m_recoilMax > 0.0f ? m_recoilMax : 1.0f);
-    float rpitch = -m_recoil * 9.0f;
-
-    // Reload dip / tilt. A skeletal Reload clip owns the motion when present, so
-    // the procedural dip is skipped then (it used to run on top of the clip).
-    float dip = 0.0f, rtilt = 0.0f;
-    const bool reloadClipOwnsMotion = (m_skel && m_clipReload >= 0);
-    if (m_reloadT > 0.0f && m_reloadSeconds > 0.0f && !reloadClipOwnsMotion) {
-        float p = fminf(1.0f, m_reloadT / m_reloadSeconds);
-        dip = -0.09f * p;
-        rtilt = 28.0f * p;
-    }
-
-    // Local transform in camera space: x right, y up, z forward (view -Z).
-    //
-    // raylib is row-vector: v*M, and MatrixMultiply(A,B) == A*B, so in v*(A*B)
-    // the LEFTMOST matrix is applied FIRST. The per-vertex order we want is
-    //
-    //     subtract centre -> rotate -> scale -> translate into camera space
-    //
-    // so the chain must read left-to-right in that same order:
-    //
-    //     T(-centre) * R * S * T(offset)
-    //
-    // This used to be T(off) * R * S, which applied the translate FIRST. That
-    // made the 90 deg yaw rotate the offset itself: a weapon authored at
-    // offset.x = +0.22 (right) rendered at view-space X = -0.45, roughly 2.3x
-    // outside the frustum edge, i.e. off-screen to the left. That is why the
-    // pistol was invisible and read as sitting in the left hand. Every shipped
-    // weapon offset was tuned against that broken order, so all of them are
-    // re-authored below.
-    Vector3 off = {m_offset.x, m_offset.y + dip, -m_offset.z + kick};
-    Vector3 rotDeg = {m_rot.x + rpitch, m_rot.y, m_rot.z + rtilt};
-
-    // Weapon hand: mirror the view-model across the camera's YZ plane for the
-    // left hand. Mirroring a right-handed weapon means offset.x -> -x and the
-    // yaw/roll rotations -> -yaw/-roll (pitch is unaffected).
-    if (g_weaponHand != 0) {
-        off.x = -off.x;
-        rotDeg.y = -rotDeg.y;
-        rotDeg.z = -rotDeg.z;
-    }
-
-    // Head-bob sway: the camera bobs (Core.hpp); the weapon sways on the same
-    // phase so it does not stay rigidly locked to a moving eye.
-    off.y += sinf(m_bobPhase) * m_bobAmount * 0.6f;
-    off.x += cosf(m_bobPhase * 0.5f) * m_bobAmount * 0.4f;
-    // Fit normalises wildly different source scales into a usable held size;
-    // viewmodel_scale stays a relative tuning multiplier on top of that.
-    const float fitScale = m_scale * ComputeFitScale(m_mesh->Bounds());
-    // `center` is the model's own bounds midpoint (base and attachment differ),
-    // so both copies of the weapon spin/drop about their own centre while
-    // sharing the camera-space offset, rotation and scale.
-    auto buildLocal = [&](const Vector3& center, const Vector3& pivotOff, float scaleMul) {
-        return MatrixMultiply(
-            MatrixMultiply(
-                MatrixTranslate(-center.x, -center.y, -center.z),
-                MatrixRotateXYZ({rotDeg.x * DEG2RAD, rotDeg.y * DEG2RAD, rotDeg.z * DEG2RAD})),
-            MatrixMultiply(
-                MatrixScale(fitScale * scaleMul, fitScale * scaleMul, fitScale * scaleMul),
-                MatrixTranslate(pivotOff.x, pivotOff.y, pivotOff.z)));
-    };
-    Matrix local = buildLocal(m_center, off, 1.0f);
-    Matrix world = MatrixMultiply(local, camWorld);
+    // ONE transform, shared with MuzzleWorldPos(). Recoil kick, head-bob sway,
+    // the reload dip/tilt and the left-hand mirror used to be built here only,
+    // so the muzzle query returned a different point the moment the gun moved:
+    // the first shot lined up and every later shot of a burst put its flash
+    // where the barrel had been before the kick. See ComputeFrame.
+    const Frame frame = ComputeFrame(camera);
+    const Matrix& local = frame.local;
+    const Matrix& world = frame.world;
+    const float fitScale = frame.fitScale;
 
     if (m_skel && m_active >= 0)
         m_skel->ApplyPose(m_active, m_time, m_clipFps);
@@ -601,8 +624,12 @@ void ViewModel::Draw(Camera3D& camera, Shader litShader) {
         const Vector3 adj = VmStatVec3(wdef, "viewmodel_attachment_offset", {0.0f, 0.0f, 0.0f});
         const float magScale = VmStatFloat(wdef, "viewmodel_attachment_scale", 1.0f);
         const float drop = 0.12f * m_magDrop;
-        Vector3 magOff = {off.x + adj.x, off.y + adj.y - drop, off.z + adj.z};
-        Matrix magWorld = MatrixMultiply(buildLocal(m_attachCenter, magOff, magScale), camWorld);
+        Vector3 magOff = {frame.off.x + adj.x, frame.off.y + adj.y - drop,
+                          frame.off.z + adj.z};
+        Matrix magWorld = MatrixMultiply(
+            BuildLocalTransform(m_attachCenter, magOff, frame.rotDeg,
+                                fitScale * magScale),
+            frame.camWorld);
         m_attach->DrawSubmeshMatrix(m_magMesh, magWorld, litShader);
     }
 
@@ -613,38 +640,32 @@ void ViewModel::Draw(Camera3D& camera, Shader litShader) {
 
 bool ViewModel::MuzzleWorldPos(Camera3D camera, Vector3* out) const {
     if (!m_mesh || !m_mesh->Valid() || !out) return false;
-    const float fitScale = m_scale * ComputeFitScale(m_mesh->Bounds());
-    Matrix camWorld = MatrixInvert(GetCameraMatrix(camera));
-    // Mirror with the same rule as Draw() so the muzzle flash stays at the
-    // barrel when the weapon is in the left hand.
-    const float handSign = (g_weaponHand != 0) ? -1.0f : 1.0f;
-    Matrix local = MatrixMultiply(
-        MatrixMultiply(
-            MatrixTranslate(-m_center.x, -m_center.y, -m_center.z),
-            MatrixRotateXYZ({m_rot.x * DEG2RAD, handSign * m_rot.y * DEG2RAD,
-                             handSign * m_rot.z * DEG2RAD})),
-        MatrixMultiply(
-            MatrixScale(fitScale, fitScale, fitScale),
-            MatrixTranslate(handSign * m_offset.x, m_offset.y, -m_offset.z)));
-    Matrix world = MatrixMultiply(local, camWorld);
+    const Frame frame = ComputeFrame(camera);
 
-    // Muzzle = the far end of the weapon along its own length. Which axis is
-    // "length" depends on the asset, so use the largest fitted extent and walk to
-    // that end of the bounding box.
+    // ---- which point of the model is the muzzle? -------------------------
     const BoundingBox& b = m_mesh->Bounds();
-    const float ex = std::fabs(b.max.x - b.min.x) * fitScale;
-    const float ey = std::fabs(b.max.y - b.min.y) * fitScale;
-    const float ez = std::fabs(b.max.z - b.min.z) * fitScale;
     Vector3 localMuzzle = m_center;
-    if (ex >= ey && ex >= ez)      localMuzzle.x = b.max.x;
-    else if (ey >= ez)             localMuzzle.y = b.max.y;
-    else                           localMuzzle.z = b.max.z;
+    if (m_muzzleExplicit) {
+        // Authored point, as an offset from the bounds centre in MODEL units.
+        // This is the only exact answer: a scope or an ejection port makes the
+        // box centre the wrong vertical/horizontal axis, which is what put the
+        // flash low and right on every weapon with a tall optic.
+        localMuzzle = {m_center.x + m_muzzle.x,
+                       m_center.y + m_muzzle.y,
+                       m_center.z + m_muzzle.z};
+    } else {
+        // Fallback: the forward-most box face centre in view space. See
+        // PickMuzzleLocal - the old "largest extent, b.max side" rule assumed
+        // +X/+Y/+Z forward and put the flash on the stock of every -Z-forward
+        // export.
+        localMuzzle = PickMuzzleLocal(b, m_center, frame.local);
+    }
 
-    // Row-vector convention: result = v * world.
-    const float v[4] = { localMuzzle.x, localMuzzle.y, localMuzzle.z, 1.0f };
-    out->x = v[0]*world.m0 + v[1]*world.m4 + v[2]*world.m8  + v[3]*world.m12;
-    out->y = v[0]*world.m1 + v[1]*world.m5 + v[2]*world.m9  + v[3]*world.m13;
-    out->z = v[0]*world.m2 + v[1]*world.m6 + v[2]*world.m10 + v[3]*world.m14;
+    const Vector3 muzzleView = Vector3Transform(localMuzzle, frame.local);
+    const float aspect = (float)GetScreenWidth() /
+                         (float)std::fmax(1.0f, (float)GetScreenHeight());
+    *out = ReprojectMuzzleToWorld(muzzleView, m_fov, camera.fovy, aspect,
+                                  frame.camWorld);
     return true;
 }
 

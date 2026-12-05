@@ -2457,6 +2457,18 @@ if (inSkyZone)
     if (oz::diag::PerfOn("fx")) {
         OZ_PROFILE_SCOPE("world.fx");
         CombatFX::Instance().Update(GetFrameTime());
+        // The muzzle glow follows the GUN, not the point it was armed at: a
+        // flash lives ~0.12 s while the weapon recoils, bobs and reloads, so a
+        // static position left it hanging behind the barrel. Recomputed here,
+        // before Draw3D, from the same transform the gun is drawn with this
+        // frame (ViewModel::MuzzleWorldPos shares ViewModel::ComputeFrame).
+        {
+            Vector3 muzzle;
+            if (oz::ViewModel::Instance().MuzzleWorldPos(AngelTechData.MainCamera, &muzzle))
+                CombatFX::Instance().SetMuzzleAnchor(muzzle);
+            else
+                CombatFX::Instance().ClearMuzzleAnchor();
+        }
         PawnSystem::Instance().DrawProjectiles(AngelTechData.MainCamera, AngelTechData.Lights);
         CombatFX::Instance().Draw3D(AngelTechData.MainCamera);
         DrawRemotePlayers3D(AngelTechData.Lights);

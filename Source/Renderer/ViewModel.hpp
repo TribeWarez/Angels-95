@@ -1,13 +1,84 @@
 #pragma once
 #include "raylib.h"
+#include "raymath.h"
 #include "Mesh/Mesh.hpp"
 #include "Mesh/SkeletalMesh.hpp"
+#include <cmath>
 #include <memory>
 #include <string>
 
 struct EntityDef;
 
 namespace oz {
+
+// The muzzle point in MODEL space, given the model's bounds and the camera-space
+// transform Draw() rasterises. Header-only so a headless test can pin the rule.
+//
+// The fallback is "the box FACE CENTRE farthest from the eye, in view space".
+// Two rules were wrong before:
+//   * "the largest fitted extent, at its `b.max` side" assumes the asset points
+//     along +X/+Y/+Z. glTF/Blender exports commonly point along -Z, where
+//     `b.max.z` is the STOCK, so the flash appeared at the butt in front of the
+//     player's face;
+//   * "the deepest face" (smallest view z) is not orientation agnostic either:
+//     for a gun whose long axis is X, the -Z face is the deepest and that is a
+//     side of the box, not the barrel.
+// Distance from the eye picks the end that is actually furthest away - the
+// muzzle of any weapon held pointing forward - and a face centre keeps the
+// point on the weapon's axis instead of on a corner. It still cannot know about
+// a scope or an ejection port; `viewmodel_muzzle` is the exact answer for those.
+inline Vector3 PickMuzzleLocal(const BoundingBox& b, const Vector3& center,
+                               const Matrix& local) {
+    const Vector3 faceCentres[6] = {
+        {b.max.x, center.y, center.z}, {b.min.x, center.y, center.z},
+        {center.x, b.max.y, center.z}, {center.x, b.min.y, center.z},
+        {center.x, center.y, b.max.z}, {center.x, center.y, b.min.z},
+    };
+    Vector3 best = center;
+    float farthest = -1.0f;
+    for (const Vector3& p : faceCentres) {
+        // Row-vector convention: p * local.
+        const float x = p.x * local.m0 + p.y * local.m4 + p.z * local.m8  + local.m12;
+        const float y = p.x * local.m1 + p.y * local.m5 + p.z * local.m9  + local.m13;
+        const float z = p.x * local.m2 + p.y * local.m6 + p.z * local.m10 + local.m14;
+        const float d2 = x * x + y * y + z * z;
+        if (d2 > farthest) {
+            farthest = d2;
+            best = p;
+        }
+    }
+    return best;
+}
+
+// Reproject a muzzle point from VIEW space into WORLD space so that a flash
+// drawn with the world camera lands on the same pixel the gun is rasterised at.
+//
+// The view-model is drawn with its own `viewmodel_fov`, so the world camera's
+// projection of the barrel's 3D position is NOT where the barrel appears: the
+// bigger the fov difference, the further off-screen the flash drifts. Keep the
+// SCREEN position from the view-model projection, rebuild the equivalent ray for
+// the world camera, and place the point at the barrel's view-space distance.
+// Header-only so a headless test can round-trip it.
+inline Vector3 ReprojectMuzzleToWorld(const Vector3& muzzleView, float vmFov,
+                                      float worldFov, float aspect,
+                                      const Matrix& camWorld) {
+    const float depth = -muzzleView.z;          // view space looks down -Z
+    if (depth <= 1e-4f) return muzzleView;      // behind the eye: nothing sane to do
+
+    const float tanVM = std::tan(vmFov * 0.5f * DEG2RAD);
+    const float ndcX = (muzzleView.x / depth) / (tanVM * aspect);
+    const float ndcY = (muzzleView.y / depth) / tanVM;
+
+    const float tanWorld = std::tan(worldFov * 0.5f * DEG2RAD);
+    Vector3 dirView = {ndcX * tanWorld * aspect, ndcY * tanWorld, -1.0f};
+    dirView = Vector3Normalize(dirView);
+
+    const Vector3 camPos = {camWorld.m12, camWorld.m13, camWorld.m14};
+    // Vector3Transform adds the translation, so subtract it for a DIRECTION.
+    Vector3 dirWorld = Vector3Subtract(Vector3Transform(dirView, camWorld), camPos);
+    dirWorld = Vector3Normalize(dirWorld);
+    return Vector3Add(camPos, Vector3Scale(dirWorld, Vector3Length(muzzleView)));
+}
 
 // ---------------------------------------------------------------------------
 // ViewModel — first-person weapon model drawn attached to the camera.
@@ -63,7 +134,27 @@ public:
     // the model is drawn with. Used to anchor the muzzle flash / light to the
     // gun rather than to the camera, which previously put the flash inside the
     // view-model. Returns false when no weapon is loaded.
+    //
+    // The returned point is REPROJECTED: the gun is rasterised with its own
+    // `viewmodel_fov`, so the main camera's projection of the barrel's 3D
+    // position lands on a different pixel than the barrel is drawn at. This
+    // keeps the barrel's SCREEN position and places the point at the barrel's
+    // view-space distance, so a flash drawn with the world camera sits exactly
+    // on the muzzle.
     bool MuzzleWorldPos(Camera3D camera, Vector3* out) const;
+
+    // The transform Draw() rasterises, built once and shared with
+    // MuzzleWorldPos(). One copy, so a change to recoil / bob / reload motion /
+    // hand mirroring cannot move the drawn gun without moving the muzzle.
+    struct Frame {
+        Matrix local{};      // model -> camera space
+        Matrix world{};      // model -> world
+        Matrix camWorld{};   // camera space -> world
+        Vector3 off{};       // camera-space translation (after mirror/bob/kick)
+        Vector3 rotDeg{};    // rotation, degrees, after recoil/mirror/dip
+        float fitScale = 1.0f;
+    };
+    Frame ComputeFrame(const Camera3D& camera) const;
 
 private:
     ViewModel() = default;
@@ -100,6 +191,14 @@ private:
     Vector3 m_offset{0.22f, -0.18f, 0.45f};
     Vector3 m_rot{0.0f, 0.0f, 0.0f};
     float m_scale = 1.0f;
+    // Explicit muzzle point: `viewmodel_muzzle`, an offset from the model's
+    // bounds centre in the MODEL's own units (the space Bounds() reports). Unset
+    // = derive it from the box (MuzzleWorldPos picks the forward-most face
+    // centre in view space). An explicit point is the only reliable answer for
+    // an asymmetrical weapon: a scope or an ejection port makes the box centre
+    // the wrong place, and "largest extent, max side" assumes +X/+Y/+Z forward.
+    Vector3 m_muzzle{0.0f, 0.0f, 0.0f};
+    bool m_muzzleExplicit = false;
     // Separate HUD projection, as Sauerbraten's drawhudmodel -> project(
     // curavatarfov, ..., avatardepth). See the constants in ViewModel.cpp.
     float m_fov = 65.0f;

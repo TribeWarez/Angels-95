@@ -770,7 +770,6 @@ void OzParticleSimulationManager::Burst(Vector3 pos, Vector3 dir, int count,
                                        float lifetime, float gravity,
                                        Texture2D tex) {
     if (count <= 0) return;
-    if ((int)m_pool.size() != MAX_PARTICLES) m_pool.resize(MAX_PARTICLES);
 
     for (int i = 0; i < count; i++) {
         // Gameplay bursts have their own reserve and may evict ambient
@@ -797,12 +796,13 @@ void OzParticleSimulationManager::Burst(Vector3 pos, Vector3 dir, int count,
         p->colorStart = color;
         p->colorEnd = colorEnd;
         p->gravity = gravity;
-        // One-shot bursts are billboarded by default; a caller wanting solid
-        // spheres passes tex == 0 and Draw already falls back to a sphere.
+        // One-shot bursts are BILLBOARDED. `tex` is left at 0 when the caller
+        // passes none, and Draw resolves the manager's soft radial sprite for an
+        // untextured billboard (see the note there): a muzzle puff is a soft
+        // cloud, never a solid sphere. The sprite is resolved in Draw, not here,
+        // because this path also runs headless (tests, dedicated server) where
+        // touching the GPU would be wrong.
         p->billboard = true;
-        // Left as 0 when no texture is given: Draw falls back to a sphere, so a
-        // one-shot burst does not need a GL upload. Resolving the soft sprite
-        // here would touch the GPU even on paths that never draw (tests).
         p->texture = tex;
     }
 }

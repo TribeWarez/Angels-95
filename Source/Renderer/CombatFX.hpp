@@ -163,10 +163,19 @@ public:
         LitLightning_ClearTransientLights();
     }
 
+    // Muzzle anchoring. The client calls SetMuzzleAnchor() once per frame, just
+    // before Draw3D(), with the point ViewModel::MuzzleWorldPos() reports - the
+    // same point the barrel is rasterised at. Clearing it (no weapon) makes the
+    // flashes fall back to the position they were armed with.
+    void SetMuzzleAnchor(const Vector3& pos) {
+        m_muzzleAnchor = pos;
+        m_muzzleAnchorValid = true;
+    }
+    void ClearMuzzleAnchor() { m_muzzleAnchorValid = false; }
+
     void ArmMuzzleFlash(Vector3 pos, float duration = 0.12f,
                         Color color = {255, 200, 120, 255},
-                        SpellElement element = SpellElement::Arcane) {
-        // Reject a non-positive duration at ARM time, not at draw time. Draw3D
+                        SpellElement element = SpellElement::Arcane) {        // Reject a non-positive duration at ARM time, not at draw time. Draw3D
         // computes `f.timer / f.duration`; a zero duration there is 0/0 -> NaN,
         // which feeds a NaN radius into DrawSphere and a NaN into the colour
         // channels. ArmTransientLight, two functions down, already guarded this;
@@ -174,7 +183,13 @@ public:
         if (duration <= 0.0f) return;
         EnsureInit();
         Flash f{pos, duration, duration, color, element};
-        if (m_flashes.size() >= 8) m_flashes.erase(m_flashes.begin());
+        // Swap-and-pop, not erase(begin()): additive billboards have no order,
+        // and the ring is capped at 8, so shifting the whole vector to drop the
+        // oldest buys nothing.
+        if (m_flashes.size() >= 8) {
+            m_flashes.front() = m_flashes.back();
+            m_flashes.pop_back();
+        }
         m_flashes.push_back(f);
         // Also cast real light. The visible flash was an unlit DrawSphere, so it
         // ignored the room entirely: a shot in an unlit corridor lit nothing.
@@ -431,7 +446,9 @@ public:
                            (unsigned char)(f.color.a * t)};
                 const Texture2D tex = m_glowTex[GlowIndex(f.element)];
                 if (tex.id != 0)
-                    DrawBillboard(camera, tex, f.pos, 0.55f + 0.35f * t, c);
+                    DrawBillboard(camera, tex,
+                                  m_muzzleAnchorValid ? m_muzzleAnchor : f.pos,
+                                  0.55f + 0.35f * t, c);
             }
             EndBlendMode();
         }
@@ -601,6 +618,12 @@ private:
     static constexpr int kMaxBloodTex = 4;
 
     std::vector<Flash> m_flashes;
+    // Where the muzzle currently IS, refreshed once per frame by the client.
+    // A flash lives ~0.12 s (7+ frames) while the weapon recoils, bobs and
+    // reloads, so drawing it at the position captured when the trigger was
+    // pulled leaves the glow hanging in the air behind the barrel.
+    Vector3 m_muzzleAnchor{0.0f, 0.0f, 0.0f};
+    bool m_muzzleAnchorValid = false;
     std::vector<Charge> m_charges;
     std::vector<Tracer> m_tracers;
     std::vector<Decal> m_decals;
