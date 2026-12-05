@@ -129,3 +129,5 @@ tools/vscode/dist/
 
 # Dev capture output (--shot writes here; regenerate, never commit).
 /shots/
+# In-game screenshots (F12 or similar) land in the repo root.
+/screenshot*.png
