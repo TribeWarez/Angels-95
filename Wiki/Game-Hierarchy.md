@@ -287,7 +287,10 @@ hardcoded switch. Game types register from `Source/Game/GameBoxedTypes.cpp`.
   the command line (spawn + self-join 127.0.0.1:27015, skip the menu, child
   output appends to `System/HostedServer.log`; `--host` beats `--join` with a
   warning) — both paths share `LaunchHostedServer(port, missionOrNull)` in
-  `Core.hpp`, so the argument assembly exists once.
+  `Core.hpp`, so the argument assembly exists once. The child is DETACHED, so
+  `LaunchHostedServer` also passes `--parent-pid <client pid>` and `AngelServ`
+  stops gracefully (saving world state) when that process exits; unset = a
+  standalone server, never watched.
   Join Co-op is the ordinary join path; and the level picker enriches each
   world with `mode`/`sector` (via `GameManager::FindMissionByWorld`) plus a
   Game Type filter that hides mode-less worlds for a specific type.

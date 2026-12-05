@@ -1918,6 +1918,44 @@ static int test_server_refuses_empty_world_list() {
     PASS(); return 0; END_TEST();
 }
 
+static int test_hosted_server_dies_with_client() {
+    TEST("a locally hosted server stops when the client that spawned it exits");
+    // Source check, for the same reason as the worldless-start test above: the
+    // real behaviour needs two processes and a closed window. What regressed was
+    // LIFETIME, and it regressed silently - the child is spawned detached
+    // (`start /B` / `nohup &`), so closing the game left AngelServ running: it
+    // held UDP 27015 (the NEXT Host then failed to bind), kept heartbeating to
+    // the masters, and never reached the shutdown path that calls
+    // save_all_worlds(). The contract is two-sided, and either half alone is
+    // useless: the client names its pid, the server watches it.
+    std::string core, srv;
+    {
+        std::ifstream in("Source/Core.hpp");
+        core.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    {
+        std::ifstream in("Source/Server/Server.cpp");
+        srv.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    if (core.empty() || srv.empty()) { fprintf(stdout, "SKIP (run from repo root) "); PASS(); return 0; }
+
+    // Client side: the launched child is told which process spawned it, and the
+    // pid comes from the OS, not a guess.
+    CHECK(core.find("--parent-pid") != std::string::npos);
+    CHECK(core.find("_getpid()") != std::string::npos);
+    // Server side: it parses the flag and polls it...
+    CHECK(srv.find("\"--parent-pid\"") != std::string::npos);
+    CHECK(srv.find("parent_process_alive(g_parent_pid)") != std::string::npos);
+    // ...and the poll turns into the ORDINARY shutdown (g_running), which is what
+    // saves world state. Terminating the process here would lose the session.
+    CHECK(srv.find("exited - stopping hosted server") != std::string::npos);
+    // Default 0 + the `if (g_parent_pid)` gate keep a STANDALONE server (the VPS
+    // fleet, a manually started one) alive: it must outlive every client.
+    CHECK(srv.find("unsigned long g_parent_pid = 0;") != std::string::npos);
+    CHECK(srv.find("if (g_parent_pid)") != std::string::npos);
+    PASS(); return 0; END_TEST();
+}
+
 static int test_spawn_grace_adopts_first_update() {
     TEST("a server-side spawn lets the client's first position update through once");
     GameState gs;
@@ -2107,6 +2145,7 @@ int main() {
     failures += test_eight_players_get_eight_spawns();
     failures += test_respawn_uses_a_chosen_pad();
     failures += test_server_refuses_empty_world_list();
+    failures += test_hosted_server_dies_with_client();
     failures += test_spawn_grace_adopts_first_update();
     failures += test_kill_and_death_counters();
     failures += test_pickup_respawns_repeatedly();

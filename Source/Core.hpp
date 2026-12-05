@@ -47,6 +47,11 @@
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#ifdef _WIN32
+#include <process.h>   // _getpid - the hosted server's parent watchdog needs our pid
+#else
+#include <unistd.h>    // getpid
+#endif
 
 #include "Screenshot.hpp"
 
@@ -1304,6 +1309,16 @@ bool LaunchHostedServer(int serverPort, const char* missionOrNull,
         else
             args += " --master " + masterUrl;
     }
+    // Tie the child's lifetime to ours. It is spawned DETACHED (see the #ifdef
+    // below), so nothing else stops it when the game closes: without this the
+    // server outlives the client, keeps the UDP port bound (the next Host fails
+    // to bind) and never reaches its own save path. Server.cpp polls this pid
+    // once a second and turns "client gone" into its normal shutdown.
+#ifdef _WIN32
+    args += " --parent-pid " + std::to_string((long long)_getpid());
+#else
+    args += " --parent-pid " + std::to_string((long long)getpid());
+#endif
 #ifdef _WIN32
     // `start /B` runs the child without a new window; the >> / 2>&1 are parsed
     // by the cmd that std::system invokes and the child inherits those handles.

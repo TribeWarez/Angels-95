@@ -18,6 +18,7 @@
 #include "ServerInternal.hpp"
 
 #include <csignal>
+#include <cerrno>
 #include <cstring>
 #include <cstdio>
 #include <cstdlib>
@@ -33,6 +34,10 @@
 #include <thread>
 #include <chrono>
 #include <mutex>
+#ifndef _WIN32
+#include <sys/types.h>   // pid_t, kill() - the hosted-server parent watchdog
+#include <unistd.h>
+#endif
 
 // ---------------------------------------------------------------------------
 // Globals / Config
@@ -59,6 +64,9 @@ std::string g_bind_ip;                   // --bind (default = all interfaces)
 bool g_campaign = false;                 // --campaign (mission arc; default OFF)
 std::string g_mission;                   // --mission <name> (implies --campaign)
 std::string g_world_pin;                 // --world <name> (plain co-op spawn world)
+// --parent-pid <pid>: the CLIENT that spawned us (`Angels95 --host`, the Co-op
+// pane's Host button). 0 = standalone, never watched. See parent_process_alive.
+unsigned long g_parent_pid = 0;
 // The world the named mission resolves to, filled during startup validation.
 // Only used to report the map; empty = no --mission.
 std::string g_mission_world;
@@ -89,6 +97,48 @@ void send_syschat(const net::NetworkPlayer& player, const std::string& text) {
 
 static void signal_handler(int) { g_running = false; }
 
+// Is the client that spawned us still alive?
+//
+// `Angels95 --host` (and the Co-op pane's Host button) spawn us DETACHED - a
+// `start /B` child on Windows, `nohup ... &` elsewhere - because the client must
+// not block on us and must be free to exit. Nothing tied our lifetime to theirs,
+// so closing the game left a server running: it kept the UDP port bound (the
+// *next* Host then failed to bind, which is the visible symptom), it kept
+// heartbeating to the masters, and it never ran the shutdown path that calls
+// save_all_worlds(). The client now passes `--parent-pid <its own pid>` and this
+// turns "the parent is gone" into the ordinary graceful shutdown rather than a
+// kill.
+//
+// It has to be a POLL of the client's pid, not a check of our own parent: on
+// Windows our creator is the transient cmd.exe that `start /B` runs from, and on
+// POSIX the `nohup` shell backgrounds us and exits immediately. Neither says
+// anything about the client.
+static bool parent_process_alive(unsigned long pid) {
+#ifdef _WIN32
+    static HANDLE proc = nullptr;
+    static bool unobservable = false;
+    if (unobservable) return true;   // cannot tell -> never shut a good server down
+    if (!proc) {
+        proc = OpenProcess(SYNCHRONIZE, FALSE, (DWORD)pid);
+        if (!proc) {
+            // ERROR_INVALID_PARAMETER means the pid does not exist, i.e. the
+            // client was already gone before we looked. Anything else (access
+            // denied) is not evidence of death.
+            if (GetLastError() == ERROR_INVALID_PARAMETER) return false;
+            OZ_WARN("Cannot watch parent process %lu (error %lu); hosted server "
+                    "will not auto-stop", pid, (unsigned long)GetLastError());
+            unobservable = true;
+            return true;
+        }
+    }
+    // The process object is signalled the instant the parent terminates, and it
+    // is signalled for a killed parent too - unlike a "is my parent alive" check.
+    return WaitForSingleObject(proc, 0) == WAIT_TIMEOUT;
+#else
+    // kill(pid, 0) probes existence and sends nothing. EPERM = exists, not ours.
+    return kill((pid_t)pid, 0) == 0 || errno != ESRCH;
+#endif
+}
 
 // ---------------------------------------------------------------------------
 // Server state management
@@ -1406,6 +1456,8 @@ int main(int argc, char** argv) {
             g_campaign = true;
         else if (strcmp(argv[i], "--world") == 0 && i + 1 < argc)
             g_world_pin = argv[++i];
+        else if (strcmp(argv[i], "--parent-pid") == 0 && i + 1 < argc)
+            g_parent_pid = strtoul(argv[++i], nullptr, 10);
         else if (strcmp(argv[i], "--mission") == 0 && i + 1 < argc) {
             g_mission = argv[++i];
             // A named mission is a campaign concept by definition: without the
@@ -1441,6 +1493,9 @@ int main(int argc, char** argv) {
             printf("                 silent fallback to world 0.\n");
             printf("  --world NAME   Plain co-op spawn world (default: world 0). Ignored\n");
             printf("                 with --campaign (the mission frontier owns placement).\n");
+            printf("  --parent-pid N Stop gracefully when process N exits. Set by the\n");
+            printf("                 client for a locally hosted server; leave unset for\n");
+            printf("                 a dedicated server, which must outlive any client.\n");
             printf("  Config file:   System/OzServer.ini ([Server]/[Auth]/[MasterServers]; CLI overrides)\n");
             return 0;
         }
@@ -1471,6 +1526,8 @@ int main(int argc, char** argv) {
 
     OZ_INFO("AngelServ %s starting (proto %u)", oz::kBuildVersion,
             (unsigned)net::PROTOCOL_VERSION);
+    if (g_parent_pid)
+        OZ_INFO("Hosted mode: stopping when client process %lu exits", g_parent_pid);
     OZ_INFO("Game port: UDP %d",  game_port);
     OZ_INFO("HTTP port: %d",     http_port);
     printf("Data dir:  %s\n",     g_gamedata_dir.c_str());
@@ -1720,6 +1777,26 @@ int main(int argc, char** argv) {
         auto now = std::chrono::steady_clock::now();
         acc += std::chrono::duration<double>(now - last_frame).count();
         last_frame = now;
+
+        // Hosted-server watchdog (see parent_process_alive). Once a second is
+        // plenty: the port stays bound for at most a second after the game
+        // closes, and this runs on the tick thread so the shutdown it triggers
+        // is the SAME single-threaded path a SIGTERM takes (sockets, master
+        // uplink, then save_all_worlds).
+        if (g_parent_pid) {
+            static auto last_parent_check = now;
+            if (now - last_parent_check >= std::chrono::seconds(1)) {
+                last_parent_check = now;
+                if (!parent_process_alive(g_parent_pid)) {
+                    {
+                        std::lock_guard<std::mutex> lock(g_print_mutex);
+                        printf("Client process %lu exited - stopping hosted server\n",
+                               g_parent_pid);
+                    }
+                    g_running = false;
+                }
+            }
+        }
 
         while (acc >= kTickInterval) {
             acc -= kTickInterval;
