@@ -2212,10 +2212,20 @@ ShowSpellbook = false;
 
                 // Auto-collect when walking over a pickup (also E) — handled
                 // by PickupPawns (networked pickups only; throttled internally).
-                PickupPawns::Instance().Update(Keybinds::Pressed(GameAction::Interact),
-                                               AngelTechData.MainCamera.position,
-                                               g_network_world_index,
-                                               GetTime());
+                //
+                // A NOCLIP player does NOT collect. Noclip lets you fly through
+                // the whole map, and the walk-over scan (2u, four times a second)
+                // hoovers every pickup on the flight path; the server broadcasts
+                // each collect, so the other players find them inactive for the
+                // 20-60 s respawn (and key/coin pickups never come back).
+                // Reported as "I can't pick anything up while the other player is
+                // in noclip". Noclip is a dev/observer mode, so it should not
+                // touch the shared world either.
+                if (!g_playerMovement.isNoClip)
+                    PickupPawns::Instance().Update(Keybinds::Pressed(GameAction::Interact),
+                                                   AngelTechData.MainCamera.position,
+                                                   g_network_world_index,
+                                                   GetTime());
             }
         }
 
