@@ -38,6 +38,7 @@ ifeq ($(UNAME_S),Linux)
   $(error AngelEd requires Win32 API (native panels). Build on Windows with w64devkit or MSYS2.)
   CFLAGS   = $(OPTFLAGS) --std=c++20 -fPIC -Wno-narrowing -MMD -MP
   LDFLAGS  = -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
+  EXE_LDFLAGS = $(LDFLAGS)
   WIN32_OBJS :=
 else
   # Windows (MSYS2/MINGW64)
@@ -48,6 +49,11 @@ else
   # stale object and an editor that disagreed with the client. See the root Makefile.
   CFLAGS   = $(OPTFLAGS) --std=c++20 -Wno-narrowing -DWIN32_LEAN_AND_MEAN -I../Source -MMD -MP
   LDFLAGS  = -lraylib -lopengl32 -lgdi32 -lcomctl32 -lwinmm -lcomdlg32 -lm
+  # The editor EXE static-links the MinGW runtime (see the root Makefile): the
+  # release zip carries no libstdc++-6/libgcc_s_seh-1/libwinpthread-1, and the
+  # default dynamic link made a clean Windows install fail to start. LDFLAGS is
+  # left shared-safe because Custom.so is built with it too.
+  EXE_LDFLAGS = $(LDFLAGS) -static -static-libgcc -static-libstdc++
   # The UI layer is ONE object. Source/UI/UiShell.cpp is a unity TU that includes
 # every Source/UI/Panels/*.cpp fragment, so adding a panel means adding a fragment
 # - NOT a Makefile rule and NOT a ci.yml line. That is the whole point: CI builds
@@ -330,7 +336,7 @@ $(BUILD_DIR)/AngelEd.res: AngelEd.rc ../GameData/Tex/Editor/angelEd.ico | $(BUIL
 
 EDITOR_OBJS := $(BUILD_DIR)/raygui.o $(BUILD_DIR)/Main.o $(BUILD_DIR)/EditorEventBus.o $(BUILD_DIR)/EditorIcons.o $(BUILD_DIR)/AngelEd.res $(addprefix $(BUILD_DIR)/,$(WIN32_OBJS)) $(LIGHTNING_OBJS) $(CORE_OBJS) $(RESOURCES_OBJS) $(SUBSYSTEMS_OBJS)
 AngelEd: $(EDITOR_OBJS) $(BUILD_DIR)/Custom.so
-	$(COMP) $(LDEXTRA) $(EDITOR_OBJS) -o AngelEd $(CFLAGS) -L$(BUILD_DIR) -l:Custom.so $(LDFLAGS) -Wl,-rpath=$(BUILD_DIR)
+	$(COMP) $(LDEXTRA) $(EDITOR_OBJS) -o AngelEd $(CFLAGS) -L$(BUILD_DIR) -l:Custom.so $(EXE_LDFLAGS) -Wl,-rpath=$(BUILD_DIR)
 
 clean:
 	rm -f AngelEd

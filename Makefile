@@ -37,10 +37,22 @@ else
     RAYLIB_DIR :=
     RAYLIB_INC :=
   endif
-  LDFLAGS := $(RAYLIB_DIR) -lraylib -lopengl32 -lgdi32 -lwinmm -lws2_32 -lwinhttp -lm
+  # MinGW RUNTIME IS LINKED STATICALLY ON WINDOWS.
+  #
+  # g++'s default is dynamic: every shipped .exe imported libstdc++-6.dll,
+  # libgcc_s_seh-1.dll and libwinpthread-1.dll. None of those are Windows
+  # components and none were in System-<tag>.zip, so a clean Windows install
+  # failed to start the game with "libstdc++-6.dll was not found" - the question
+  # "which C++ redistributable do I install?" has no answer, because the runtime
+  # it wants is MinGW's, not Microsoft's. Static-link it instead: the binaries
+  # then depend only on real system DLLs (opengl32/gdi32/winmm/ws2_32/winhttp).
+  # `-static` alone implies the other two; they are spelled out so the intent is
+  # not mistaken for "link everything static" if someone adds a shared lib later.
+  STATIC_RUNTIME := -static -static-libgcc -static-libstdc++
+  LDFLAGS := $(RAYLIB_DIR) -lraylib -lopengl32 -lgdi32 -lwinmm -lws2_32 -lwinhttp -lm $(STATIC_RUNTIME)
   RPATH :=
   EXE := .exe
-  SERVER_LIBS := -lm -lws2_32 -lwinhttp
+  SERVER_LIBS := -lm -lws2_32 -lwinhttp $(STATIC_RUNTIME)
   MINIZ_DEFS :=
 endif
 

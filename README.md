@@ -38,6 +38,12 @@ assets (`Angels95-<tag>-windows-x86_64.exe`, the Linux client binary,
 checkout — the server binaries (`AngelServ`/`AngelMaster`/`OzPack`) are
 self-contained and need a `GameData/` checkout to serve.
 
+**No runtime to install.** The Windows binaries are built with the MinGW GCC
+runtime (`libstdc++-6`, `libgcc_s_seh-1`, `libwinpthread-1`) linked **statically**
+and raylib linked in, so a clean Windows install needs no Visual C++
+Redistributable, no MinGW/MSYS2 and no extra DLLs — the only dependencies are
+Windows' own system DLLs.
+
 ---
 
 ## Community — Forum
