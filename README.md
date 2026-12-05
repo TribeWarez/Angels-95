@@ -6,6 +6,8 @@
 [![SourceForge downloads](https://img.shields.io/sourceforge/dt/angels-95.svg)](https://sourceforge.net/projects/angels-95/files/latest/download)
 [![Build](https://github.com/TribeWarez/Angels-95/actions/workflows/ci.yml/badge.svg)](https://github.com/TribeWarez/Angels-95/actions/workflows/ci.yml)
 
+![Angels95 — Northwind Refinery at night, snow falling](GameData/Screenshots/Northwind_Refinery_Night.png)
+
 
 Angels95 is a **multiplayer game world** built on **AngelTech** — the engine that
 began life as the OmegaTech Engine. It is a persistent, server-authoritative realm
