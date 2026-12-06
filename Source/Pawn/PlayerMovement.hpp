@@ -143,8 +143,15 @@ public:
     }
 
     // --- Controller tuning ---
-    float BaseSpeed = 5.4f;          // units/sec at movement_speed == 1
-    float SprintMultiplier = 1.6f;   // hold Shift
+    // Quake-ish pace. `movement_speed` on the player def multiplies this
+    // (Player.ozls authors 1.4), so the effective walk here is ~10.5 u/s and a
+    // sprint ~14.7 - a corridor (8 u) crosses in half a second. The old 5.4 was
+    // raylib's CAMERA_MOVE_SPEED default, i.e. a camera fly speed, not an arena
+    // shooter's: it read as walking through treacle next to Quake/UT. Speed is
+    // applied directly (no acceleration ramp or friction), which is also the
+    // Quake feel - full speed on the first frame, stop on the next.
+    float BaseSpeed = 7.5f;          // units/sec at movement_speed == 1
+    float SprintMultiplier = 1.4f;   // hold Shift
     float CrouchMultiplier = 0.5f;   // hold Ctrl
     float MouseSensitivity = 0.003f; // radians per pixel
     float LookDistance = 10.0f;      // camera target distance (matches old cam)

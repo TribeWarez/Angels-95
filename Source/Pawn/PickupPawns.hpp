@@ -29,7 +29,12 @@ public:
 private:
     PickupPawns() = default;
 
-    static constexpr double kAutoCollectInterval = 0.35;
+    // Walk-over collection must be sampled often enough that a sprinting player
+    // cannot pass a pickup BETWEEN two scans. At the Quake-ish 14.7 u/s sprint,
+    // 0.35 s covered 5.1 u - more than twice the 2 u walk-over radius, so a run
+    // past a pickup could miss it entirely. 0.12 s covers 1.76 u, just inside the
+    // radius, and the scan itself is a distance check over a list of tens.
+    static constexpr double kAutoCollectInterval = 0.12;
     static constexpr float kInteractRange = 5.0f;
     static constexpr float kWalkoverRange = 2.0f;
 

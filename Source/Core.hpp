@@ -1826,7 +1826,7 @@ void UpdatePlayer()
     if (HeadBob && !Debug && g_playerMovement.onGround && walking) {
         // ~1.6 cycles/sec at the base walk speed.
         s_phase += speed * 1.8f * dt;
-        const float base = g_playerMovement.BaseSpeed > 0.0f ? g_playerMovement.BaseSpeed : 5.4f;
+        const float base = g_playerMovement.BaseSpeed > 0.0f ? g_playerMovement.BaseSpeed : 7.5f;
         // Sprinting raises `speed` by the sprint multiplier, so the same formula
         // bobbed harder AND faster. Damp the amplitude while sprinting (the
         // frequency is left alone so a run still reads as a stride) - "a little",
