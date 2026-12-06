@@ -87,6 +87,16 @@ struct GameTypeInfo {
     // .ozls weapon def names. EMPTY = "everything the world defines is allowed".
     std::vector<std::string> allowedSpawnPawns;
     std::vector<std::string> allowedWeapons;
+
+    // Arena modes only (IsDeathmatchFamily): after the match ends, the server
+    // holds the final scoreboard for this long, then resets scores, respawns
+    // everyone and restores every pickup. A .ozls gametype def may override it
+    // with `intermission_seconds`. Before this a finished match stayed finished
+    // until the server process was restarted.
+    // LAST on purpose: the built-in table in GameType.cpp is aggregate-
+    // initialised positionally, so a field inserted mid-struct would silently
+    // take the value meant for the next one.
+    float intermissionSeconds = 10.0f;
 };
 
 // Per-match runtime state. Owned by GameState; advanced once per tick.
@@ -98,6 +108,10 @@ struct MatchState {
     enum class WinReason : uint8_t { NONE, SCORE_LIMIT, TIME_LIMIT };
     WinReason winner = WinReason::NONE;
     int       winningTeam = -1;   // -1 = draw / none
+    // Free-for-all winner (a player id). UINT32_MAX = draw / none / team mode.
+    uint32_t  winningPlayer = 0xFFFFFFFFu;
+    // Seconds of intermission left while `winner != NONE` (arena modes).
+    float     intermissionLeft = 0.0f;
 };
 
 // ---------------------------------------------------------------------------
@@ -128,8 +142,22 @@ bool ApplyScoreEvent(const GameTypeInfo& info, MatchState& st,
 
 // Evaluate win conditions without awarding anything. Split from
 // ApplyScoreEvent so the per-tick clock check is a pure read.
-struct WinCheck { MatchState::WinReason reason; int winningTeam; };
+struct WinCheck {
+    MatchState::WinReason reason;
+    int winningTeam;
+    uint32_t winningPlayer = 0xFFFFFFFFu;
+};
 WinCheck CheckWinConditions(const GameTypeInfo& info, const MatchState& st);
+
+// Free-for-all win check (`!info.teamBased`). The frag limit belongs to each
+// PLAYER: Deathmatch has teamCount 1, so every player sits on team 0, and the
+// team check above summed EVERYONE's frags into teamScores[0] - a 30-frag match
+// ended after 30 kills between all players and announced "Team 0 wins".
+//   * score limit: the highest scorer at or over the limit wins;
+//   * time limit:  the highest scorer wins, a tie at the top is a draw.
+struct PlayerScore { uint32_t id; int score; };
+WinCheck CheckPlayerWinConditions(const GameTypeInfo& info, const MatchState& st,
+                                  const PlayerScore* players, int count);
 
 // Server-owned team assignment. `requestedTeam` is a HINT ONLY: honoured only
 // when non-zero, in range [0, min(MAX_TEAMS, info.teamCount)], and would not

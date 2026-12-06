@@ -153,6 +153,22 @@ is the reference, and these are the constraints it is built to.
   the only way between the north and east yards was the long way round through the hall. Only the
   OUTER (east) wall may run the whole length. The map stayed "connected" throughout - every pad and
   pickup was reachable through the hall - which is why nothing flagged it.
+- **"Every space has two ways out" has to be checked per space, not believed from the header.**
+  The file's header claimed it for years while the SOUTH yard had one door (the corridor) and two
+  spawn pads - a spawn-camp pocket. `worldcheck` cannot see it: a single-door room is still
+  "reachable", and its blind-corridor test does not flag a room with one exit. The fix is the slag
+  trench (south yard <-> west yard), an exact `(x, y) -> (-x, -y)` mirror of the pipe trench so it
+  inherits proven dimensions. To verify a flank, seal the space's MAIN door in a scratch copy and
+  re-run `worldcheck`: its pads must stay reachable (they do via the trench), and must go
+  unreachable when the flank door is sealed too.
+- **Online spawns: many pads in many rooms, because the picker has no line-of-sight test.**
+  `oz::spawn::Choose` only skips a pad a living player stands within 2u of, so with 8 pads for 8
+  players a respawn routinely lands next to a fight. Northwind ships 17 (three per yard plus the
+  boiler room, both trenches and two hall corners) for `maxPlayers` 12. Playerstart yaw: 0 faces
+  -y, 90 +x, 180 +y, 270 -x (`PawnSystem` builds the look as `(sin yaw, -cos yaw)`); `worldcheck`
+  does NOT check facing, despite its header comment.
+- **Append new `pickup` lines, never insert them**: a pickup's network id is its file-order index,
+  so an insert renumbers every later pickup.
 - **A 1-wide stair tread cannot be climbed by a 1.5-wide body** (`PlayerMovement::Width`). Standing
   on tread N, the riser of N+1 is already inside your footprint. The machine block's new stair
   treads are therefore 2 deep. The engine's step-up resolution does lift the player onto a 1.0 riser

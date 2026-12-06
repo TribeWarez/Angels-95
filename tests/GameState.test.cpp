@@ -1991,6 +1991,99 @@ static int test_spawn_grace_adopts_first_update() {
     PASS(); return 0; END_TEST();
 }
 
+// Northwind is a Deathmatch with a 30-frag limit. Three players at 29 each is
+// 87 frags in total, which ended the old team-0 match long ago.
+static int test_ffa_match_ends_on_one_players_frag_limit() {
+    TEST("DM: the match ends when ONE player reaches the frag limit");
+    GameState gs;
+    gs.init_worlds("GameData", {"Northwind_Refinery"});
+    CHECK(gs.get_world(0) != nullptr);
+    CHECK(!gs.gametype_info().teamBased);
+    const int limit = gs.score_limit();
+    CHECK(limit > 1);
+    const uint32_t a = gs.add_player(1, "Alpha");
+    const uint32_t b = gs.add_player(2, "Bravo");
+    const uint32_t c = gs.add_player(3, "Charlie");
+    for (int i = 0; i < limit - 1; ++i) {
+        gs.register_kill(a, b);
+        gs.register_kill(b, c);
+        gs.register_kill(c, a);
+    }
+    CHECK(!gs.match_over());
+    gs.register_kill(b, a);                       // Bravo's frag #limit
+    CHECK(gs.match_over());
+    CHECK_EQ(gs.winning_player(), b);
+    CHECK(gs.intermission_left() > 0.0f);
+    // The table is frozen: a kill during the intermission changes nothing.
+    const int scoreA = gs.get_player(a)->score;
+    gs.register_kill(a, c);
+    CHECK_EQ(gs.get_player(a)->score, scoreA);
+    PASS(); return 0; END_TEST();
+}
+
+static int test_intermission_then_new_match() {
+    TEST("DM: after the intermission scores reset, everyone respawns, pickups return");
+    GameState gs;
+    gs.init_worlds("GameData", {"Northwind_Refinery"});
+    WorldState* ws = gs.get_world(0);
+    CHECK(ws != nullptr);
+    const uint32_t a = gs.add_player(1, "Alpha");
+    const uint32_t b = gs.add_player(2, "Bravo");
+    ServerPlayer* pa = gs.get_player(a);
+    ServerPlayer* pb = gs.get_player(b);
+    CHECK(pa && pb);
+
+    // Take one pickup so the reset has something to restore.
+    ServerPickup* taken = nullptr;
+    gs.for_each_pickup(0, [&](WorldState&, ServerPickup& p) { if (!taken) taken = &p; });
+    CHECK(taken != nullptr);
+    taken->active = false;
+    taken->respawn_time = 1000.0f;               // it must not come back on its own
+    gs.consume_respawned_pickups();
+
+    std::vector<uint32_t> respawned;
+    gs.set_on_player_state([&](const ServerPlayer& p, GameState::PlayerStateEvent e, int) {
+        if (e == GameState::PlayerStateEvent::Respawn) respawned.push_back(p.id);
+    });
+
+    pb->health = 5.0f;
+    for (int i = 0; i < gs.score_limit(); ++i) gs.register_kill(a, b);
+    CHECK(gs.match_over());
+    CHECK_EQ(gs.winning_player(), a);
+    const uint32_t gen = gs.match_generation();
+
+    // Nobody can be hurt during the intermission.
+    pb->dead = false;
+    pb->health = 50.0f;
+    gs.damage_player(*pb, 40, a, oz::gametype::DamageSource::PLAYER);
+    CHECK_APROX(pb->health, 50.0f, 0.001f);
+
+    // Half the intermission: still over.
+    const float hold = gs.intermission_left();
+    for (int i = 0; i < (int)(hold * 5.0f); ++i) gs.tick(0.1f);
+    CHECK(gs.match_over());
+    // The rest of it (plus a tick): a new match.
+    for (int i = 0; i < (int)(hold * 5.0f) + 2; ++i) gs.tick(0.1f);
+    CHECK(!gs.match_over());
+    CHECK_EQ(gs.match_generation(), gen + 1);
+    CHECK_EQ(pa->score, 0);
+    CHECK_EQ(pa->kills, 0u);
+    CHECK_EQ(pb->deaths, 0u);
+    CHECK(!pa->dead && !pb->dead);
+    CHECK_APROX(pb->health, pb->max_health, 0.001f);
+    // Both were placed (and told), on different pads.
+    CHECK(std::count(respawned.begin(), respawned.end(), a) >= 1);
+    CHECK(std::count(respawned.begin(), respawned.end(), b) >= 1);
+    const float dx = pa->position.x - pb->position.x, dz = pa->position.z - pb->position.z;
+    CHECK(dx * dx + dz * dz > 1.0f);
+    CHECK(taken->active);
+    CHECK(gs.consume_respawned_pickups().size() >= 1);   // and clients are told
+    // The new match scores again.
+    gs.register_kill(b, a);
+    CHECK_EQ(pb->score, 1);
+    PASS(); return 0; END_TEST();
+}
+
 static int test_kill_and_death_counters() {
     TEST("kill/death counters feed the scoreboard (killer +1 kill, victim +1 death)");
     GameState gs;
@@ -2148,6 +2241,8 @@ int main() {
     failures += test_hosted_server_dies_with_client();
     failures += test_spawn_grace_adopts_first_update();
     failures += test_kill_and_death_counters();
+    failures += test_ffa_match_ends_on_one_players_frag_limit();
+    failures += test_intermission_then_new_match();
     failures += test_pickup_respawns_repeatedly();
     failures += test_pickup_delay_is_never_zero();
     failures += test_starting_mission_flag_roundtrip();

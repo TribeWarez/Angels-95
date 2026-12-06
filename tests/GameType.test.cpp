@@ -190,6 +190,56 @@ static int test_time_limit_tie_is_draw() {
 // ---------------------------------------------------------------------------
 // AssignTeam
 // ---------------------------------------------------------------------------
+// Deathmatch puts every player on team 0. The team check summed all frags into
+// teamScores[0], so the match ended after `scoreLimit` kills BETWEEN everyone.
+static int test_ffa_frag_limit_is_per_player() {
+    TEST("FFA: the frag limit belongs to one player, not to the team-0 sum");
+    using namespace oz::gametype;
+    GameTypeInfo info = GameTypeInfoFor(GameType::DEATHMATCH);
+    info.scoreLimit = 10;
+    MatchState st;
+    // 9 + 9 + 9 = 27 frags in total, nobody at 10: the match goes on.
+    PlayerScore rows[3] = {{1, 9}, {2, 9}, {3, 9}};
+    WinCheck wc = CheckPlayerWinConditions(info, st, rows, 3);
+    CHECK_ENUM_EQ(wc.reason, MatchState::WinReason::NONE);
+    rows[1].score = 10;
+    wc = CheckPlayerWinConditions(info, st, rows, 3);
+    CHECK_ENUM_EQ(wc.reason, MatchState::WinReason::SCORE_LIMIT);
+    CHECK_EQ(wc.winningPlayer, 2u);
+    PASS(); return 0; END_TEST();
+}
+
+static int test_ffa_time_limit_leader_and_draw() {
+    TEST("FFA time limit: the leader wins, a tie at the top is a draw");
+    using namespace oz::gametype;
+    GameTypeInfo info = GameTypeInfoFor(GameType::DEATHMATCH);
+    info.scoreLimit = 50;
+    info.timeLimitEnabled = true;
+    info.timeLimitMinutes = 1.0f;
+    MatchState st;
+    st.elapsedSeconds = 30.0f;
+    PlayerScore rows[3] = {{1, 4}, {2, 7}, {3, 7}};
+    CHECK_ENUM_EQ(CheckPlayerWinConditions(info, st, rows, 3).reason, MatchState::WinReason::NONE);
+    st.elapsedSeconds = 60.0f;
+    WinCheck wc = CheckPlayerWinConditions(info, st, rows, 3);
+    CHECK_ENUM_EQ(wc.reason, MatchState::WinReason::TIME_LIMIT);
+    CHECK(wc.winningPlayer == 0xFFFFFFFFu);          // 7 vs 7: draw
+    rows[2].score = 8;
+    wc = CheckPlayerWinConditions(info, st, rows, 3);
+    CHECK_EQ(wc.winningPlayer, 3u);
+    // No players at all is not a result.
+    CHECK_ENUM_EQ(CheckPlayerWinConditions(info, st, nullptr, 0).reason, MatchState::WinReason::NONE);
+    PASS(); return 0; END_TEST();
+}
+
+static int test_builtin_table_keeps_intermission_default() {
+    TEST("built-in modes keep the 10 s intermission (field is last in the aggregate)");
+    using namespace oz::gametype;
+    for (GameType t : AllGameTypes())
+        CHECK_APROX(GameTypeInfoFor(t).intermissionSeconds, 10.0f, 1e-6f);
+    PASS(); return 0; END_TEST();
+}
+
 static int test_assign_team_balances() {
     TEST("AssignTeam picks the smaller team");
     using namespace oz::gametype;
@@ -371,6 +421,9 @@ int main() {
     failures += test_time_limit_ends_match();
     failures += test_time_limit_picks_highest_team();
     failures += test_time_limit_tie_is_draw();
+    failures += test_ffa_frag_limit_is_per_player();
+    failures += test_ffa_time_limit_leader_and_draw();
+    failures += test_builtin_table_keeps_intermission_default();
     failures += test_assign_team_balances();
     failures += test_assign_team_honours_valid_request();
     failures += test_assign_team_refuses_out_of_range();

@@ -177,6 +177,33 @@ WinCheck CheckWinConditions(const GameTypeInfo& info, const MatchState& st) {
     return out;
 }
 
+WinCheck CheckPlayerWinConditions(const GameTypeInfo& info, const MatchState& st,
+                                  const PlayerScore* players, int count) {
+    WinCheck out{ MatchState::WinReason::NONE, -1, 0xFFFFFFFFu };
+    if (!players || count <= 0) return out;
+
+    int best = 0;
+    bool tie = false;
+    for (int i = 1; i < count; i++) {
+        if (players[i].score > players[best].score) { best = i; tie = false; }
+        else if (players[i].score == players[best].score) tie = true;
+    }
+    if (info.scoreLimitEnabled && info.scoreLimit > 0 &&
+        players[best].score >= info.scoreLimit) {
+        // Kills are scored one at a time, so two players cannot cross the limit
+        // on the same event; `tie` cannot be true here in practice. Still, never
+        // crown one of two equal leaders by index order.
+        out.reason = MatchState::WinReason::SCORE_LIMIT;
+        out.winningPlayer = tie ? 0xFFFFFFFFu : players[best].id;
+        return out;
+    }
+    if (info.timeLimitEnabled && st.elapsedSeconds >= info.timeLimitMinutes * 60.0f) {
+        out.reason = MatchState::WinReason::TIME_LIMIT;
+        out.winningPlayer = tie ? 0xFFFFFFFFu : players[best].id;
+    }
+    return out;
+}
+
 int AssignTeam(const GameTypeInfo& info, const std::vector<int>& teamSizes,
                int requestedTeam) {
     const int teamCap = std::max(1, info.teamCount);
@@ -256,6 +283,7 @@ GameTypeInfo GameTypeInfoFromOverride(const std::string& defName) {
     applyInt("team_count", &GameTypeInfo::teamCount);
     applyFloat("respawn_time", &GameTypeInfo::respawnTime);
     applyFloat("time_limit_minutes", &GameTypeInfo::timeLimitMinutes);
+    applyFloat("intermission_seconds", &GameTypeInfo::intermissionSeconds);
     applyBool("friendly_fire", &GameTypeInfo::friendlyFire);
     applyBool("respawn_enabled", &GameTypeInfo::respawnEnabled);
     applyBool("score_limit_enabled", &GameTypeInfo::scoreLimitEnabled);

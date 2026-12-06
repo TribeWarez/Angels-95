@@ -15,6 +15,13 @@ static double now_seconds() {
     return duration_cast<duration<double>>(steady_clock::now().time_since_epoch()).count();
 }
 
+float OmegaClient::intermission_left() const {
+    std::lock_guard<std::mutex> l(m_msg_mutex);
+    if (!m_matchOver || m_intermissionSecs <= 0.0f) return 0.0f;
+    const float left = m_intermissionSecs - (float)(now_seconds() - m_intermissionAt);
+    return left > 0.0f ? left : 0.0f;
+}
+
 static uint32_t id_to_color_packed(uint32_t id) {
     // Deterministic and well spread. This used to be `id * 1234567` with the
     // channels shifted out of range: `(c >> 16) & 0xFF0000` keeps bits 32..39 of
@@ -570,9 +577,26 @@ void OmegaClient::handle_message(const net::NetworkMessage& msg) {
                 totals.name[sizeof(totals.name) - 1] = '\0';
                 m_scoreTotals[ss.player_id] = totals;
             }
+            // Match / intermission tail (second optional tail).
+            if (msg.size >= net::kScoreStateSizeWithMatch) {
+                net::ScoreStateMatch match{};
+                memcpy(&match, msg.payload + net::kScoreStateSizeWithTotals, sizeof(match));
+                m_matchWinner = ss.matchOver ? match.winningPlayer : UINT32_MAX;
+                m_intermissionSecs = ss.matchOver ? (float)match.intermissionSeconds : 0.0f;
+                m_intermissionAt = now_seconds();
+            }
             if (ss.matchOver) {
+                // Stamp the TRANSITION only. Every row of every 1 Hz broadcast
+                // carries matchOver, and re-stamping on each one restarted the
+                // banner's fade-in forever.
+                if (!m_matchOver) m_matchOverAt = now_seconds();
                 m_matchOver = true;
-                m_matchOverAt = now_seconds();
+            } else if (m_matchOver) {
+                // The server restarted the match: it was never cleared before,
+                // so a second match would have looked finished from the start.
+                m_matchOver = false;
+                m_matchWinner = UINT32_MAX;
+                m_intermissionSecs = 0.0f;
             }
             break;
         }

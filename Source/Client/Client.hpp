@@ -220,14 +220,31 @@ public:
         std::lock_guard<std::mutex> l(m_msg_mutex);
         return m_scoreTotals;
     }
-    bool match_over() const { return m_matchOver; }
-    double match_over_at() const { return m_matchOverAt; }
+    bool match_over() const {
+        std::lock_guard<std::mutex> l(m_msg_mutex);
+        return m_matchOver;
+    }
+    double match_over_at() const {
+        std::lock_guard<std::mutex> l(m_msg_mutex);
+        return m_matchOverAt;
+    }
     int winning_team() const {
+        std::lock_guard<std::mutex> l(m_msg_mutex);
         for (const auto& [pid, ss] : m_scores) {
             if (ss.matchOver) return ss.winningTeam;
         }
         return -1;
     }
+    // Free-for-all winner from SCORE_STATE's match tail; UINT32_MAX for a draw,
+    // a team mode, or a server that predates the tail.
+    uint32_t winning_player() const {
+        std::lock_guard<std::mutex> l(m_msg_mutex);
+        return m_matchWinner;
+    }
+    // Seconds until the next match (0 = none coming). The server reports whole
+    // seconds at 1 Hz; this counts down locally between reports so the HUD
+    // timer ticks smoothly.
+    float intermission_left() const;   // Client.cpp (uses its clock)
 
     // Callbacks for game integration
     void set_on_scene_received(std::function<void(const std::string&)> cb) {
@@ -377,6 +394,9 @@ private:
     std::unordered_map<uint32_t, net::ScoreStateTotals> m_scoreTotals;
     bool m_matchOver = false;
     double m_matchOverAt = 0.0;
+    uint32_t m_matchWinner = UINT32_MAX;
+    float m_intermissionSecs = 0.0f;
+    double m_intermissionAt = 0.0;
 
     std::function<void(const std::string&)> m_on_scene_received;
     std::function<void(const std::string&)> m_on_chat_received;

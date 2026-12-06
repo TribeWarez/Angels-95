@@ -1879,17 +1879,31 @@ int main(int argc, char** argv) {
             {
                 static double lastScoreBroadcast = 0.0;
                 static bool lastMatchOverSeen = false;
+                static uint32_t lastMatchGeneration = 0;
                 double now = static_cast<double>(time(nullptr));
                 bool matchOver = g_game_state.match_over();
+                // A restart zeroes every row; send that at once rather than up
+                // to a second late, so nobody sees last match's table under a
+                // fresh spawn.
+                const bool matchJustRestarted =
+                    g_game_state.match_generation() != lastMatchGeneration;
                 // `|| matchOver` used to re-send the whole table (and the "match
                 // ended" chat line) on EVERY TICK once a match finished, because
                 // `now` only moves once a second. That was rows x players datagrams
                 // per tick; fire on the transition instead.
                 bool matchJustEnded = matchOver && !lastMatchOverSeen;
-                if (now - lastScoreBroadcast >= 1.0 || matchJustEnded) {
-                    // One packet buffer per row, reused: base + the optional
-                    // scoreboard totals tail (see kScoreStateSizeWithTotals).
-                    uint8_t buf[net::kScoreStateSizeWithTotals];
+                if (now - lastScoreBroadcast >= 1.0 || matchJustEnded || matchJustRestarted) {
+                    // One packet buffer per row, reused: base + the scoreboard
+                    // totals tail + the match/intermission tail
+                    // (kScoreStateSizeWithTotals, kScoreStateSizeWithMatch).
+                    uint8_t buf[net::kScoreStateSizeWithMatch];
+                    net::ScoreStateMatch match{};
+                    match.winningPlayer = matchOver ? g_game_state.winning_player() : UINT32_MAX;
+                    {
+                        const float left = matchOver ? g_game_state.intermission_left() : 0.0f;
+                        match.intermissionSeconds =
+                            (uint16_t)std::max(0, std::min(0xFFFF, (int)std::ceil(left)));
+                    }
                     for (const auto& row : g_game_state.players()) {
                         if (!row.connected) continue;
 
@@ -1907,6 +1921,7 @@ int main(int argc, char** argv) {
 
                         std::memcpy(buf, &ss, sizeof(ss));
                         std::memcpy(buf + sizeof(ss), &totals, sizeof(totals));
+                        std::memcpy(buf + net::kScoreStateSizeWithTotals, &match, sizeof(match));
 
                         net::NetworkMessage msg{};
                         msg.magic = net::MAGIC;
@@ -1948,11 +1963,29 @@ int main(int argc, char** argv) {
                             }
                         }
                     }
-                    if (matchOver) {
-                        std::string text = g_game_state.winning_team() >= 0
-                            ? "Match ended: Team " + std::to_string(g_game_state.winning_team()) + " wins!"
-                            : "Match ended: Draw";
-                        net::ChatData cd;
+                    // Chat on the TRANSITIONS only. This used to fire on every
+                    // 1 Hz broadcast while the match was over, i.e. a "Match
+                    // ended" line per second for the rest of the session.
+                    std::string text;
+                    if (matchJustEnded) {
+                        const uint32_t wp = g_game_state.winning_player();
+                        const ServerPlayer* w = (wp != UINT32_MAX) ? g_game_state.get_player(wp) : nullptr;
+                        if (w)
+                            text = std::string("Match over: ") + w->name + " wins with " +
+                                   std::to_string(w->score) + " frags!";
+                        else if (!g_game_state.gametype_info().teamBased || g_game_state.winning_team() < 0)
+                            text = "Match over: draw!";
+                        else
+                            text = "Match over: Team " + std::to_string(g_game_state.winning_team()) + " wins!";
+                        if (g_game_state.intermission_left() > 0.0f)
+                            text += " Next match in " +
+                                    std::to_string((int)std::ceil(g_game_state.intermission_left())) + " s.";
+                    } else if (matchJustRestarted) {
+                        text = "New match! First to " + std::to_string(g_game_state.score_limit()) +
+                               (g_game_state.gametype_info().teamBased ? " points." : " frags.");
+                    }
+                    if (!text.empty()) {
+                        net::ChatData cd{};
                         strncpy(cd.text, text.c_str(), sizeof(cd.text) - 1);
                         net::NetworkMessage msg{};
                         msg.magic = net::MAGIC;
@@ -1965,6 +1998,7 @@ int main(int argc, char** argv) {
                     }
                     lastScoreBroadcast = now;
                     lastMatchOverSeen = matchOver;
+                    lastMatchGeneration = g_game_state.match_generation();
                 }
             }
 

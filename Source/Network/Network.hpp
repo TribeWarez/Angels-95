@@ -672,6 +672,20 @@ struct ScoreStateTotals {
 };
 constexpr size_t kScoreStateSizeWithTotals = kScoreStateSizeBase + sizeof(ScoreStateTotals);
 
+// Second optional tail, after ScoreStateTotals: the match result and the
+// intermission countdown. Gate on `msg.size >= kScoreStateSizeWithMatch`; an
+// older server stops at the totals and the client falls back to `winningTeam`.
+// `winningPlayer` is the free-for-all winner (UINT32_MAX = draw or team mode) -
+// a Deathmatch puts everyone on team 0, so winningTeam alone could only ever
+// announce "Team 0 wins". `intermissionSeconds` counts down to the next match
+// while matchOver is set (0 = no restart is coming).
+struct ScoreStateMatch {
+    uint32_t winningPlayer;
+    uint16_t intermissionSeconds;
+    uint16_t reserved;
+};
+constexpr size_t kScoreStateSizeWithMatch = kScoreStateSizeWithTotals + sizeof(ScoreStateMatch);
+
 struct CommandData {
     char cmd[64];
     char args[256];

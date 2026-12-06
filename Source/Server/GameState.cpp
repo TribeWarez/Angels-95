@@ -1348,6 +1348,9 @@ void GameState::damage_player(ServerPlayer& player, int amount,
     // ends resolve damage identically. This used to be a flat 20% cut that
     // ignored the defense stat entirely.
     if (player.dead) return;   // already dead; ignore further damage
+    // Intermission: the result is final and the scoreboard is up. Nobody can be
+    // hurt until the next match starts.
+    if (match_over() && arena_mode()) return;
     const float health_before = player.health;
     float mitigated = oz::MitigateDamage((float)amount, (float)player.armor);
     player.health -= (int)mitigated;
@@ -1378,14 +1381,26 @@ void GameState::register_kill(uint32_t killer_id, uint32_t victim_id,
         return; // non-scoring modes
     }
     if (killer_id == UINT32_MAX) return; // no killer to credit
+    // The scoreboard is frozen once the match is decided: nothing that happens
+    // during the intermission may change the result being shown.
+    if (match_over()) return;
+    // Free-for-all arena modes score PLAYERS, not team 0 (see
+    // CheckPlayerWinConditions); team modes keep the team tally.
+    const bool ffa = !m_gameTypeInfo.teamBased && arena_mode();
     if (killer_id == victim_id) {
         // Suicide: apply penalty to the killer's own team
         ServerPlayer* p = get_player(killer_id);
         if (p) {
             p->score += m_gameTypeInfo.suicidePenalty;
-            oz::gametype::MatchState::WinReason r;
-            oz::gametype::ApplyScoreEvent(m_gameTypeInfo, m_match, p->team,
-                                          m_gameTypeInfo.suicidePenalty, &r);
+            if (ffa) {
+                evaluate_match_end();
+            } else {
+                oz::gametype::MatchState::WinReason r;
+                oz::gametype::ApplyScoreEvent(m_gameTypeInfo, m_match, p->team,
+                                              m_gameTypeInfo.suicidePenalty, &r);
+                if (r != oz::gametype::MatchState::WinReason::NONE)
+                    end_match({r, m_match.winningTeam, UINT32_MAX});
+            }
         }
         return;
     }
@@ -1408,9 +1423,78 @@ void GameState::register_kill(uint32_t killer_id, uint32_t victim_id,
 
     killer->score += m_gameTypeInfo.killScore;
     killer->kills++;                                // scoreboard total
+    if (ffa) {
+        // Decided on the kill itself, not on the next tick, so the frag that
+        // reaches the limit is the last one that counts.
+        evaluate_match_end();
+        return;
+    }
     oz::gametype::MatchState::WinReason r;
     oz::gametype::ApplyScoreEvent(m_gameTypeInfo, m_match, killer->team,
                                   m_gameTypeInfo.killScore, &r);
+    if (r != oz::gametype::MatchState::WinReason::NONE)
+        end_match({r, m_match.winningTeam, UINT32_MAX});
+}
+
+void GameState::evaluate_match_end() {
+    if (match_over()) return;
+    oz::gametype::WinCheck wc{oz::gametype::MatchState::WinReason::NONE, -1, UINT32_MAX};
+    if (!m_gameTypeInfo.teamBased && arena_mode()) {
+        std::vector<oz::gametype::PlayerScore> rows;
+        rows.reserve(m_players.size());
+        for (const auto& p : m_players)
+            if (p.connected) rows.push_back({p.id, p.score});
+        wc = oz::gametype::CheckPlayerWinConditions(m_gameTypeInfo, m_match,
+                                                    rows.data(), (int)rows.size());
+    } else {
+        wc = oz::gametype::CheckWinConditions(m_gameTypeInfo, m_match);
+    }
+    if (wc.reason != oz::gametype::MatchState::WinReason::NONE)
+        end_match(wc);
+}
+
+void GameState::end_match(const oz::gametype::WinCheck& wc) {
+    m_match.winner = wc.reason;
+    m_match.winningTeam = wc.winningTeam;
+    m_match.winningPlayer = wc.winningPlayer;
+    // Only arena modes cycle. Anything else ends exactly as it always has: the
+    // result stands until the server restarts.
+    m_match.intermissionLeft = arena_mode() ? std::max(0.0f, m_gameTypeInfo.intermissionSeconds)
+                                            : 0.0f;
+    OZ_INFO("Match ended: reason=%d team=%d player=%u, next match in %.0f s",
+            (int)wc.reason, wc.winningTeam, wc.winningPlayer, m_match.intermissionLeft);
+}
+
+void GameState::reset_match() {
+    const oz::gametype::GameType type = m_match.type;
+    m_match = oz::gametype::MatchState{};
+    m_match.type = type;
+    ++m_matchGeneration;
+
+    // Everyone counts as dead first, so choose_spawn (which only avoids LIVING
+    // players) spreads the new match across the pads: each player placed claims
+    // a pad, the ones still waiting claim none.
+    for (auto& p : m_players) {
+        p.score = 0;
+        p.kills = 0;
+        p.deaths = 0;
+        if (p.connected) p.dead = true;
+    }
+    for (auto& p : m_players) {
+        if (!p.connected) continue;
+        respawn_dead_player(p);   // full health + PLAYER_STATE(Respawn) teleport
+    }
+    // Every pickup back on its pad (each restore is reported to clients through
+    // consume_respawned_pickups, the same path a timed respawn uses), and no
+    // shot from the old match may land in the new one.
+    for (auto& ws : m_worlds) {
+        auto restore = [&](ServerPickup& pk) { if (!pk.active) respawn_pickup(ws, pk); };
+        for (auto& part : ws.partitions)
+            for (auto& pk : part.pickups) restore(pk);
+        for (auto& pk : ws.global_pickups) restore(pk);
+        ws.projectiles.clear();
+    }
+    OZ_INFO("Match restarted (match %u)", m_matchGeneration);
 }
 
 // ---------------------------------------------------------------------------
@@ -1542,12 +1626,12 @@ void GameState::tick(float dt) {
     // is a pure read (no score mutation), so calling it every tick is cheap.
     if (!match_over()) {
         m_match.elapsedSeconds += dt;
-        oz::gametype::WinCheck wc = oz::gametype::CheckWinConditions(m_gameTypeInfo, m_match);
-        if (wc.reason != oz::gametype::MatchState::WinReason::NONE) {
-            m_match.winner = wc.reason;
-            m_match.winningTeam = wc.winningTeam;
-            OZ_INFO("Match ended: reason=%d team=%d", (int)wc.reason, wc.winningTeam);
-        }
+        evaluate_match_end();
+    } else if (arena_mode()) {
+        // Intermission: hold the final scoreboard, then start the next match.
+        m_match.intermissionLeft -= dt;
+        if (m_match.intermissionLeft <= 0.0f)
+            reset_match();
     }
 
     // Player health/magic/penergy regeneration every tick

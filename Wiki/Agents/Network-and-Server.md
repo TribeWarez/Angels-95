@@ -103,6 +103,23 @@ Part of the agent rule set; the index is the repo-root `AGENTS.md`. These sectio
   author 8; the browser used to show 24 phantom slots. `on_player_join` now
   acts on `add_player` returning nothing: it sends "server is full" and kicks,
   instead of leaving a ghost connected at the network layer.
+- **Arena matches end, hold an intermission, and restart.** Deathmatch has `teamCount` 1, so
+  every player is on team 0, and the team check summed EVERYONE's frags into `teamScores[0]`: a
+  30-frag match ended after 30 kills between all players and announced "Team 0 wins". Free-for-all
+  arena modes now use `CheckPlayerWinConditions` (per-player frag limit; time limit -> leader, tie
+  -> draw), evaluated on the kill itself. Once decided, `register_kill` and `damage_player` are
+  frozen, `GameTypeInfo::intermissionSeconds` (10, `.ozls` key `intermission_seconds`) counts
+  down in `tick()`, then `reset_match()` zeroes score/kills/deaths, respawns every connected
+  player on a chosen pad (all marked dead first so `choose_spawn` spreads them), restores every
+  pickup through the normal respawn report and drops projectiles. Non-arena modes keep the old
+  "ends for good" rule. **`intermissionSeconds` is the LAST field of `GameTypeInfo` on purpose**:
+  the built-in table is positional aggregate init. `SCORE_STATE` carries a second optional tail
+  `ScoreStateMatch {winningPlayer, intermissionSeconds}` (gate `kScoreStateSizeWithMatch`, no
+  protocol bump). The client stamps `match_over_at` on the transition only (it re-stamped on every
+  1 Hz row, restarting the banner) and CLEARS `m_matchOver` when a row says the match is live
+  again; the HUD forces the full scoreboard open for the intermission with the winner and a
+  countdown. The server's "Match over" chat used to repeat every second; it now fires on the
+  end and restart transitions only.
 - **TDM friendly fire is enemy-only.** The projectile PvP loop skips a
   same-team target when `m_gameTypeInfo.teamBased`, and `register_kill` refuses
   to score a team kill even if a future caller reaches it directly. With

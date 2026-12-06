@@ -555,6 +555,21 @@ public:
     oz::gametype::MatchState m_match;
     bool match_over() const { return m_match.winner != oz::gametype::MatchState::WinReason::NONE; }
     int winning_team() const { return m_match.winningTeam; }
+    // Free-for-all winner; UINT32_MAX for a draw or a team mode.
+    uint32_t winning_player() const { return m_match.winningPlayer; }
+    // Seconds until the next match while the scoreboard is held (arena modes).
+    float intermission_left() const { return m_match.intermissionLeft; }
+    // Bumped by every reset_match(), so the network layer can tell "a new
+    // match started" from "still the same match" without a second flag.
+    uint32_t match_generation() const { return m_matchGeneration; }
+    // Deathmatch family (DM, TDM, CTF and aliases): the modes that end, hold an
+    // intermission and restart. Other modes keep their old end-of-match rule.
+    bool arena_mode() const { return oz::gametype::IsDeathmatchFamily(m_gameTypeInfo.id); }
+    // End-of-intermission reset: scores/kills/deaths to zero, every connected
+    // player respawned on a chosen pad with full health, every pickup restored,
+    // projectiles in flight dropped. Public so tests and an admin command can
+    // drive it; tick() calls it when the intermission runs out.
+    void reset_match();
     const oz::gametype::GameTypeInfo& gametype_info() const { return m_gameTypeInfo; }
     oz::gametype::GameType gametype_id() const { return m_gameTypeInfo.id; }
     int score_limit() const { return m_gameTypeInfo.scoreLimit; }
@@ -654,6 +669,11 @@ private:
     uint32_t m_tick_count = 0;
     std::vector<WorldState> m_worlds;
     std::vector<RespawnedPickupInfo> m_respawned_this_tick;
+    uint32_t m_matchGeneration = 0;
+    // Evaluate the win rule for the current mode and, on a win, freeze the
+    // match and start the intermission. No-op once the match is over.
+    void evaluate_match_end();
+    void end_match(const oz::gametype::WinCheck& wc);
     // Set by the server (see set_on_player_state); may be empty in tests.
     PlayerStateFn m_onPlayerState;
     // Set by the server (see set_on_player_hit); empty = no hit FX.

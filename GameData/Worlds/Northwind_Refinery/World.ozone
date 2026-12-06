@@ -15,6 +15,12 @@
 #     HALL - corridor - YARD              the direct door
 #     HALL - boiler room - WEST YARD      the indoor loop on the west flank
 #     NORTH YARD - pipe trench - EAST YARD  the long flank behind the walls
+#     SOUTH YARD - slag trench - WEST YARD  its point-mirror in the south-west.
+#                                         Before it the furnace court had ONE
+#                                         door: a dead end with two spawn pads
+#                                         in it, i.e. a spawn-camp pocket.
+#     The two trenches plus the corridors make an outer ring, so a fight can
+#     always be left by a second exit and the hall is not the only crossing.
 #     HALL catwalk ring at 7              a third level, both perches and both
 #                                         bridges, reached by two stair runs
 #
@@ -32,6 +38,7 @@
 #                        |                             |
 #                 SOUTH YARD - furnace court       (cooling tower)
 #                 (x -45..45, y -120..-50)
+#                        \ slag trench (y -104..-96 -> x -74..-66) -> WEST YARD
 #
 #   "boiler" is the 20 x 24 room between the hall's west wall (x -30) and the
 #   west yard's east wall (x -50), y -30..-6, with a 6-high door on each side.
@@ -44,6 +51,16 @@
 #   8-high tunnels. Doorways are the full corridor cross-section (12 x 8), well
 #   over the 5.5 a jump needs. The hall catwalk tops out at 7, so the space under
 #   it has 6.5 of clearance - never a stand-but-cannot-jump trap.
+#
+# ONLINE DEATHMATCH
+#   Sized for up to 12 (levelinfo maxPlayers): the footprint is four 70 x 90
+#   yards plus a 60 x 60 hall, which is a ghost town at 8 once the flanks open.
+#   17 spawn pads spread over EVERY space - yards, hall, boiler room and both
+#   trenches - because the server's pick (oz::spawn::Choose) only skips a pad a
+#   living player is standing on (2u); it has no line-of-sight test, so the only
+#   defence against spawning into a fight is having many pads in many rooms.
+#   Pads sit in sheltered corners and face an exit, never a wall.
+#   Every yard carries a weapon and a heal, so each one is worth visiting.
 #
 # Format: ozone v1.0
 
@@ -254,6 +271,31 @@ add cyl 68 90 5.4 0.9 0.9 0.6 12 0 5
 light point 70 99 7 255 200 150 0.8 19 effect=4
 
 # ============================================================================
+# Slag trench - south yard to west yard (point mirror of the pipe trench)
+# ============================================================================
+# Every coordinate is the pipe trench's with (x, y) -> (-x, -y), so it inherits
+# the same proven dimensions: 8 wide, 8 high, floor at 0, and the L-junction rule
+# (the INNER wall of each leg stops at the other leg; only the outer walls run
+# the full length). Without it the furnace court's only door was the south
+# corridor.
+# East-west leg, y -104..-96. Its north wall stops at x -66 (the junction).
+add box -59.5 -100 -0.4 30 0.8 10 0 4
+add box -55 -96 4 22 8 1 0 2
+add box -59.5 -104 4 30 8 1 0 2
+add box -59.5 -100 8.4 30 0.8 10 0 6
+# North-south leg, x -74..-66. The inner (east) wall stops at y -96.
+add box -70 -74.5 -0.4 10 0.8 61 0 4
+add box -66 -70 4 1 8 52 0 2
+add box -74 -74.5 4 1 8 61 0 2
+add box -70 -74.5 8.4 10 0.8 61 0 6
+# Pipe runs at 6.5 and a valve, same clearances as the pipe trench.
+add box -60 -97.4 6.5 28 0.8 0.8 0 5
+add box -70.6 -62 6.5 0.8 0.8 30 0 5
+add cyl -68 -90 2.6 1.1 1.1 2.6 12 0 5
+add cyl -68 -90 5.4 0.9 0.9 0.6 12 0 5
+light point -70 -99 7 255 170 110 0.8 19 effect=4
+
+# ============================================================================
 # Yard perimeter walls - 10 tall, open to the sky
 # ============================================================================
 # North yard (x -45..45, y 50..120): door at x -6..6, plus the trench door at
@@ -270,7 +312,11 @@ add box 45 100 9 1 2 8 0 2
 add box -25.5 -50 5 39 10 1 0 2
 add box 25.5 -50 5 39 10 1 0 2
 add box 0 -120 5 90 10 1 0 2
-add box -45 -85 5 1 10 70 0 2
+# West wall carries the slag-trench door at y -104..-96 (mirror of the north
+# yard's east-wall trench door), lintel over the 8-high trench opening.
+add box -45 -73 5 1 10 46 0 2
+add box -45 -112 5 1 10 16 0 2
+add box -45 -100 9 1 2 8 0 2
 add box 45 -85 5 1 10 70 0 2
 # West yard (x -120..-50, y -45..45): door at y -6..6, plus the boiler-room
 # door at y -24..-16 (the hall's second way out this side).
@@ -280,7 +326,10 @@ add box -50 -20 8 1 4 8 0 2
 add box -50 25.5 5 1 10 39 0 2
 add box -120 0 5 1 10 90 0 2
 add box -85 45 5 70 10 1 0 2
-add box -85 -45 5 70 10 1 0 2
+# South wall: the slag-trench door at x -74..-66 (mirror of the east yard's).
+add box -58 -45 5 16 10 1 0 2
+add box -97 -45 5 46 10 1 0 2
+add box -70 -45 9 8 2 1 0 2
 # East yard (x 50..120, y -45..45): door at y -6..6, plus the trench door at
 # x 66..74 on the north wall.
 add box 50 -25.5 5 1 10 39 0 2
@@ -510,7 +559,8 @@ add box -70 110 6 22 12 14 0 2
 add box 92 -92 9 20 18 16 0 2
 add cyl 74 -112 22 4 4 22 16 0 2
 add box -92 -92 8 24 16 16 0 2
-add cyl -74 -60 18 3.5 3.5 18 16 0 2
+# (was at -74,-60: inside what is now the slag trench's north-south leg)
+add cyl -90 -62 18 3.5 3.5 18 16 0 2
 
 # ============================================================================
 # Lights
@@ -571,7 +621,7 @@ zone reverb -30 -30 0 30 30 14 1 name=northwind_hall
 # and is authored against IT, and a panorama's bright band lands wherever the
 # artist put it - both paint a hard-edged patch overhead that does not match the
 # sides (b141 shipped the first, b143 the second).
-levelinfo 7 8 3 0 15 30 0 GameData/Tex/Global/Sky/sky_grad_night.png GameData/Tex/Global/Sky/sky_grad_night.png gametype=deathmatch
+levelinfo 7 12 3 0 15 30 0 GameData/Tex/Global/Sky/sky_grad_night.png GameData/Tex/Global/Sky/sky_grad_night.png gametype=deathmatch
 # Snowfall: type 1 = snow, density 220, speed 2, near-white flakes, slight drift.
 # Density is SPAWNS PER SECOND, and the steady-state field is density x the
 # flake's LIFETIME (~12.3 s: 11.4 s to cross the 50-unit box plus jitter), so
@@ -582,8 +632,10 @@ levelinfo 7 8 3 0 15 30 0 GameData/Tex/Global/Sky/sky_grad_night.png GameData/Te
 particles 1 220 2 240 244 255 0.6 0.2
 
 # ============================================================================
-# Player starts - two per yard, each facing into its own space
+# Player starts - 17 pads over every space, each facing into the room
 # ============================================================================
+# yaw: 0 faces -y (south), 90 +x (east), 180 +y (north), 270 -x (west).
+# The original eight, two per yard:
 playerstart -38 58 0.2 180
 playerstart 38 112 0.2 0
 playerstart -38 -112 0.2 180
@@ -592,6 +644,18 @@ playerstart -112 38 0.2 90
 playerstart -60 -42 0.2 90
 playerstart 112 38 0.2 270
 playerstart 112 -38 0.2 270
+# A third pad per yard, in a corner the other two do not see.
+playerstart -20 116 0.2 0
+playerstart 34 -72 0.2 0
+playerstart -95 20 0.2 90
+playerstart 100 -10 0.2 270
+# Indoor pads: the boiler room, both trenches and two hall corners. Spawning
+# only outdoors meant every respawn ran the same yard-to-corridor gauntlet.
+playerstart -41 -17 0.2 90
+playerstart 71 82 0.2 0
+playerstart -71 -82 0.2 180
+playerstart -22 -26 0.2 180
+playerstart 22 26 0.2 0
 
 # ============================================================================
 # Pickups - weapons, health and ammo, one contested spot on the catwalk
@@ -616,3 +680,14 @@ pickup HealthVial 68 -12 7.2 30
 pickup HealthVial -28 10 7.2 30
 pickup Ammo -36 -14 1.2 30
 pickup Medkit 70 70 1.2 30
+# Online DM pass. Appended, not inserted: a pickup's network id is its file-order
+# index, so adding lines at the end keeps every existing id stable.
+# The furnace court had nothing at all; the tank farm had no weapon. All on the
+# floor beside a prop (conveyor, tanker, crate), so the walk audit can reach them.
+pickup rifle_01 12 -73.5 1.2 30
+pickup Medkit -8 -108 1.2 30
+pickup Ammo -30 -95 1.2 30
+pickup shotgun_01 16.5 92 1.2 30
+pickup HealthVial -36 96 1.2 30
+# The slag trench pays like the pipe trench does.
+pickup Medkit -70 -70 1.2 30

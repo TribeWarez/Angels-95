@@ -8,6 +8,7 @@
 #include "../../Input/Keybinds.hpp"
 #include "../../Renderer/OzAssetMapper.hpp"
 #include "../../Client/Client.hpp"
+#include <cmath>
 #include "../../Game/GameManager.hpp"
 #include "../../Events/ObjectiveSystem.hpp"
 #include "../../GameplayFlags.hpp"
@@ -292,7 +293,8 @@ void InventoryBehaviour::DrawHud(const Camera3D& cam, int ticker, bool isCrouchi
     // single-player skipped EVERYTHING after them - objectives, the match banner,
     // the level-up banner and the coordinate readout. A missing client is a
     // reason to skip the scoreboard, not to abandon the rest of the HUD.
-    if (m_client && !Keybinds::Down(GameAction::Scoreboard)) {
+    // Also hidden during the intermission, when the full table is forced open.
+    if (m_client && !Keybinds::Down(GameAction::Scoreboard) && !m_client->match_over()) {
         // Sorted copy: the map's iteration order is arbitrary, so these rows used
         // to change places as players joined and never agreed with the panel.
         const auto scores = m_client->scores();
@@ -391,28 +393,10 @@ void InventoryBehaviour::DrawHud(const Camera3D& cam, int ticker, bool isCrouchi
         }
     }
 
-    // Match-over banner with fade (1.0s in, hold, 3.0s out)
-    {
-        if (m_client && m_client->match_over()) {
-            double elapsed = GetTime() - m_client->match_over_at();
-            float alpha = 1.0f;
-            if (elapsed < 1.0f) {
-                alpha = (float)elapsed;
-            } else if (elapsed > 4.0f) {
-                alpha = 0.0f;
-            } else if (elapsed > 1.0f) {
-                alpha = 1.0f - (float)(elapsed - 1.0f) / 3.0f;
-            }
-            if (alpha > 0.0f) {
-                const char* banner = m_client->winning_team() >= 0
-                    ? TextFormat("Team %d wins!", m_client->winning_team())
-                    : "Draw";
-                int w = MeasureText(banner, (int)(28 * hudS));
-                DrawText(banner, (sw - w) / 2, sh / 2 - (int)(40 * hudS), (int)(28 * hudS),
-                         (Color){255, 220, 100, (unsigned char)(alpha * 255)});
-            }
-        }
-    }
+    // Match over: no separate banner any more. The full scoreboard is forced
+    // open for the whole intermission (see the end of this function) and names
+    // the winner and the countdown itself. The old banner faded out after 4 s
+    // and read "Team 0 wins!" in every Deathmatch.
 
     // Level up notification (center top)
     if (m_levelUpTimer > 0.0f) {
@@ -443,7 +427,10 @@ void InventoryBehaviour::DrawHud(const Camera3D& cam, int ticker, bool isCrouchi
 
     // Arena scoreboard: held, not toggled (F1), so it can be glanced at mid-fight
     // without a second keypress to dismiss it.
-    if (Keybinds::Down(GameAction::Scoreboard))
+    //
+    // During the intermission it is up whether or not F1 is held: the result is
+    // what the next ten seconds are for.
+    if (Keybinds::Down(GameAction::Scoreboard) || (m_client && m_client->match_over()))
         DrawScoreboard();
 }
 
@@ -493,10 +480,14 @@ void InventoryBehaviour::DrawScoreboard() {
         return a.name < b.name;
     });
 
+    const bool matchOver = m_client->match_over();
+    const uint32_t myId = m_client->has_player_id() ? m_client->player_id() : UINT32_MAX;
+
     const int panelW = std::min((int)(720 * hudS), sw - 40);
     const int rowH = (int)(22 * hudS);
     const int headerH = (int)(52 * hudS);
-    const int panelH = headerH + (int)(rows.size() * rowH) + (int)(16 * hudS);
+    const int footerH = matchOver ? (int)(56 * hudS) : 0;   // winner + countdown
+    const int panelH = headerH + (int)(rows.size() * rowH) + (int)(16 * hudS) + footerH;
     const int x = (sw - panelW) / 2;
     const int y = (sh - panelH) / 2;
 
@@ -504,7 +495,8 @@ void InventoryBehaviour::DrawScoreboard() {
     DrawRectangleLinesEx({(float)x, (float)y, (float)panelW, (float)panelH},
                          (float)std::max(1.0f, 2.0f * hudS), (Color){180, 140, 80, 255});
 
-    DrawTextEx(GetFontDefault(), "SCOREBOARD", {(float)(x + 14 * hudS), (float)(y + 10 * hudS)},
+    DrawTextEx(GetFontDefault(), matchOver ? "MATCH OVER" : "SCOREBOARD",
+               {(float)(x + 14 * hudS), (float)(y + 10 * hudS)},
                18.0f * hudS, 1.0f, (Color){255, 220, 150, 255});
     if (rows.empty())
         DrawTextEx(GetFontDefault(), "waiting for the server...",
@@ -533,7 +525,6 @@ void InventoryBehaviour::DrawScoreboard() {
     }
 
     int rowY = headY + (int)(20 * hudS);
-    const uint32_t myId = m_client->has_player_id() ? m_client->player_id() : UINT32_MAX;
     for (const auto& r : rows) {
         // Own row stands out: the player needs to find themselves instantly.
         const bool own = (myId == r.id);
@@ -556,16 +547,35 @@ void InventoryBehaviour::DrawScoreboard() {
         rowY += rowH;
     }
 
-    // Match over: the server's winning team is authoritative (-1 = draw).
-    {
-        int wt = -1;
-        for (const auto& [id, ss] : scores)
-            if (ss.matchOver) { wt = ss.winningTeam; break; }
-        if (wt != -1 || (!scores.empty() && scores.begin()->second.matchOver)) {
-            const char* msg = (wt < 0) ? "MATCH OVER - DRAW" : TextFormat("MATCH OVER - TEAM %d WINS", wt);
-            DrawTextEx(GetFontDefault(), msg, {(float)colName, (float)(rowY + 4 * hudS)},
-                       16.0f * hudS, 1.0f, (Color){255, 230, 160, 255});
+    // Match over: the server's result is authoritative. A free-for-all names
+    // the winning PLAYER (winning_player(), from SCORE_STATE's match tail); a
+    // team mode names the team; anything else is a draw. Only a server that
+    // predates the tail leaves winning_player() unset in a Deathmatch, and then
+    // the old team line is the best that can be said.
+    if (matchOver) {
+        std::string head;
+        const uint32_t wp = m_client->winning_player();
+        if (wp != UINT32_MAX) {
+            if (wp == myId) {
+                head = "YOU WIN!";
+            } else {
+                std::string who = TextFormat("P%u", (unsigned)wp);
+                for (const auto& r : rows)
+                    if (r.id == wp) { who = r.name; break; }
+                head = who + " WINS!";
+            }
+        } else {
+            const int wt = m_client->winning_team();
+            head = (wt < 0) ? "DRAW" : std::string(TextFormat("TEAM %d WINS!", wt));
         }
+        DrawTextEx(GetFontDefault(), head.c_str(), {(float)colName, (float)(rowY + 6 * hudS)},
+                   20.0f * hudS, 1.0f, (Color){255, 230, 160, 255});
+        const float left = m_client->intermission_left();
+        if (left > 0.0f)
+            DrawTextEx(GetFontDefault(),
+                       TextFormat("Next match in %d", (int)std::ceil(left)),
+                       {(float)colName, (float)(rowY + 32 * hudS)}, 14.0f * hudS, 1.0f,
+                       (Color){170, 180, 200, 255});
     }
 }
 
