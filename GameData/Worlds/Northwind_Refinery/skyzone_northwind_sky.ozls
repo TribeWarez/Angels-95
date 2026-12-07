@@ -7,18 +7,16 @@
 // levelinfo values survive for one frame and are then overwritten (or the other
 // way round on exit).
 //
-// SKY: the same generated texture - `sky_grad_night.png`, from
-// tools/gen_sky_textures.ps1 - is used for the cap and the sides in World.ozone.
-// It is a near-black zenith with a blue horizon glow and stars, and it is both
-// horizontally periodic and symmetric about the eye line, which is what lets one
-// image serve both faces: `Sky.fs` derives BOTH texcoord axes from the view ray
-// (U from azimuth, V from elevation), so the cap samples the high-V (zenith) rows
-// and meets the wall tops with no tonal step. A night PANORAMA cannot do that -
-// its brightest band lands wherever the artist put it, which is why the cap
-// looked like a different sky from the sides.
-// The `sky_cap_*` textures are NOT generic zeniths: `sky_cap_dusk.png` is the
-// zenith colour of `sky_grad_dusk.png` only, and pairing it with another sky is
-// what painted a purple diamond overhead.
+// SKY: the same texture - `sky_grad_night.png` - is used for the cap and the
+// sides in World.ozone. It is a starfield on near-black, and because the file is
+// equirectangular the level marks it `skycap=planar`: the CAP is sampled as a
+// flat image (no pole, so stars stay stars overhead) while the four SIDE walls
+// keep the view-ray mapping that makes them one panorama. Without the flag an
+// equirect pole is a singularity - every column of the top rows converges on the
+// zenith and each star is drawn as a radial streak ("hyperspace" when you look
+// up). Do not pair a `sky_cap_*` texture with an unrelated sky: `sky_cap_dusk.png`
+// is the zenith colour of `sky_grad_dusk.png` only, and a mismatch paints a
+// purple diamond overhead.
 //
 // Fog is cold night haze: a deep blue-grey at 0.006, roughly 26% at 50 units and
 // 55% at 100, so the far yard walls dissolve into the dark while the warm lamp

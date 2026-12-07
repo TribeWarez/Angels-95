@@ -1304,7 +1304,8 @@ int main(int argc, char **argv){
             const Vector3 anchor = sky ? sky->position : OTEditor.MainCamera.position;
             oz::SkyPortal::Instance().Render(
                 OTEditor.MainCamera, anchor, s_skyTex, Texture2D{0}, &skyFog,
-                GetScreenWidth(), GetScreenHeight());
+                GetScreenWidth(), GetScreenHeight(),
+                GetLevelMetadata().skyboxCapPlanar);
         }
 
         ClearBackground(BLACK);
@@ -1362,7 +1363,7 @@ int main(int argc, char **argv){
             oz::Skybox::Instance().Draw(
                 OTEditor.MainCamera.position, s_skyTex, Texture2D{0},
                 /*cullBackfaces=*/OTEditor.ViewMode != LightingMode::WIREFRAME,
-                &skyFog);
+                &skyFog, GetLevelMetadata().skyboxCapPlanar);
         }
 
         if (oz::diag::PerfOn("grid")) {
@@ -2245,7 +2246,7 @@ AngelTechEditor.DrawModel = false;
                 oz::Skybox::Instance().Draw(
                     cam.position, s_skyTex, Texture2D{0},
                     /*cullBackfaces=*/OTEditor.ViewMode != LightingMode::WIREFRAME,
-                    &skyFog);
+                    &skyFog, GetLevelMetadata().skyboxCapPlanar);
             }
             if (oz::diag::PerfOn("grid")) DrawGrid(1000, 10.0f);
             OzoneLoader::Instance().SetCullAspect(r.h > 0.0f ? r.w / r.h : 0.0f);

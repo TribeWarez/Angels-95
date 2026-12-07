@@ -115,6 +115,26 @@ public:
     // degrees, which is roughly how high a haze layer actually sits.
     void SetHorizonBlend(float sinElev) { m_horizonBlend = sinElev; }
 
+    // CAP PROJECTION for the TOP face: true = sample the cap texture as a FLAT
+    // image over the lid, false = sample it by the view ray like the walls.
+    //
+    // The ray mapping is geometrically continuous (that is why it is the default)
+    // but an equirect PANORAMA has a singular pole, so its stars smear into a
+    // starburst exactly where the player looks when they look up. A level whose
+    // cap is authored as a flat image opts out with `skycap=planar`; see Sky.fs
+    // for the full rationale.
+    //
+    // Applied IMMEDIATELY, not batched in Apply(): the six faces draw in one
+    // loop and only face 0 (top) may differ, so the value has to change between
+    // draws. Same reasoning as Apply() itself.
+    void SetPlanarCap(bool planar) {
+        m_planarCap = planar;
+        if (m_planarCapLoc >= 0) {
+            int v = planar ? 1 : 0;
+            SetShaderValue(m_shader, m_planarCapLoc, &v, SHADER_UNIFORM_INT);
+        }
+    }
+
     // Applied immediately, not batched: the sky is drawn from the client and from
     // the editor, and both push fog in the same breath as the draw, so there is
     // nothing to defer and one fewer flush ordering to get wrong. This is the same
@@ -143,6 +163,15 @@ public:
             SetShaderValue(m_shader, m_fogIntensityLoc, &m_fogIntensity, SHADER_UNIFORM_FLOAT);
         if (m_horizonLoc >= 0)
             SetShaderValue(m_shader, m_horizonLoc, &m_horizonBlend, SHADER_UNIFORM_FLOAT);
+        // Re-publish the cap projection too: Apply() runs once per frame, before
+        // the face loop, but the faces then flip it per draw. If a face is ever
+        // drawn WITHOUT a SetPlanarCap (or the shader was reloaded), leaving the
+        // previous frame's last-face value would silently make the cap planar or
+        // equirect for the whole cube.
+        if (m_planarCapLoc >= 0) {
+            int p = m_planarCap ? 1 : 0;
+            SetShaderValue(m_shader, m_planarCapLoc, &p, SHADER_UNIFORM_INT);
+        }
     }
 
 private:
@@ -157,6 +186,7 @@ private:
         m_fogDensityLoc   = GetShaderLocation(m_shader, "fogDensity");
         m_fogIntensityLoc = GetShaderLocation(m_shader, "fogIntensity");
         m_horizonLoc      = GetShaderLocation(m_shader, "uSkyHorizonBlend");
+        m_planarCapLoc    = GetShaderLocation(m_shader, "uPlanarCap");
     }
 
     Shader m_shader{0};
@@ -170,6 +200,7 @@ private:
     int m_fogDensityLoc = -1;
     int m_fogIntensityLoc = -1;
     int m_horizonLoc = -1;
+    int m_planarCapLoc = -1;
 
     float m_fogColor[3] = {0.7f, 0.7f, 0.8f};
     float m_fogStart = 10.0f;
@@ -177,6 +208,7 @@ private:
     float m_fogDensity = 1.0f;
     float m_fogIntensity = 0.0f;   // fog off until a level publishes some
     float m_horizonBlend = 0.10f;
+    bool  m_planarCap = false;
 };
 
 } // namespace oz

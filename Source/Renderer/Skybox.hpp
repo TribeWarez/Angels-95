@@ -53,6 +53,17 @@
 // 700 is well inside RL_CULL_DISTANCE_FAR (4000). The editor's 1000 covered the
 // same frustum but drew the sky at a different apparent size than the game.
 //
+// CAP PROJECTION
+// --------------
+// The four walls sample the sky by the view ray (U = azimuth, V = elevation), and
+// so does the lid by default - that is what makes the five visible faces read as
+// one dome. It is also the ONLY correct mapping for an equirect image, and it has
+// a singular pole: every column of the texture's top rows converges on the zenith,
+// so a star a few pixels tall is drawn as a multi-degree radial streak. A level
+// whose sky is a PANORAMA of stars authors `skycap=planar` in `levelinfo`; the lid
+// then samples the cap texture as a flat image (its own quad texcoords, no pole)
+// while the walls keep the ray mapping. See Sky.fs and SkyMaterial::SetPlanarCap.
+//
 // HEADER-ONLY ON PURPOSE
 // ----------------------
 // Same reasoning as Renderer/CullState.hpp: a .cpp here would mean editing the
@@ -137,7 +148,8 @@ public:
     // parameter of the same name and meaning, so a caller states one intent
     // ("generated geometry wants culling; wireframe does not") in both places.
     void Draw(const Vector3& camPos, Texture2D capTex, Texture2D sideTex,
-              bool cullBackfaces, const SkyboxFog* fog = nullptr) {
+              bool cullBackfaces, const SkyboxFog* fog = nullptr,
+              bool planarCap = false) {
         Init();  // on demand, so no caller can render an empty cube
 
         // Sides fall back to the cap so the sky renders all around; without this
@@ -250,6 +262,14 @@ public:
                 // up by name for whatever program is on the material, so the
                 // vertex stage is fed without any manual plumbing.
                 if (skyReady) model.materials[0].shader = SkyMaterial::Instance().Get();
+                // CAP PROJECTION, per face. Face 0 is the lid directly overhead -
+                // the only face where an equirect texture's pole shows (every
+                // column converges there, so a star becomes a radial streak).
+                // `planarCap` is the level's `skycap=planar`: sample the cap
+                // texture as a flat image instead. Every other face keeps the
+                // ray mapping, which is what makes the four walls one panorama.
+                if (skyReady)
+                    SkyMaterial::Instance().SetPlanarCap(planarCap && f.index == 0);
                 rlDrawRenderBatchActive();
                 DrawModel(model, {0, 0, 0}, 1.0f, WHITE);
             } else {

@@ -961,6 +961,64 @@ static void test_sky_samples_by_view_direction() {
 // instead of failing. It shipped for three builds and was diagnosed as "the sky
 // looks messy". A shader cannot be compiled in this headless suite, so this
 // lints the source for the C spellings that have no GLSL equivalent.
+// The CAP can be projected two ways, and picking the wrong one is visible only
+// from underneath the sky.
+//
+// The default (ray mapping) is geometrically continuous with the walls and is what
+// an equirect GRADIENT needs - its top rows are the zenith colour. But equirect
+// data has a singular pole, so a STARFIELD sampled that way draws every star of the
+// top rows as a radial streak: looking up read as a hyperspace jump (reported on
+// Northwind). `skycap=planar` opts the lid into the flat quad texcoords instead.
+//
+// This pins the three links that must agree, because none of them can fail loudly:
+// the uniform in Sky.fs, the per-face upload in Skybox, and the level flag reaching
+// it. A shader typo is a WARNING and a silent fallback to raylib's default shader.
+static void test_sky_planar_cap() {
+    const std::string sky = ReadFile("GameData/Shaders/Sky.fs");
+    const std::string box = ReadFile("Source/Renderer/Skybox.hpp");
+    const std::string core = ReadFile("Source/Core.hpp");
+    if (sky.empty() || box.empty() || core.empty()) {
+        printf("  SKIP  sky planar cap (files not found from cwd)\n");
+        return;
+    }
+    const std::string code = StripLineComments(sky);
+    check(code.find("uniform int uPlanarCap") != std::string::npos,
+          "Sky.fs declares the uPlanarCap uniform the cap branch reads");
+    check(code.find("skyUV = fragTexCoord") != std::string::npos,
+          "Sky.fs samples the cap texture FLAT when uPlanarCap is set - a "
+          "starfield's pole is a radial starburst otherwise");
+    check(code.find("vec2(u, elevV)") != std::string::npos,
+          "Sky.fs keeps the view-ray mapping as the DEFAULT - the flat cap is "
+          "opt-in per level, not a replacement");
+
+    // Face 0 is the lid. Making every face planar (or none) is exactly the bug
+    // this flag exists to avoid, so the per-face gate is pinned.
+    check(box.find("SetPlanarCap(planarCap && f.index == 0)") != std::string::npos,
+          "Skybox applies the flat cap to face 0 (the lid) and to no other face");
+
+    check(core.find("GetLevelSettings().skyboxCapPlanar") != std::string::npos,
+          "the client forwards the level's skycap=planar to the skybox draw");
+
+    const std::string settings = ReadFile("Source/World/LevelSettings.hpp");
+    check(settings.find("skycapKey == \"planar\"") != std::string::npos,
+          "ParseLevelInfo resolves skycap=planar");
+
+    // The EDITOR must not delete the flag on save. ExportToOzone omits the whole
+    // `levelinfo` line when every field is default, so a field missing from
+    // LevelMetadata/export silently rewrites a level and drops its sky
+    // projection - the exact class of round-trip loss the side-skybox path had.
+    const std::string exportCpp = ReadFile("AngelEd/Source/Subsystems/OzoneExport.cpp");
+    const std::string levelCpp = ReadFile("AngelEd/Source/Subsystems/LevelState.cpp");
+    const std::string edMain = ReadFile("AngelEd/Source/Main.cpp");
+    check(exportCpp.find("\" skycap=planar\"") != std::string::npos &&
+          exportCpp.find("meta.skyboxCapPlanar") != std::string::npos,
+          "OzoneExport writes skycap=planar back out (and counts it as non-default)");
+    check(levelCpp.find("pr.skyboxCapKey") != std::string::npos,
+          "the editor reads skycap= back into LevelMetadata on load");
+    check(edMain.find("skyboxCapPlanar") != std::string::npos,
+          "the editor viewport previews the level's cap projection");
+}
+
 static void test_shaders_use_glsl_spellings() {
     namespace fs = std::filesystem;
     static const char* kCOnly[] = {
@@ -2159,6 +2217,7 @@ int main() {
     test_fog_curve_parity();
     test_skybox_has_one_implementation();
     test_sky_samples_by_view_direction();
+    test_sky_planar_cap();
     test_shaders_use_glsl_spellings();
     test_viewmodel_muzzle_shares_transform();
     test_additive_passes_do_not_write_depth();

@@ -56,6 +56,7 @@ Its Apply handlers only set boolean flags on a file-static `g_zoneProps`
 | `OTEditor.AmbientColor`, `OTEditor.AmbientIntensity` | written at `:2625-2626`, read by nothing |
 | `gameType`, `maxPlayers`, `respawnTime`, `timeLimit*`, `scoreLimit`, `friendlyFire` | → `LevelMetadata` → `levelinfo` — **works** |
 | `skyboxTexturePath` | → `LevelMetadata` → `levelinfo`, read live by the viewport — **works** |
+| `skyboxCapPlanar` (`skycap=planar`) | → `LevelMetadata` → `levelinfo`, read live by the viewport — **works** |
 | `particle*` | → `LevelMetadata` → `particles` — **works** |
 
 Meanwhile `ZoneVolumeNode::envOverrides` — the per-zone fog/ambient/reverb the

@@ -30,6 +30,12 @@ struct LevelSettings {
     bool friendlyFire = false;
     std::string skyboxPath;        // empty = world default (Models/Skybox.png)
     std::string skyboxSidePath;    // optional horizon/side sky texture (cap = skyboxPath)
+    // `skycap=planar`: sample the CAP texture as a flat image instead of by the
+    // view ray. The ray mapping is continuous with the walls but an equirect
+    // panorama's pole is a singularity - a starfield drawn through it becomes a
+    // radial starburst overhead. Opt-in, because a gradient sky WANTS the ray
+    // mapping (its top rows are the zenith colour).
+    bool skyboxCapPlanar = false;
     // Ambient particle weather
     int particleType = 0;          // 0=none, 1=snow, 2=rain, 3=void, 4=psychic
     float particleDensity = 50.0f;
@@ -51,7 +57,8 @@ struct LevelSettings {
 inline void ParseLevelInfo(LevelSettings& s, const std::vector<float>& args,
                            const std::string& skyboxPath,
                            const std::string& skyboxSidePath,
-                           const std::string& gametypeKey = "") {
+                           const std::string& gametypeKey = "",
+                           const std::string& skycapKey = "") {
     auto arg = [&](int i) -> float {
         return (i >= 0 && i < (int)args.size()) ? args[i] : 0.0f;
     };
@@ -73,6 +80,19 @@ inline void ParseLevelInfo(LevelSettings& s, const std::vector<float>& args,
     s.friendlyFire = arg(6) != 0.0f;
     s.skyboxPath = skyboxPath;
     s.skyboxSidePath = skyboxSidePath;
+
+    // `skycap=planar` opts the TOP face out of the ray mapping (see the field
+    // comment). Any other value warns and keeps the default rather than being
+    // silently ignored - a typo here is a visible bug, not a cosmetic one.
+    s.skyboxCapPlanar = false;
+    if (!skycapKey.empty()) {
+        if (skycapKey == "planar" || skycapKey == "flat") {
+            s.skyboxCapPlanar = true;
+        } else if (skycapKey != "equirect" && skycapKey != "dome") {
+            OZ_WARN("levelinfo: unknown skycap='%s' (expected planar or equirect), "
+                    "using the dome mapping", skycapKey.c_str());
+        }
+    }
 }
 
 // OZONE `particles type density speed r g b windX windZ`

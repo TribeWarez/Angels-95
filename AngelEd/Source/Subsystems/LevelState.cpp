@@ -82,11 +82,21 @@ void LoadLevelMetadataFromPrims(const std::vector<OzonePrimitive>& prims) {
             // load and ExportToOzone never wrote it, so opening and re-saving a
             // world silently deleted it.
             meta.skyboxSidePath = pr.entitySubType;
+            // `skycap=planar` (see LevelSettings.hpp). Same rule as the runtime's
+            // ParseLevelInfo: any mode other than planar/flat is the dome
+            // mapping, and an unknown value warns rather than being dropped.
+            meta.skyboxCapPlanar = pr.skyboxCapKey == "planar" ||
+                                   pr.skyboxCapKey == "flat";
+            if (!pr.skyboxCapKey.empty() && !meta.skyboxCapPlanar &&
+                pr.skyboxCapKey != "equirect" && pr.skyboxCapKey != "dome")
+                OZ_WARN("levelinfo: unknown skycap='%s', using the dome mapping",
+                        pr.skyboxCapKey.c_str());
             SetLevelMetadata(meta);
-            EditorLog("OZONE levelinfo: mode=%d skybox='%s'%s%s",
+            EditorLog("OZONE levelinfo: mode=%d skybox='%s'%s%s cap=%s",
                       (int)meta.gameType, meta.skyboxTexturePath.c_str(),
                       meta.skyboxSidePath.empty() ? "" : " side=",
-                      meta.skyboxSidePath.c_str());
+                      meta.skyboxSidePath.c_str(),
+                      meta.skyboxCapPlanar ? "planar" : "dome");
         } else if (pr.type == OzonePrimitiveType::ENTITY_PARTICLES) {
             LevelMetadata meta = GetLevelMetadata();
             auto arg = [&](int i) -> float {
@@ -131,6 +141,7 @@ void ApplyMapProperties() {
     // for that one field.
     meta.skyboxTexturePath = P.propMapSkybox;
     meta.skyboxSidePath    = P.propMapSkyboxSide;
+    meta.skyboxCapPlanar   = P.propMapSkyCapPlanar;
     meta.particleType      = static_cast<ParticleType>(P.propMapParticleType);
     meta.particleDensity   = P.propMapParticleDensity;
     meta.particleSpeed     = P.propMapParticleSpeed;
@@ -149,6 +160,7 @@ void ApplyMapProperties() {
                a.friendlyFire != b.friendlyFire ||
                a.skyboxTexturePath != b.skyboxTexturePath ||
                a.skyboxSidePath != b.skyboxSidePath ||
+               a.skyboxCapPlanar != b.skyboxCapPlanar ||
                a.particleType != b.particleType ||
                a.particleDensity != b.particleDensity ||
                a.particleSpeed != b.particleSpeed ||

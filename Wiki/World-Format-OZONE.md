@@ -336,11 +336,29 @@ add box x y ztop 26 0.3 18 0 texPath=GameData/Tex/Global/EFX/water_pool.png texS
 stone. `NO_BSP_CUTS` keeps a sheet cosmetic so it never becomes an invisible wall.
 Full rationale in `Wiki/Outdoor-Maps-Changes.md`.
 
-**Sky.** `Sky.fs` samples the sky by world **elevation**, not by the quad's
-texcoord, so `levelinfo`'s cap and side paths should point at the **same**
-horizontally periodic, vertically symmetric gradient
-(`tools/gen_sky_textures.ps1`). A separate cap image leaves a visible trapezoid
-where the cap meets the walls.
+**Sky.** The four sky CUBE walls are sampled by world **elevation and azimuth**,
+not by the quad's texcoord, so `levelinfo`'s cap and side paths can point at the
+**same** horizontally periodic, vertically symmetric gradient
+(`tools/gen_sky_textures.ps1`) and the seam closes.
+
+The CAP is the one face where that default is wrong. Equirect data has a singular
+pole - every column of the top rows converges on the zenith - so a starfield
+sampled that way is drawn as radial streaks converging overhead. A level whose sky
+is a panorama of stars (or any image with detail up to the pole) appends
+`skycap=planar` to `levelinfo`:
+
+```
+levelinfo 7 12 3 0 15 30 0 GameData/Tex/Global/Sky/sky_grad_night.png GameData/Tex/Global/Sky/sky_grad_night.png gametype=deathmatch skycap=planar
+```
+
+`planar` samples the CAP texture as a FLAT image over the lid (its own quad
+texcoords, no pole); the four walls keep the ray mapping, which is what makes them
+one panorama. The cap then shows the texture's MIDDLE (the part that lands under
+the lid), not its zenith rows - which is why the flag is opt-in: a **gradient**
+sky WANTS the default (its top rows are the zenith colour), and a separate cap
+image still leaves a visible trapezoid where the lid meets the walls. Accepted
+values: `planar`/`flat` (flat cap) and `equirect`/`dome` (the default); anything
+else warns and keeps the default.
 
 ## Authoring traps
 

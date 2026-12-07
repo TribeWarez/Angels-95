@@ -329,6 +329,11 @@ Entity Properties (right-click the zone): **Fog** (colour, density, start/end),
 - **Particles**: type (None/Snow/Rain/Void Realm/Psychic Realm), density, speed, colour, wind
 - **Skybox**: custom skybox texture path; the levelinfo path takes priority over
   `Models/Skybox.png` (see *Viewport skybox* above)
+- **Flat cap (no pole pinch)**: writes `skycap=planar` into `levelinfo`. Tick it
+  when the sky texture is a panorama of stars/detail that reaches the pole - the
+  lid is then sampled as a flat image instead of by elevation, so the stars stop
+  smearing into radial streaks overhead. Leave it OFF for a gradient sky, whose
+  top rows are the zenith colour.
 
 Both halves apply **live** (the viewport previews fog/ambient as you edit) and
 push a History entry, so a mistyped value is one Ctrl+Z away.

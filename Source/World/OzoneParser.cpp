@@ -718,7 +718,8 @@ std::vector<OzonePrimitive> OzoneParser::parse_string(const std::string& content
                 try { prim.args.push_back(std::stof(s)); }
                 catch (...) { prim.args.push_back(0.0f); }
             }
-            // Tail: skybox, side skybox, then optional gametype=<name>.
+            // Tail: skybox, side skybox, then optional gametype=<name> /
+            // skycap=<mode> kwargs.
             // The gametype= kwarg must be recognised before the skybox reads
             // consume it as a path, so the tail is a loop that classifies each
             // token rather than two blind `>>` reads.
@@ -727,6 +728,10 @@ std::vector<OzonePrimitive> OzoneParser::parse_string(const std::string& content
             while (ls >> tok) {
                 if (tok.rfind("gametype=", 0) == 0) {
                     prim.gametypeKey = tok.substr(9);
+                    continue;
+                }
+                if (tok.rfind("skycap=", 0) == 0) {
+                    prim.skyboxCapKey = tok.substr(7);
                     continue;
                 }
                 if (!gotSkybox) { prim.entityType = tok; gotSkybox = true; continue; }

@@ -682,7 +682,8 @@ static bool ParseOzoneEntity(const OzonePrimitive& prim,
             ParseLevelInfo(settings, prim.args,
                             StripQuotes(prim.entityType),
                             StripQuotes(prim.entitySubType),
-                            StripQuotes(prim.gametypeKey));
+                            StripQuotes(prim.gametypeKey),
+                            StripQuotes(prim.skyboxCapKey));
             return true;
         case OzonePrimitiveType::ENTITY_PARTICLES:
             // particles type density speed r g b windX windZ

@@ -121,6 +121,42 @@ static void test_levelinfo_gametype_kwarg() {
                 e.size() ? e[0].gametypeKey.c_str() : "");
 }
 
+static void test_levelinfo_skycap_kwarg() {
+    test_count++;
+    printf("  TEST levelinfo skycap= kwarg... ");
+    auto e = OzoneParser::parse_string(
+        "levelinfo 7 12 3 0 15 30 0 sky.png sky.png gametype=deathmatch skycap=planar\n");
+    bool ok = e.size() == 1 && e[0].type == OzonePrimitiveType::ENTITY_LEVELINFO
+        && e[0].args.size() >= 7
+        && e[0].entityType == "sky.png"
+        && e[0].entitySubType == "sky.png"
+        && e[0].gametypeKey == "deathmatch"
+        && e[0].skyboxCapKey == "planar";
+    if (ok) { pass_count++; printf("PASS\n"); }
+    else printf("FAIL: capKey='%s' gametype='%s' side='%s'\n",
+                e.size() ? e[0].skyboxCapKey.c_str() : "",
+                e.size() ? e[0].gametypeKey.c_str() : "",
+                e.size() ? e[0].entitySubType.c_str() : "");
+
+    // Order must not matter, and the kwarg must not eat the SIDE path: the two
+    // paths are positional, the kwargs are not. A kwarg read into the "side"
+    // slot would silently point the walls at a file named `skycap=planar`.
+    test_count++;
+    printf("  TEST levelinfo skycap= does not consume a path token... ");
+    auto e2 = OzoneParser::parse_string(
+        "levelinfo 7 12 3 0 15 30 0 cap.png side.png skycap=planar\n");
+    bool ok2 = e2.size() == 1
+        && e2[0].entityType == "cap.png"
+        && e2[0].entitySubType == "side.png"
+        && e2[0].skyboxCapKey == "planar"
+        && e2[0].gametypeKey.empty();
+    if (ok2) { pass_count++; printf("PASS\n"); }
+    else printf("FAIL: cap='%s' side='%s' capKey='%s'\n",
+                e2.size() ? e2[0].entityType.c_str() : "",
+                e2.size() ? e2[0].entitySubType.c_str() : "",
+                e2.size() ? e2[0].skyboxCapKey.c_str() : "");
+}
+
 static void test_particles() {
     test_count++;
     printf("  TEST particles entity (numeric)... ");
@@ -753,6 +789,7 @@ int main() {
     test_trigger_arity();
     test_levelinfo();
     test_levelinfo_gametype_kwarg();
+    test_levelinfo_skycap_kwarg();
     test_particles();
     test_particles_named();
     test_mesh_static();

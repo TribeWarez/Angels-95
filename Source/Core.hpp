@@ -2227,6 +2227,12 @@ void DrawWorld()
             skyCapTex = WorldModels.Skybox;
     }
     const bool wantSky = (skyCapTex.id > 0 || g_skySideTex.id > 0);
+    // `skycap=planar`: the lid samples the cap texture as a flat image instead of
+    // by the view ray. Authored per level (an equirect starfield's pole is a
+    // starburst); one fetch serves the cube and the portal view, exactly like the
+    // textures and the fog above.
+    const bool skyCapPlanar =
+        OzoneLoader::Instance().GetLevelSettings().skyboxCapPlanar;
 
     // The world's fog is owned by OzoneLoader (raylib has no GetShaderValue) and
     // UpdateLightSources() is the single mirror point into SurfaceMaterial; the
@@ -2301,7 +2307,7 @@ void DrawWorld()
         const Vector3 anchor = sky ? sky->position : AngelTechData.MainCamera.position;
         oz::SkyPortal::Instance().Render(
             AngelTechData.MainCamera, anchor, skyCapTex, g_skySideTex, &skyFog,
-            Target.texture.width, Target.texture.height);
+            Target.texture.width, Target.texture.height, skyCapPlanar);
     }
 
     BeginTextureMode(Target);
@@ -2336,7 +2342,8 @@ void DrawWorld()
         // used to be a raw call that nothing ever turned back off).
         oz::Skybox::Instance().Draw(AngelTechData.MainCamera.position,
                                     skyCapTex, g_skySideTex,
-                                    /*cullBackfaces=*/true, &skyFog);
+                                    /*cullBackfaces=*/true, &skyFog,
+                                    skyCapPlanar);
     }
 }
 

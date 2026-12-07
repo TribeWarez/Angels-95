@@ -64,6 +64,12 @@ uniform float fogIntensity;
 // which is roughly how high a haze layer actually sits.
 uniform float uSkyHorizonBlend;
 
+// 1 = the TOP face samples the cap texture as a FLAT image (fragTexCoord),
+// 0 = it samples by the view ray like the four walls do. Set per face by
+// Skybox::Draw from the level's `skycap=planar`; see the CAP PROJECTION block in
+// main() for why a level would want the first.
+uniform int uPlanarCap;
+
 out vec4 finalColor;
 
 // Verbatim from LitFog.fs / Surface.fs. Do not diverge - see the header.
@@ -129,7 +135,31 @@ void main()
     float poleFade = smoothstep(0.995, 0.9999, dirW.y);
     float u = mix(azimU, 0.5, poleFade);
 
-    vec4 sky = texture(texture0, vec2(u, elevV)) * colDiffuse;
+    // CAP PROJECTION - which texcoord the TOP face uses.
+    //
+    // The ray-based mapping above is right for an equirect sky (a gradient whose
+    // top rows ARE the zenith colour): it makes the cap geometrically continuous
+    // with the walls and the seam disappears. It is wrong for a PANORAMA used as
+    // the lid, because equirect data has a SINGULAR POLE: every column of the top
+    // rows converges on one point, so a star a few pixels tall in the texture is
+    // drawn as a 5-10 degree radial streak and looking up reads as a hyperspace
+    // jump (reported on Northwind's starfield). No fade fixes that - the detail
+    // has to come from somewhere else.
+    //
+    // A level that authors `skycap=planar` says its cap texture is a FLAT image
+    // of the whole lid. Sampling it with the quad's own texcoord has no pole at
+    // all: the texture is simply projected onto the horizontal plane, so stars
+    // stay stars. The cost is that the cap stops being an extension of the walls
+    // (its content is the texture's middle, not its zenith rows), which is why
+    // this is opt-in per level and never the default.
+    //
+    // Walls are NEVER planar: they have no pole to run away from, and stretching
+    // an equirect panorama across each wall is the "painted sun four times"
+    // failure this file already fixed once.
+    vec2 skyUV = vec2(u, elevV);
+    if (uPlanarCap != 0) skyUV = fragTexCoord;
+
+    vec4 sky = texture(texture0, skyUV) * colDiffuse;
 
     // Term 1: the world's own fog, at this fragment, on the same curve the
     // geometry around it uses. This is the half that guarantees the seam closes.

@@ -86,6 +86,12 @@ struct OzonePrimitive {
     // positional arg(0) when it resolves to a known mode; unknown names warn
     // and fall back to arg(0) rather than silently becoming 0.
     std::string gametypeKey;
+    // levelinfo: optional `skycap=planar` kwarg. The lid normally samples the sky
+    // texture by the view ray (continuous with the walls, correct for an equirect
+    // gradient), but equirect data has a singular pole and a starfield read that
+    // way is a radial starburst overhead. `planar` marks the cap texture as a FLAT
+    // image of the lid instead. Empty = the default ray mapping.
+    std::string skyboxCapKey;
     // skybox: optional `topTex=` ceiling texture. Deliberately NOT stored in
     // `surface.def.texPath`: that field is the brush-wide texture, so putting the
     // ceiling's path there made `DrawSurface` override ALL SIX faces with it.

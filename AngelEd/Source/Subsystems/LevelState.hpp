@@ -52,6 +52,12 @@ struct LevelMetadata {
     // nothing read it on load and ExportToOzone never wrote it, so opening and
     // re-saving a world silently deleted it.
     std::string skyboxSidePath;
+    // `skycap=planar`: the lid samples the cap texture as a flat image instead of
+    // by the view ray (an equirect starfield's pole is a radial starburst). Kept
+    // in the metadata so an open/save round trip does NOT drop it - the export
+    // omits `levelinfo` entirely when every field is default, so a field missing
+    // from here deletes the authored line.
+    bool skyboxCapPlanar = false;
     // Ambient particles
     ParticleType particleType = ParticleType::NONE;
     float particleDensity = 50.0f;

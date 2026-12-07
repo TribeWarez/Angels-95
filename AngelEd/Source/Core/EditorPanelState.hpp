@@ -374,6 +374,7 @@ struct DefStatRow {
     bool  propMapFriendlyFire = false;
     std::string propMapSkybox;            // level skybox texture path
     std::string propMapSkyboxSide;        // side/cap skybox path
+    bool  propMapSkyCapPlanar = false;    // `skycap=planar` (flat lid projection)
     int   propMapParticleType = 0;        // ParticleType index
     float propMapParticleDensity = 50.0f;
     float propMapParticleSpeed = 1.0f;

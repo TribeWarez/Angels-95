@@ -179,15 +179,17 @@ is the reference, and these are the constraints it is built to.
   from the floor reached it. Either give the prop a stair or put the pickup where it can be taken.
 - **Northwind_Refinery is a NIGHT level, and four things have to agree.** `levelinfo`'s first
   sky path is the **cap** and the second is the **sides** (`Skybox::Draw(capTex, sideTex)`).
-  This world uses the SAME generated texture - `sky_grad_night.png`, from
-  `tools/gen_sky_textures.ps1` - for both: a near-black zenith, a blue horizon glow, and stars.
-  A night panorama (the shipped `sky_night.png`) cannot be made to match, because the cap samples
-  the texture's HIGH-V rows: its zenith band has to be the same black the wall tops show, and the
-  mirrored, periodic generated gradient guarantees that by construction. `Sky.fs` takes BOTH
-  texcoord axes from the view ray, so one image is continuous across the cap/wall seam. The
+  This world uses the SAME texture - `sky_grad_night.png`, a starfield on near-black - for both,
+  plus **`skycap=planar`**, which samples the CAP as a FLAT image instead of by the view ray.
+  That flag exists for exactly this image: equirect data has a singular pole (every column of the
+  top rows converges on the zenith), so stars sampled the default way were drawn as radial streaks
+  converging overhead - the "hyperspace jump" a night build shipped. The walls keep the ray mapping,
+  which is what makes the four of them one panorama. Do **not** add the flag to a gradient sky
+  (`sky_grad_day`/`sky_grad_dusk`): their top rows ARE the zenith colour and a flat cap would paint
+  their bright horizon band overhead - the b141 regression in the opposite direction. The
   `sky_cap_*` textures are **not** generic zeniths - `sky_cap_dusk.png` is the zenith colour of
   `sky_grad_dusk.png` and is authored against IT - so pairing it with a panorama paints a
-  hard-edged purple diamond overhead. b141 shipped exactly that pairing; do not reintroduce it.
+  hard-edged purple diamond overhead. b143 shipped exactly that pairing; do not reintroduce it.
   The sky zone's `skyzone_northwind_sky.ozls` carries the same fog colour / density / ambient /
   skybox and its `on_enter` actions re-apply them, so the two MUST be kept in step - the def is
   what wins a frame later. Night values: fog (0.08,0.10,0.15) at 0.006, ambient (0.10,0.12,0.20)

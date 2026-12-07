@@ -610,18 +610,19 @@ zone reverb -30 -30 0 30 30 14 1 name=northwind_hall
 # must agree or the levelinfo values get overwritten a frame later.
 #
 # BOTH sky paths are the SAME texture on purpose: `sky_grad_night.png`, the
-# generated night gradient (tools/gen_sky_textures.ps1). The first path is the CAP
-# (the horizontal quad overhead) and the second the four SIDE walls; the cap
-# samples the high-V rows, so those rows have to be the black the wall tops show.
-# The generator makes both true by construction (horizontal periodicity plus a
-# profile symmetric about the eye line), and `Sky.fs` derives BOTH texcoord axes
-# from the view ray (U from azimuth, V from elevation) on every face, so the seam
-# closes. Do NOT pair a `sky_cap_*` texture with an unrelated sky, and do not use
-# a panorama here: `sky_cap_dusk.png` is the zenith colour of `sky_grad_dusk.png`
-# and is authored against IT, and a panorama's bright band lands wherever the
-# artist put it - both paint a hard-edged patch overhead that does not match the
-# sides (b141 shipped the first, b143 the second).
-levelinfo 7 12 3 0 15 30 0 GameData/Tex/Global/Sky/sky_grad_night.png GameData/Tex/Global/Sky/sky_grad_night.png gametype=deathmatch
+# night starfield. The first path is the CAP (the horizontal quad overhead) and the
+# second the four SIDE walls. `skycap=planar` makes the CAP sample that texture as
+# a FLAT image instead of by the view ray - which is the only way a starfield can
+# look right overhead. The ray mapping (the default) derives U from azimuth and V
+# from elevation, so it is geometrically continuous with the walls, but equirect
+# data has a SINGULAR POLE: every column of the top rows converges on the zenith,
+# so a star a few pixels tall is drawn as a multi-degree radial streak and looking
+# up reads as a hyperspace jump. The walls keep the ray mapping (that is what
+# makes the four of them one panorama); only the lid changes. Do NOT put
+# `skycap=planar` on a gradient sky - `sky_grad_day/dusk` WANT the ray mapping,
+# because their top rows are the zenith colour and a flat cap would paint their
+# bright horizon band overhead.
+levelinfo 7 12 3 0 15 30 0 GameData/Tex/Global/Sky/sky_grad_night.png GameData/Tex/Global/Sky/sky_grad_night.png gametype=deathmatch skycap=planar
 # Snowfall: type 1 = snow, density 220, speed 2, near-white flakes, slight drift.
 # Density is SPAWNS PER SECOND, and the steady-state field is density x the
 # flake's LIFETIME (~12.3 s: 11.4 s to cross the 50-unit box plus jitter), so

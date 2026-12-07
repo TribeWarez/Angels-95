@@ -194,6 +194,7 @@ static const int ID_PP_MAP_SKYBOX       = 708;
 static const int ID_PP_MAP_SKYBOX_BROWSE= 709;
 static const int ID_PP_MAP_SKYBOX_ACTIVE= 710;
 static const int ID_PP_MAP_SKYBOX_SIDE  = 711;
+static const int ID_PP_MAP_SKYCAP_PLANAR= 712;
 static const int ID_PP_MAP_PTYPE        = 720;
 static const int ID_PP_MAP_PDENSITY     = 721;
 static const int ID_PP_MAP_PSPEED       = 722;
@@ -1343,6 +1344,9 @@ static void PopulatePropertiesPanel(HWND hwnd) {
         CreateButton(hwnd, L"Use Active Tex", x + lw + 96, y, 110, 22, ID_PP_MAP_SKYBOX_ACTIVE);
         y += rowH;
         addTextField(L"Side/Cap Tex:", ID_PP_MAP_SKYBOX_SIDE, g_editorPanels.propMapSkyboxSide);
+        y += rowH;
+        addCheckBox(L"Flat cap (no pole pinch)", ID_PP_MAP_SKYCAP_PLANAR,
+                    g_editorPanels.propMapSkyCapPlanar, &y, rowH);
 
         // --- Weather ---------------------------------------------------------
         addSection("Weather");
@@ -1687,6 +1691,8 @@ case WM_USER + 50: {
                     P.propMapFriendlyFire = SendMessage(h, BM_GETCHECK, 0, 0) == BST_CHECKED;
                 P.propMapSkybox     = readString(ID_PP_MAP_SKYBOX, P.propMapSkybox);
                 P.propMapSkyboxSide = readString(ID_PP_MAP_SKYBOX_SIDE, P.propMapSkyboxSide);
+                if (HWND h = GetDlgItem(hwnd, ID_PP_MAP_SKYCAP_PLANAR))
+                    P.propMapSkyCapPlanar = SendMessage(h, BM_GETCHECK, 0, 0) == BST_CHECKED;
                 if (HWND h = GetDlgItem(hwnd, ID_PP_MAP_PTYPE)) {
                     int s = (int)SendMessage(h, CB_GETCURSEL, 0, 0);
                     if (s >= 0 && s <= 4) P.propMapParticleType = s;
@@ -2192,6 +2198,7 @@ if (!z.name.empty()) FillDefBlock(z.name, "");
             P.propMapFriendlyFire     = meta.friendlyFire;
             P.propMapSkybox           = meta.skyboxTexturePath;
             P.propMapSkyboxSide       = meta.skyboxSidePath;
+            P.propMapSkyCapPlanar     = meta.skyboxCapPlanar;
             P.propMapParticleType     = (int)meta.particleType;
             P.propMapParticleDensity  = meta.particleDensity;
             P.propMapParticleSpeed    = meta.particleSpeed;

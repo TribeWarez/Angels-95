@@ -47,7 +47,8 @@ public:
     // pass repeats them as the `uViewport` uniform.
     void Render(const Camera3D& mainCamera, Vector3 anchor,
                 Texture2D capTex, Texture2D sideTex,
-                const SkyboxFog* fog, int vpW, int vpH) {
+                const SkyboxFog* fog, int vpW, int vpH,
+                bool planarCap = false) {
         if (!IsWindowReady()) return;              // headless target: no GL
         if (capTex.id == 0 && sideTex.id == 0) return;
 
@@ -66,7 +67,8 @@ public:
         // cullBackfaces = false: the cube is drawn two-sided by design (see
         // Skybox::Draw - the faces are inward-facing and the history there
         // matters), and a portal must never lose a face to winding.
-        Skybox::Instance().Draw(anchor, capTex, sideTex, /*cullBackfaces=*/false, fog);
+        Skybox::Instance().Draw(anchor, capTex, sideTex, /*cullBackfaces=*/false, fog,
+                                planarCap);
         EndMode3D();
         EndTextureMode();
     }

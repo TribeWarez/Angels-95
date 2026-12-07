@@ -465,7 +465,8 @@ void ExportToOzone(std::ostream& output) {
                               meta.scoreLimit != 50 ||
                               meta.friendlyFire ||
                               !meta.skyboxTexturePath.empty() ||
-                              !meta.skyboxSidePath.empty();
+                              !meta.skyboxSidePath.empty() ||
+                              meta.skyboxCapPlanar;
         if (metaNonDefault) {
             output << "levelinfo " << (int)meta.gameType << " " << meta.maxPlayers << " "
                    << meta.respawnTime << " " << (meta.timeLimitEnabled ? 1 : 0) << " "
@@ -482,6 +483,12 @@ void ExportToOzone(std::ostream& output) {
             const char* gtKey = oz::gametype::GameTypeKey(meta.gameType);
             if (gtKey && std::string(gtKey) != "singleplayer")
                 output << " gametype=" << gtKey;
+            // Append skycap=planar when the lid is a flat projection. Written AFTER
+            // gametype= because the parser classifies kwargs in any order but the
+            // path tokens are positional; a kwarg before them would be read as a
+            // path on an older build.
+            if (meta.skyboxCapPlanar)
+                output << " skycap=planar";
             output << "\n";
         }
         // Gate the particles line on ANY field differing from default, not on the
