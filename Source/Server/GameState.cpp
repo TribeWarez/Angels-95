@@ -1204,6 +1204,18 @@ bool GameState::collect_pickup(uint32_t player_id, int pickup_id, int world_inde
             player->health = std::min(player->max_health + 50, player->health + pickup->value);
             break;
         case PickupType::WEAPON: // Unlocks Object1-5
+            // REFUSE a weapon the player already carries. Checked BEFORE the
+            // pickup is consumed (pickup->active = false below), so the weapon
+            // stays in the world for someone else instead of being eaten by a
+            // player who cannot use it. The old code only looked for an empty
+            // slot, so a respawning 30 s weapon pickup could be taken again and
+            // again, filling the hotbar with duplicates of the same gun.
+            if (pickup->weapon_def_name[0]) {
+                for (int i = 0; i < net::kWeaponSlots; i++) {
+                    if (std::strcmp(player->weapon_def[i], pickup->weapon_def_name) == 0)
+                        return reject(PickupReject::ALREADY_OWNED);
+                }
+            }
             for (int i = 0; i < 5; i++) {
                 if (player->inventory[i] == 0) {
                     player->inventory[i] = 1;
@@ -1405,8 +1417,26 @@ void GameState::damage_player(ServerPlayer& player, int amount,
         player.dead = true;
         player.deaths++;                            // scoreboard total
         player.respawn_at = time(nullptr) + 3.0;   // 3 s respawn (configurable later)
+        // DEATH LOADOUT: lose every weapon. The client strips its own hotbar on
+        // the same event (PLAYER_STATE dead) - the server copy is what survives
+        // a reconnect and what a later pickup-ownership check reads, so both
+        // have to agree. Ammo and magazines go with the weapons: leaving stale
+        // counts behind would hand a fresh pistol someone else's magazine.
+        for (int i = 0; i < net::kWeaponSlots; i++) {
+            player.weapon_def[i][0] = '\0';
+            player.weapon_ammo[i] = 0;
+            player.weapon_magazine[i] = 0;
+        }
+        for (int i = 0; i < 5; i++) player.inventory[i] = 0;
         if (attacker_id != UINT32_MAX && attacker_id != player.id)
             register_kill(attacker_id, player.id, source);
+        // One notification for every death, credited or not: the feed needs
+        // "X died" in co-op (where register_kill returns early) and for a
+        // suicide, and the killer's name only when there is a killer.
+        if (m_onPlayerKill) {
+            const bool credited = attacker_id != UINT32_MAX && attacker_id != player.id;
+            m_onPlayerKill(credited ? attacker_id : UINT32_MAX, player.id);
+        }
     }
     // The victim's client learns its new health/death state here. This is the
     // whole of the server -> client damage path: before it, NPC contact, enemy

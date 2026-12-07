@@ -1824,6 +1824,11 @@ void UpdateEntitiesSim(float dt)
                     SnapCameraFeetToGround(AngelTechData.MainCamera);
                     // Refill items from save
                     LoadSave();
+                    // ...then apply the death loadout. ORDER IS LOAD-BEARING:
+                    // LoadSave() restores the saved hotbar, so stripping before
+                    // it put every weapon straight back into the player's hands.
+                    LightningEntityManager::Instance().StripWeaponsExcept(
+                        LightningEntityManager::Instance().StartingWeaponDefName());
                 }
             }
         }

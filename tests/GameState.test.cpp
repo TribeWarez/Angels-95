@@ -731,12 +731,112 @@ static int test_collect_pickup_reject_reasons() {
         const PickupReject all[] = {
             PickupReject::NONE, PickupReject::UNKNOWN_PLAYER, PickupReject::WRONG_WORLD,
             PickupReject::UNKNOWN_WORLD, PickupReject::NOT_FOUND, PickupReject::OUT_OF_RANGE,
+            PickupReject::ALREADY_OWNED,
         };
         for (size_t i = 0; i < sizeof(all) / sizeof(all[0]); i++) {
             const char* s = pickup_reject_str(all[i]);
             CHECK(s != nullptr && s[0] != '\0' && std::string(s) != "?");
         }
     }
+    PASS(); return 0; END_TEST();
+}
+
+// A weapon pickup must not be collectable twice. The old rule only looked for an
+// empty hotbar slot, so every respawning WEAPON pickup (30 s) could be taken
+// again and again, each time adding another instance of the same gun - and in MP
+// the pickup was consumed for everyone even when the collector could not use it.
+static int test_weapon_pickup_refuses_duplicate() {
+    TEST("collect_pickup refuses a weapon the player already carries");
+    GameState gs;
+    uint32_t pid = gs.add_player(21, "DupWeapon");
+
+    WorldState ws = make_test_world(0);
+    ServerPickup pickup;
+    pickup.id = 5;
+    pickup.type = PickupType::WEAPON;
+    pickup.value = 0;
+    pickup.active = true;
+    pickup.respawnable = true;
+    pickup.position = {0, 0, 0};
+    std::strncpy(pickup.weapon_def_name, "rifle_01", sizeof(pickup.weapon_def_name) - 1);
+    ws.global_pickups.push_back(pickup);
+    gs.worlds().push_back(ws);
+
+    ServerPlayer* p = gs.get_player(pid);
+    CHECK(p != nullptr);
+    std::strncpy(p->weapon_def[0], "rifle_01", sizeof(p->weapon_def[0]) - 1);
+
+    PickupReject r = PickupReject::NONE;
+    CHECK(!gs.collect_pickup(pid, 5, 0, nullptr, nullptr, nullptr, 0, &r));
+    CHECK(r == PickupReject::ALREADY_OWNED);
+    // The pickup is UNTOUCHED: someone without the rifle can still take it.
+    // NOTE: worlds() holds a COPY of `ws`, so every later edit has to go through
+    // it - renaming the local `ws` would leave the GameState holding "rifle_01".
+    CHECK(gs.worlds()[0].global_pickups[0].active);
+
+    // A different weapon is still collectable.
+    std::strncpy(gs.worlds()[0].global_pickups[0].weapon_def_name, "automag",
+                 sizeof(gs.worlds()[0].global_pickups[0].weapon_def_name) - 1);
+    r = PickupReject::NONE;
+    CHECK(gs.collect_pickup(pid, 5, 0, nullptr, nullptr, nullptr, 0, &r));
+    CHECK(r == PickupReject::NONE);
+    CHECK(!gs.worlds()[0].global_pickups[0].active);
+    PASS(); return 0; END_TEST();
+}
+
+// Death takes every weapon (and the legacy inventory flags) with it. The client
+// strips its hotbar on the same event; this is the copy that survives a
+// reconnect and that the duplicate-pickup rule above reads.
+static int test_death_clears_loadout() {
+    TEST("death clears weapon_def/ammo and the legacy inventory");
+    GameState gs;
+    uint32_t pid = gs.add_player(22, "LosesAll");
+    ServerPlayer* p = gs.get_player(pid);
+    CHECK(p != nullptr);
+
+    std::strncpy(p->weapon_def[0], "rifle_01", sizeof(p->weapon_def[0]) - 1);
+    std::strncpy(p->weapon_def[3], "shotgun_01", sizeof(p->weapon_def[3]) - 1);
+    p->weapon_ammo[0] = 17;
+    p->weapon_magazine[0] = 30;
+    p->inventory[2] = 1;
+
+    gs.damage_player(*p, 100000);
+    CHECK(p->dead);
+    CHECK_EQ(p->weapon_def[0][0], '\0');
+    CHECK_EQ(p->weapon_def[3][0], '\0');
+    CHECK_EQ(p->weapon_ammo[0], 0);
+    CHECK_EQ(p->weapon_magazine[0], 0);
+    CHECK_EQ(p->inventory[2], 0);
+    PASS(); return 0; END_TEST();
+}
+
+static int test_kill_callback_names_both_players() {
+    TEST("set_on_player_kill reports credited kills and uncredited deaths once");
+    GameState gs;
+    uint32_t killer = gs.add_player(23, "Killer");
+    uint32_t victim = gs.add_player(24, "Victim");
+    ServerPlayer* k = gs.get_player(killer);
+    ServerPlayer* v = gs.get_player(victim);
+    CHECK(k && v);
+
+    int calls = 0;
+    uint32_t last_killer = 0, last_victim = 0;
+    gs.set_on_player_kill([&](uint32_t kid, uint32_t vid) {
+        calls++;
+        last_killer = kid;
+        last_victim = vid;
+    });
+
+    gs.damage_player(*v, 100000, killer);
+    CHECK_EQ(calls, 1);
+    CHECK_EQ(last_killer, killer);
+    CHECK_EQ(last_victim, victim);
+
+    // A suicide reports no killer (UINT32_MAX) but still reports the death.
+    gs.damage_player(*k, 100000, killer);
+    CHECK_EQ(calls, 2);
+    CHECK(last_killer == UINT32_MAX);
+    CHECK_EQ(last_victim, killer);
     PASS(); return 0; END_TEST();
 }
 
@@ -2264,6 +2364,9 @@ int main() {
     failures += test_world_seeding_from_file();
     failures += test_seed_pickup_ids_are_file_order();
     failures += test_collect_pickup_reject_reasons();
+    failures += test_weapon_pickup_refuses_duplicate();
+    failures += test_death_clears_loadout();
+    failures += test_kill_callback_names_both_players();
     failures += test_pickup_respawn_tail_is_optional();
     failures += test_pickup_snapshot_carries_inactive_state();
     failures += test_pickup_net_state_is_world_scoped();

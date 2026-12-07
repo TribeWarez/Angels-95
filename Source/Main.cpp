@@ -721,6 +721,12 @@ static void HandleConsoleInput() {
         g_consoleBuf[0] = '\0';
         g_consoleCursor = 0;
     }
+    // Escape closes the console. Enter cannot: it is the submit key above, and a
+    // text field that submits is the only sane binding for it.
+    if (IsKeyPressed(KEY_ESCAPE)) {
+        g_consoleOpen = false;
+        if (!ShowInventory) { HideCursor(); DisableCursor(); }
+    }
     if (IsKeyPressed(KEY_UP) && g_consoleHistoryPos > 0) {
         g_consoleHistoryPos--;
         std::string hist(g_consoleHistory[g_consoleHistoryPos].begin(), g_consoleHistory[g_consoleHistoryPos].end());
@@ -1239,8 +1245,10 @@ ShowSpellbook = false;
     g_client.set_on_player_state([](int health, int max_health, int damage,
                                     bool dead, float respawn_seconds, bool teleport,
                                     float x, float y, float z) {
-        (void)respawn_seconds;   // reserved for a countdown UI
         auto& lem = LightningEntityManager::Instance();
+        // Scoreboard/countdown while dead. `respawn_seconds` was received and
+        // thrown away before; it is the only source for the countdown.
+        InventoryBehaviour::Instance().SetDeathState(dead, respawn_seconds);
         // Absolute, server-owned values. Deriving health from local deltas is how
         // the two sides came to disagree in the first place.
         if (max_health > 0) lem.SetPlayerStat("max_health", (float)max_health);
@@ -1260,7 +1268,14 @@ ShowSpellbook = false;
             SnapCameraFeetToGround(AngelTechData.MainCamera);
         }
 
-        if (dead)                 PlayerController::Instance().PlayHurt(true);
+        if (dead) {
+            // DEATH LOADOUT: lose every weapon except the starting pistol. Done
+            // on the death event (not on respawn) so a state that arrives while
+            // dead - or a save written in between - cannot keep the loadout. The
+            // server clears its own weapon_def[] at the same moment.
+            lem.StripWeaponsExcept(lem.StartingWeaponDefName());
+            PlayerController::Instance().PlayHurt(true);
+        }
         else if (damage > 0)      PlayerController::Instance().PlayHurt(false);
 
         if (dead || damage > 0) {
@@ -1613,22 +1628,46 @@ ShowSpellbook = false;
         // paused or in a menu even though it has no OS title bar.
         HandleBorderlessWindowDrag();
 
-        // Console toggle with ^ (grave) key
-        if (Keybinds::Pressed(GameAction::Console)) {
-            g_consoleOpen = !g_consoleOpen;
-            if (g_consoleOpen) {
+        // Console toggle. The bindable action (Enter by default) plus grave as a
+        // hidden alias, because that is what the old build used and muscle memory
+        // outlives a changelog.
+        //
+        // Enter is ALSO the console's submit key (HandleConsoleInput), so it can
+        // never double as the close key while the console is open: the old
+        // `g_consoleOpen = !g_consoleOpen` made the submit press close the window
+        // first, so a typed command never ran. Only a non-Enter binding (or
+        // grave/Escape) closes.
+        //
+        // `consoleOpenedFrame` guards the other half: the opening press must not
+        // fall through to HandleConsoleInput in the same frame and submit an
+        // empty line.
+        static unsigned long long consoleOpenedFrame = 0;
+        const bool consolePressed = Keybinds::Pressed(GameAction::Console);
+        const bool consoleGrave = IsKeyPressed(KEY_GRAVE);
+        if (!g_consoleOpen) {
+            if (consolePressed || consoleGrave) {
+                g_consoleOpen = true;
+                consoleOpenedFrame = (unsigned long long)AngelTechData.Ticker;
                 ShowCursor();
                 EnableCursor();
-            } else if (!ShowInventory) {
-                HideCursor();
-                DisableCursor();
+            }
+        } else {
+            const bool closeBinding =
+                consoleGrave || (consolePressed &&
+                                 Keybinds::Key(GameAction::Console) != KEY_ENTER);
+            if (closeBinding) {
+                g_consoleOpen = false;
+                if (!ShowInventory) {
+                    HideCursor();
+                    DisableCursor();
+                }
             }
         }
         PlayerController::Instance().HandleKeyToggles(ShowInventory, ShowSkillTree, g_consoleOpen,
                                                   &ShowSpellbook);
 
         // Console input processing
-        if (g_consoleOpen) {
+        if (g_consoleOpen && (unsigned long long)AngelTechData.Ticker != consoleOpenedFrame) {
             HandleConsoleInput();
         }
 

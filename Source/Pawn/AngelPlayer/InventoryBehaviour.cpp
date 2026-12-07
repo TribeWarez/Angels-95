@@ -120,6 +120,9 @@ bool InventoryBehaviour::DropEquipmentSlot(int slot, const Camera3D& cam) {
 // HUD: always-visible player stat bars
 // ---------------------------------------------------------------------------
 void InventoryBehaviour::DrawHud(const Camera3D& cam, int ticker, bool isCrouching, bool isSprinting) {
+    // Respawn countdown (scoreboard-while-dead). Frame time rather than a passed
+    // dt: DrawHud has no dt and every caller runs exactly once per frame.
+    TickDeathState(GetFrameTime());
     const int sw = GetScreenWidth();
     const int sh = GetScreenHeight();
     float hudS = g_hudScale;
@@ -294,7 +297,7 @@ void InventoryBehaviour::DrawHud(const Camera3D& cam, int ticker, bool isCrouchi
     // the level-up banner and the coordinate readout. A missing client is a
     // reason to skip the scoreboard, not to abandon the rest of the HUD.
     // Also hidden during the intermission, when the full table is forced open.
-    if (m_client && !Keybinds::Down(GameAction::Scoreboard) && !m_client->match_over()) {
+    if (m_client && !m_dead && !Keybinds::Down(GameAction::Scoreboard) && !m_client->match_over()) {
         // Sorted copy: the map's iteration order is arbitrary, so these rows used
         // to change places as players joined and never agreed with the panel.
         const auto scores = m_client->scores();
@@ -429,9 +432,21 @@ void InventoryBehaviour::DrawHud(const Camera3D& cam, int ticker, bool isCrouchi
     // without a second keypress to dismiss it.
     //
     // During the intermission it is up whether or not F1 is held: the result is
-    // what the next ten seconds are for.
-    if (Keybinds::Down(GameAction::Scoreboard) || (m_client && m_client->match_over()))
+    // what the next ten seconds are for. While DEAD it is up too - that is the
+    // one moment a player has nothing else to do, and the old build left them
+    // staring at an empty screen for the whole respawn delay.
+    if (Keybinds::Down(GameAction::Scoreboard) || m_dead ||
+        (m_client && m_client->match_over()))
         DrawScoreboard();
+
+    // Respawn countdown, on top of the panel it is describing.
+    if (m_dead && m_deathCountdown > 0.0f) {
+        const int secs = (int)std::ceil(m_deathCountdown);
+        const char* line = TextFormat("Respawning in %d", secs);
+        const int tw = MeasureText(line, 20);
+        DrawText(line, GetScreenWidth() / 2 - tw / 2,
+                 GetScreenHeight() / 2 + (int)(90 * hudS), 20, (Color){255, 230, 190, 235});
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1134,6 +1149,11 @@ void InventoryBehaviour::ResetHudTracking() {
     m_xpFlashGain = 0;
     m_levelUpTimer = 0.0f;
     m_levelUpLevel = 0;
+    // A world change/disconnect ends any death state; leaving it set would open
+    // the scoreboard over the loading screen and count down a respawn the new
+    // world knows nothing about.
+    m_dead = false;
+    m_deathCountdown = 0.0f;
 }
 
 void InventoryBehaviour::OnLevelUp(int newLevel) {    m_levelUpLevel = newLevel;
@@ -1154,6 +1174,14 @@ void InventoryBehaviour::OnWeaponCollected(const char* weapon_def_name) {
         OZ_WARN("Weapon collect: unknown def '%s' — falling back to automag", weapon_def_name);
         def = registry.Find("automag");
         if (!def) return;
+    }
+    // Already carrying it: do not spawn a second instance. The server refuses
+    // this collect (PickupReject::ALREADY_OWNED), so this only catches the
+    // window where the client's hotbar is ahead of the server's weapon_def[]
+    // (or a script granted the same gun twice).
+    if (lem.HasHotbarDef(def->name)) {
+        Emit(std::string("Already carrying ") + def->name);
+        return;
     }
     int instIdx = lem.Spawn(def->name);
     if (instIdx < 0) return;

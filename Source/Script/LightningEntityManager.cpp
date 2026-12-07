@@ -998,16 +998,21 @@ void LightningEntityManager::Init() {
 // Called AFTER the menu resolves a session (Core/PlayHomeScreen -> Main), not
 // from Init(): a Continue restores the saved hotbar and must not be handed a
 // free pistol, and Init() runs before the menu exists.
-void LightningEntityManager::EnsureStartingWeapon() {
-    for (int s = 0; s < HOTBAR_SIZE; s++)
-        if (m_hotbar[s] >= 0) return;   // already armed (save restore, script)
-
+std::string LightningEntityManager::StartingWeaponDefName() const {
     std::string starting = "pistol_01";
     if (const EntityDef* pdef = LightningEntityRegistry::Instance().Find("Player")) {
         auto it = pdef->stats.strings.find("starting_weapon");
         if (it != pdef->stats.strings.end() && !it->second.empty())
             starting = it->second;
     }
+    return starting;
+}
+
+void LightningEntityManager::EnsureStartingWeapon() {
+    for (int s = 0; s < HOTBAR_SIZE; s++)
+        if (m_hotbar[s] >= 0) return;   // already armed (save restore, script)
+
+    const std::string starting = StartingWeaponDefName();
 
     const int slot = HotbarFirstFreeSlot();
     const int weaponIdx = Spawn(starting);
@@ -1024,6 +1029,56 @@ void LightningEntityManager::EnsureStartingWeapon() {
         SelectSlot(slot);
         OZ_INFO("LightningEntityManager: starting weapon '%s' in slot %d",
                 starting.c_str(), slot);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// StripWeaponsExcept - the death loadout
+//
+// "Lose everything but the pistol" is one rule, but it lands on three stores:
+// the hotbar (visible), the equipment slots (armour/upgrades are NOT weapons and
+// are deliberately kept) and the stash of weapons queued behind a full bar. A
+// strip that forgets the stash re-arms the player from it on the next pickup.
+// ---------------------------------------------------------------------------
+void LightningEntityManager::StripWeaponsExcept(const std::string& keepDef) {
+    auto isKeep = [&](int instIdx) {
+        if (keepDef.empty() || instIdx < 0 || instIdx >= (int)m_instances.size())
+            return false;
+        const EntityInstance& inst = m_instances[instIdx];
+        return inst.def && inst.def->name == keepDef;
+    };
+
+    int kept = 0;
+    for (int s = 0; s < HOTBAR_SIZE; s++) {
+        const int idx = m_hotbar[s];
+        if (idx < 0) continue;
+        if (isKeep(idx)) { kept++; continue; }
+        HotbarAssign(s, -1);   // fires on_unequip, same order as DropHotbarSlot
+        Despawn(idx);
+    }
+
+    // Queued weapons are the player's too: clear them, or the next pickup flush
+    // hands the loadout straight back.
+    m_stashedWeapons.clear();
+
+    if (keepDef.empty()) return;
+
+    if (kept == 0) {
+        // Spawn a fresh copy rather than reusing a stale instance: the old one
+        // may carry half a magazine, which is not "respawn with the pistol".
+        const int idx = Spawn(keepDef);
+        if (idx < 0) {
+            OZ_WARN("Death loadout: could not spawn '%s'", keepDef.c_str());
+            return;
+        }
+        if (!HotbarPlaceFirstFree(idx)) {
+            Despawn(idx);
+            OZ_WARN("Death loadout: no free slot for '%s'", keepDef.c_str());
+        }
+    }
+    // Select the kept weapon wherever it sits, so the player respawns holding it.
+    for (int s = 0; s < HOTBAR_SIZE; s++) {
+        if (isKeep(m_hotbar[s])) { SelectSlot(s); break; }
     }
 }
 
@@ -1488,6 +1543,17 @@ int LightningEntityManager::HotbarFirstFreeSlot() const {
     return -1;
 }
 
+bool LightningEntityManager::HasHotbarDef(const std::string& defName) const {
+    if (defName.empty()) return false;
+    for (int s = 0; s < HOTBAR_SIZE; s++) {
+        const int idx = m_hotbar[s];
+        if (idx < 0 || idx >= (int)m_instances.size()) continue;
+        const EntityInstance& inst = m_instances[idx];
+        if (inst.def && inst.def->name == defName) return true;
+    }
+    return false;
+}
+
 bool LightningEntityManager::HotbarPlaceFirstFree(int instanceIndex) {
     if (instanceIndex < 0) return false;
     int slot = HotbarFirstFreeSlot();
@@ -1697,8 +1763,10 @@ void LightningEntityManager::HandleInput(bool uiBlocking) {
         ReloadSelectedWeapon();
     }
 
-    // Enter/E to use selected item (Enter stays fixed as UI navigation).
-    if (IsKeyPressed(KEY_ENTER) || Keybinds::Pressed(GameAction::Interact)) {
+    // Interact uses the bound action only. Enter used to be a fixed extra
+    // binding here, which is now the CONSOLE key - the two collided and the
+    // console won, so Enter would have stopped using the selected hotbar item.
+    if (Keybinds::Pressed(GameAction::Interact)) {
         EntityInstance* sel = SelectedEntity();
         if (sel && sel->def) {
             // Trigger on_use action. Goes through RunAction so its queued

@@ -523,6 +523,11 @@ void OmegaClient::handle_message(const net::NetworkMessage& msg) {
                 std::remove_if(m_remote_players.begin(), m_remote_players.end(),
                     [leave_id](const RemotePlayer& rp) { return rp.player_id == leave_id; }),
                 m_remote_players.end());
+            // Also drop their scoreboard row. Only disconnect cleared it before,
+            // so a player who left mid-match stayed on the table (with a frozen
+            // score) until the local client dropped the whole session.
+            m_scores.erase(leave_id);
+            m_scoreTotals.erase(leave_id);
             break;
         }
         case net::MessageType::PLAYER_HURT: {

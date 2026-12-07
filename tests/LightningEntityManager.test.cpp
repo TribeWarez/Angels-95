@@ -314,6 +314,47 @@ static int test_player_stats_default() {
 
 // --- Ammo / Reload tests (Phase 2) ---
 
+static int test_strip_weapons_except() {
+    TEST("StripWeaponsExcept keeps the pistol, clears the rest and the stash");
+    auto& reg = LightningEntityRegistry::Instance();
+    {
+        EntityDef def;
+        def.name = "strip_pistol";
+        def.type = EntityType::WEAPON;
+        reg.Register(def);
+    }
+    {
+        EntityDef def;
+        def.name = "strip_rifle";
+        def.type = EntityType::WEAPON;
+        reg.Register(def);
+    }
+    auto& em = LightningEntityManager::Instance();
+    em.Init();
+    const int i0 = em.Spawn("strip_pistol");
+    const int i1 = em.Spawn("strip_rifle");
+    CHECK(i0 >= 0 && i1 >= 0);
+    em.HotbarAssign(0, i0);
+    em.HotbarAssign(1, i1);
+    em.StashWeapon("strip_rifle");
+    CHECK(em.HasHotbarDef("strip_rifle"));
+
+    em.StripWeaponsExcept("strip_pistol");
+    CHECK(em.HasHotbarDef("strip_pistol"));
+    CHECK(!em.HasHotbarDef("strip_rifle"));
+    CHECK_EQ(em.StashedWeaponCount(), 0);
+    // The kept weapon was not duplicated, and the rifle instance is gone.
+    int pistols = 0;
+    for (int s = 0; s < 8; s++) if (em.HotbarAt(s) == i0) pistols++;
+    CHECK_EQ(pistols, 1);
+    CHECK_EQ(em.HotbarAt(1), -1);
+
+    // An empty keepDef strips everything and grants nothing.
+    em.StripWeaponsExcept("");
+    CHECK(!em.HasHotbarDef("strip_pistol"));
+    PASS(); return 0; END_TEST();
+}
+
 static int test_fire_no_weapon() {
     TEST("FireSelectedWeapon returns -1 when no weapon selected");
     auto& em = LightningEntityManager::Instance();
@@ -1526,6 +1567,7 @@ int main() {
     failures += test_multi_despawn_cycles();
     failures += test_deserialize_reuses_instances();
     failures += test_fire_no_weapon();
+    failures += test_strip_weapons_except();
     failures += test_fire_not_a_weapon();
     failures += test_fire_cooldown();
     failures += test_fire_ranged_weapon();

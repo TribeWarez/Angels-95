@@ -836,6 +836,17 @@ void PawnSystem::UpdatePickups(float dt, Vector3 playerPos, BoundingBox playerBo
         };
 
         if (CheckCollisionBoxes(pickupBox, playerBounds)) {
+            // A weapon the player already carries is NOT collected: the pickup
+            // stays in the world for someone else. The server refuses the same
+            // request in MP (PickupReject::ALREADY_OWNED), so this check keeps
+            // single-player in step with it - without it, a respawning pickup
+            // filled the hotbar with duplicate copies of the same gun.
+            {
+                const EntityDef* pd = LightningEntityRegistry::Instance().Find(n.typeName);
+                if (pd && pd->type == EntityType::WEAPON &&
+                    LightningEntityManager::Instance().HasHotbarDef(pd->name))
+                    continue;
+            }
             n.active = false;
 
             // Map typeName to item ID via LightningScript entity registry

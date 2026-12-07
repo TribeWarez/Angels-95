@@ -61,6 +61,19 @@ public:
     // level-up banner cannot survive a transition).
     void ResetHudTracking();
 
+    // Death state for the HUD. The server states the truth in PLAYER_STATE
+    // (`dead` + the seconds until respawn); the scoreboard is forced open while
+    // dead and the countdown is drawn on top of it. Set from the client's
+    // PLAYER_STATE callback so there is one writer.
+    void SetDeathState(bool dead, float respawnSeconds) {
+        m_dead = dead;
+        m_deathCountdown = dead ? respawnSeconds : 0.0f;
+    }
+    // Tick the countdown; called once per frame from DrawHud.
+    void TickDeathState(float dt) {
+        if (m_deathCountdown > 0.0f) m_deathCountdown = std::max(0.0f, m_deathCountdown - dt);
+    }
+
 private:
     InventoryBehaviour() = default;
 
@@ -74,6 +87,9 @@ private:
     void DrawScoreboard();
 
     class OmegaClient* m_client = nullptr;  // scoreboard rendering; not owned
+
+    bool  m_dead = false;            // PLAYER_STATE dead (MP); SP uses health
+    float m_deathCountdown = 0.0f;   // seconds until respawn, 0 = unknown/expired
 
     int m_selectedBpSlot = -1;
     // Drag-and-drop. Two sources share the drag: the backpack (item ids) and

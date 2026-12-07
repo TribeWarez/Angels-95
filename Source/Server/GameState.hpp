@@ -231,6 +231,7 @@ enum class PickupReject : uint8_t {
     UNKNOWN_WORLD,   // that world is not loaded on this server
     NOT_FOUND,       // no such pickup, or it is already consumed
     OUT_OF_RANGE,    // further than MAX_COLLECT_RANGE from the player
+    ALREADY_OWNED,   // weapon pickup whose def is already in weapon_def[]
 };
 
 constexpr const char* pickup_reject_str(PickupReject r) {
@@ -241,6 +242,7 @@ constexpr const char* pickup_reject_str(PickupReject r) {
         case PickupReject::UNKNOWN_WORLD:  return "world not loaded on this server";
         case PickupReject::NOT_FOUND:      return "no such pickup, or already collected";
         case PickupReject::OUT_OF_RANGE:   return "out of collect range";
+        case PickupReject::ALREADY_OWNED:  return "already carrying that weapon";
     }
     return "?";
 }
@@ -543,6 +545,14 @@ public:
                                            const NetVec3& pos, const NetVec3& dir, int damage)>;
     void set_on_player_hit(PlayerHitFn fn) { m_onPlayerHit = std::move(fn); }
 
+    // Someone died. `killer_id` is UINT32_MAX for environment/NPC damage and for
+    // a suicide (killer == victim); GameState only reports it, the socket layer
+    // turns it into a chat line, because "A killed B" is presentation, not state.
+    // Fired for EVERY player death, including the modes where kills are not
+    // scored (co-op), so a feed can say "X died" even when nobody gets credit.
+    using PlayerKillFn = std::function<void(uint32_t killer_id, uint32_t victim_id)>;
+    void set_on_player_kill(PlayerKillFn fn) { m_onPlayerKill = std::move(fn); }
+
     // Advance a world objective (COOP). Returns true if progress changed.
     bool AdvanceObjective(WorldState& ws, const std::string& id, int delta);
     // Advance every objective of a given type (kill / collect). A non-empty
@@ -698,6 +708,8 @@ private:
     PlayerStateFn m_onPlayerState;
     // Set by the server (see set_on_player_hit); empty = no hit FX.
     PlayerHitFn m_onPlayerHit;
+    // Set by the server (see set_on_player_kill); empty = no kill feed.
+    PlayerKillFn m_onPlayerKill;
 
     // `--mission <name>`: mark every world BEFORE the pinned starting mission
     // in the mission graph as mission_skipped. Runs at the end of init_worlds

@@ -60,6 +60,19 @@ static constexpr int HOTBAR_SIZE = 8;
     // restores a hotbar and is left alone). See the .cpp for why this is not
     // part of Init().
     void EnsureStartingWeapon();
+    // DEATH LOADOUT: remove every hotbar weapon (and the stash) except `keepDef`,
+    // then make sure the player still holds it. `keepDef` is normally the Player
+    // def's `starting_weapon` ("pistol_01"); an empty string means "strip
+    // everything, grant nothing".
+    //
+    // Composed here rather than at each death site because there are THREE death
+    // paths (server PLAYER_STATE, single-player health<=0, and the editor's
+    // playtest reset) and they would otherwise drift.
+    void StripWeaponsExcept(const std::string& keepDef);
+    // The Player def's `starting_weapon`, or "pistol_01" when the def does not
+    // author one. ONE reader for the death strip and EnsureStartingWeapon so the
+    // two can never disagree about which gun you respawn with.
+    std::string StartingWeaponDefName() const;
     void Update(float dt);
 
     // --- Lifecycle ---
@@ -93,6 +106,11 @@ static constexpr int HOTBAR_SIZE = 8;
     // collect reply and the /summon console command each had their own copy,
     // and only one of them reported a full bar.
     int  HotbarFirstFreeSlot() const;
+    // True when any hotbar slot already holds a def with this NAME. The one
+    // ownership test: a weapon pickup must not add a second copy of a gun the
+    // player is carrying, and the server refuses the same collect, so both
+    // sides have to answer this question the same way.
+    bool HasHotbarDef(const std::string& defName) const;
     void SelectSlot(int slot);
     // Move `dir` slots from `from`, skipping empty ones and wrapping. If every
     // slot is empty the selection is left where it was.

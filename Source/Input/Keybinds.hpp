@@ -77,7 +77,11 @@ inline const ActionDef kDefs[] = {
     {GameAction::Spellbook,   "spellbook",    "Spellbook",     KEY_Q},
     {GameAction::Skills,      "skills",       "Skill Tree",    KEY_K},
     {GameAction::DropItem,    "drop_item",    "Drop Item",     KEY_G},
-    {GameAction::Console,     "console",      "Console",       KEY_GRAVE},
+    // ENTER, not grave. The console is the one thing a player reaches for by
+    // reflex, and grave is invisible on most layouts (and swallowed by IMEs).
+    // Grave is still accepted as a hidden alias in the toggle itself, so nobody
+    // who learned it loses it; the action stays rebindable in Settings > Controls.
+    {GameAction::Console,     "console",      "Console",       KEY_ENTER},
     {GameAction::Pause,       "pause",        "Pause / Back",  KEY_ESCAPE},
     {GameAction::Reload,      "reload",       "Reload",        KEY_R},
     {GameAction::Fire,        "fire",         "Fire",          kMouseBase + MOUSE_BUTTON_LEFT},

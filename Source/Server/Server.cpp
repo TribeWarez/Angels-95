@@ -95,10 +95,25 @@ void send_syschat(const net::NetworkPlayer& player, const std::string& text) {
     g_game_server->send_message(player, msg);
 }
 
+// Send a system chat line to EVERY connected player. Used for join/leave notices
+// and the kill feed; one message, no per-player copy to drift.
+static void broadcast_syschat(const std::string& text) {
+    if (!g_game_server) return;
+    net::ChatData cd{};
+    strncpy(cd.text, text.c_str(), sizeof(cd.text) - 1);
+    net::NetworkMessage msg{};
+    msg.magic = net::MAGIC;
+    msg.type = static_cast<uint32_t>(net::MessageType::CHAT);
+    msg.size = sizeof(cd);
+    msg.sequence = 0;
+    msg.timestamp = static_cast<uint32_t>(time(nullptr));
+    memcpy(msg.payload, &cd, sizeof(cd));
+    g_game_server->broadcast_message(msg);
+}
+
 static void signal_handler(int) { g_running = false; }
 
 // Is the client that spawned us still alive?
-//
 // `Angels95 --host` (and the Co-op pane's Host button) spawn us DETACHED - a
 // `start /B` child on Windows, `nohup ... &` elsewhere - because the client must
 // not block on us and must be free to exit. Nothing tied our lifetime to theirs,
@@ -488,10 +503,17 @@ static void on_player_join(net::NetworkPlayer& player) {
     // The client used to start every session assuming 100 health. Health is
     // restored from the save (and may legitimately be below max), so state it.
     if (sp) send_player_state(*sp, /*teleport=*/false, /*damage=*/0);
+
+    // Announce AFTER the new player has everything: a broadcast is cheap, but a
+    // joiner must not receive "X joined" for something it has not seen yet.
+    broadcast_syschat(player.name + std::string(" joined"));
 }
 
 static void on_player_leave(net::NetworkPlayer& player) {
     printf("Player %s left\n", player.name);
+    // Announce before remove_player: the name is on the network record, not on
+    // the ServerPlayer, and remove_player is what makes the id invalid.
+    broadcast_syschat(player.name + std::string(" left"));
     g_game_state.remove_player(player.id);
     if (g_discovery)
         g_discovery->set_player_count((uint32_t)g_game_state.player_count(),
@@ -788,6 +810,11 @@ static void on_server_message(const net::NetworkMessage& msg,
             wad.player_id = sender.id;
             ServerPlayer* sp = g_game_state.get_player(sender.id);
             if (sp && wad.slot >= 0 && wad.slot < SERVER_WEAPON_SLOTS) {
+                // A DEAD player owns no weapons (damage_player cleared them), so
+                // an ammo write from its client is stale input: without this gate
+                // a client that kept firing during the 3 s death window re-armed
+                // the slot it had just lost.
+                if (sp->dead) { return; }
                 if (wad.action == 0) { // fire
                     sp->weapon_ammo[wad.slot] = wad.ammo;
                 } else if (wad.action == 1) { // reload
@@ -1714,6 +1741,40 @@ int main(int argc, char** argv) {
         }
     });
 
+    // Kill feed. A chat line rather than a new message type: the client already
+    // renders CHAT through TextSystem, and a feed row needs no state. The
+    // victim's row and the scoreboard are authoritative elsewhere (SCORE_STATE),
+    // so this cannot drift from the numbers.
+    g_game_state.set_on_player_kill([](uint32_t killer_id, uint32_t victim_id) {
+        if (!g_game_server) return;
+        const ServerPlayer* victim = g_game_state.get_player(victim_id);
+        if (!victim) return;
+        const ServerPlayer* killer = (killer_id == UINT32_MAX) ? nullptr
+                                                              : g_game_state.get_player(killer_id);
+        char line[256];
+        if (killer && killer->id != victim->id)
+            std::snprintf(line, sizeof(line), "%s killed %s",
+                          killer->name, victim->name);
+        else
+            std::snprintf(line, sizeof(line), "%s died", victim->name);
+
+        net::ChatData chat{};
+        std::snprintf(chat.text, sizeof(chat.text), "%s", line);
+        net::NetworkMessage msg{};
+        msg.magic = net::MAGIC;
+        msg.type = static_cast<uint32_t>(net::MessageType::CHAT);
+        msg.size = sizeof(chat);
+        msg.sequence = 0;
+        msg.timestamp = static_cast<uint32_t>(time(nullptr));
+        std::memcpy(msg.payload, &chat, sizeof(chat));
+        // Everyone in the victim's world: a kill in another world is not news.
+        for (const auto& np : g_game_server->players()) {
+            if (!np.connected) continue;
+            const ServerPlayer* p = g_game_state.get_player(np.id);
+            if (!p || p->world_index != victim->world_index) continue;
+            g_game_server->send_message(const_cast<net::NetworkPlayer&>(np), msg);
+        }
+    });
     // --world is a plain-co-op placement pin. The campaign frontier owns join
     // placement, so combining them would be a silent contradiction.
     if (!g_world_pin.empty()) {
