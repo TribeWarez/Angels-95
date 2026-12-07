@@ -149,6 +149,10 @@ void RefreshLevelList();
 void RefreshWorldGraph();
 void UpdateModelPreview(void* hBmp, int w, int h);
 void ScanModelBrowserFiles();
+// Rebuild the Texture Manager's file list and drop its cached HBITMAPs. The hot
+// reload calls it when a texture changes on disk, so the thumbnail is not the old
+// art. Frees each bitmap before clearing (the panel owns them).
+void ScanTextureBrowserFiles();
 bool ChooseOpenWorldFile(std::string& outPath);
 bool ChooseSaveWorldFile(std::string& outPath);
 void UpdateStatsSidebar(float posX, float posY, float posZ,

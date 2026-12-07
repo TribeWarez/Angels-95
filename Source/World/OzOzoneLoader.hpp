@@ -572,6 +572,19 @@ void ResetRenderableSurfaceDefault(int idx);
         return m_tilesetTex[idx - 1];
     }
 
+    // HOT RELOAD: re-read one texture FILE from disk and re-bind everything that
+    // borrowed it - a tileset entry (and every renderable using that slot) or an
+    // explicit-path texture in m_faceTexCache (brush `texPath=`, per-face `tex=`).
+    // Returns false when no loaded texture came from that path, so the caller can
+    // say so instead of claiming a reload that did nothing.
+    //
+    // The editor's file watcher calls this when a PNG changes OUTSIDE the editor
+    // (a texture dropped in by hand, a script, another tool). The world, the
+    // selection and the undo stack are untouched. Deliberately NOT covered: the
+    // viewport skybox (the editor owns that texture and re-stats it) and model
+    // textures (MeshCache owns those).
+    bool ReloadTextureFile(const std::string& path);
+
     // --- Parsed world data (no side effects) ------------------------------
     const OzoneEntitySet& GetEntities() const { return m_entities; }
     const LevelSettings& GetLevelSettings() const { return m_entities.settings; }
@@ -657,6 +670,10 @@ private:
     std::string m_hmTexRel;      // relative texture path as authored (for export)
 
     std::vector<Texture2D> m_tilesetTex;
+    // The file each tileset slot was loaded from, in the same order as
+    // m_tilesetTex. Hot reload maps a changed path back to its slot with this;
+    // the slot index alone is not enough because the directory is sorted at load.
+    std::vector<std::string> m_tilesetPaths;
     // World texture assets, keyed by the RESOLVED path. Loaded once per distinct
     // path and freed in Unload(). This is the SOLE OWNER of every explicit-path
     // texture (brush `texPath=`, per-face `tex=`, skybox): renderables' `customTex`

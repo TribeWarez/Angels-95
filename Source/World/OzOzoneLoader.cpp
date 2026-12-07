@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <cctype>
 #include <cmath>
 #include <chrono>
 #include <string>
@@ -871,6 +872,7 @@ void OzoneLoader::LoadWorldTextures(const std::string& worldDir) {
         Texture2D tex = LoadTexture((tilesetDir + f).c_str());
         if (tex.id) {
             m_tilesetTex.push_back(tex);
+            m_tilesetPaths.push_back(tilesetDir + f);
             OZ_INFO("OzoneLoader: tex[%zu] = %s", m_tilesetTex.size(), f.c_str());
         }
     }
@@ -881,6 +883,7 @@ void OzoneLoader::UnloadTextures() {
     for (auto& tex : m_tilesetTex)
         if (tex.id) UnloadTexture(tex);
     m_tilesetTex.clear();
+    m_tilesetPaths.clear();
 }
 
 // ---------------------------------------------------------------------------
@@ -2750,6 +2753,72 @@ bool OzoneLoader::ApplyRenderableTexture(int idx, const char* path) {    OzoneRe
         r->model.materials[0].shader = GetLitFogShader();
 
     OZ_INFO("Applied custom texture to renderable %d: %s", idx, path);
+    return true;
+}
+
+// Absolute, forward-slashed, lower-cased: the form two producers of the same
+// file (the watcher's event and a stored load path) can be compared in. Same
+// rule as HotReload.cpp's NormalPath - the only platform AngelEd builds for has
+// a case-insensitive filesystem.
+static std::string NormalizedTexturePath(const std::string& p) {
+    std::error_code ec;
+    const fs::path abs = fs::absolute(fs::path(p), ec);
+    std::string s = (ec ? fs::path(p) : abs).lexically_normal().string();
+    for (auto& c : s) {
+        if (c == '\\') c = '/';
+        c = (char)::tolower((unsigned char)c);
+    }
+    return s;
+}
+
+bool OzoneLoader::ReloadTextureFile(const std::string& path) {
+    if (path.empty()) return false;
+    const std::string norm = NormalizedTexturePath(path);
+    bool changed = false;
+
+    // Tileset entry (world/oztex/tileset/*.png): reload in place. A failed load
+    // (the file is mid-write) keeps the old handle rather than blanking the world.
+    for (size_t i = 0; i < m_tilesetTex.size() && i < m_tilesetPaths.size(); i++) {
+        if (NormalizedTexturePath(m_tilesetPaths[i]) != norm) continue;
+        Texture2D fresh = LoadTextureWithFallback(m_tilesetPaths[i].c_str());
+        if (fresh.id == 0) continue;
+        if (m_tilesetTex[i].id) UnloadTexture(m_tilesetTex[i]);
+        m_tilesetTex[i] = fresh;
+        changed = true;
+    }
+
+    // Explicit-path textures (brush texPath=, per-face tex=) are owned by the
+    // shared cache. Drop the entry; the re-bind pass below re-resolves it, and
+    // that resolution reloads the file from disk.
+    for (auto it = m_faceTexCache.begin(); it != m_faceTexCache.end(); ) {
+        if (NormalizedTexturePath(it->first) != norm) { ++it; continue; }
+        if (it->second.id) UnloadTexture(it->second);
+        it = m_faceTexCache.erase(it);
+        changed = true;
+    }
+
+    if (!changed) return false;
+
+    // Re-bind every derived view. The per-face handles are cached BY VALUE, so a
+    // reloaded handle leaves them pointing at the old GL id; clearing the flag
+    // makes the draw resolve them again. A brush-wide custom texture is re-applied
+    // through the one function that set it, and a tileset brush gets its slot
+    // re-applied to the model material.
+    for (int i = 0; i < (int)m_renderables.size(); i++) {
+        OzoneRenderable& r = m_renderables[i];
+        if (!r.loaded) continue;
+        for (int f = 0; f < oz::surface::FACE_COUNT; f++) r.faceTexCached[f] = false;
+        if (r.customTex.id != 0) {
+            if (!r.surface.def.texPath.empty())
+                ApplyRenderableTexture(i, r.surface.def.texPath.c_str());
+            else
+                r.customTex = Texture2D{0};
+        } else if (r.texSlot > 0) {
+            ApplyTexSlotToModel(r.model, r.texSlot);
+        }
+    }
+
+    OZ_INFO("OzoneLoader: hot-reloaded texture '%s'", path.c_str());
     return true;
 }
 

@@ -141,7 +141,11 @@ inline std::vector<ed::Event> g_editorFrameEvents;
 // g_editorFrameEvents so this batch's handlers can be moved into
 // Subsystems/SurfaceOps during R4 without reordering the selection dispatch.
 inline std::vector<ed::Event> g_editorSurfaceEvents;
-// Animation commands, drained and dispatched by ApplyAnimIntents. Separate pass
+
+// Bumped by the file watcher when a TEXTURE changes on disk outside the editor.
+// The viewport sky texture (loaded and cached in Main.cpp) and any other cached
+// image compare against it instead of stat-ing a file every frame.
+inline unsigned long long g_editorTextureGeneration = 0;// Animation commands, drained and dispatched by ApplyAnimIntents. Separate pass
 // for the same reason as the surface one: that function is moving to
 // Subsystems/AnimEditing in R4 and should not have to be interleaved with the
 // selection dispatch.

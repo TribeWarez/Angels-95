@@ -7,12 +7,14 @@
 // TU.
 // =============================================================================
 //
-// HOT RELOAD - live .ozls defs and PawnDefs/*.cfg, with no Refresh click.
+// HOT RELOAD - live .ozls defs, PawnDefs/*.cfg and textures, with no Refresh click.
 //
 // WHAT IT DOES
-//   * watches GameData recursively for *.ozls and Pawn/PawnDefs/*.cfg writes
+//   * watches GameData recursively for *.ozls, Pawn/PawnDefs/*.cfg and image
+//     files (png/tga/bmp/jpg/jpeg/dds) written outside the editor
 //   * debounces each path, then reloads ONLY that file
-//   * refreshes the panels that were showing the old values
+//   * refreshes the panels that were showing the old values, and re-binds a
+//     changed texture in the viewport (see ApplyTextureChange)
 //
 // WHAT IT DELIBERATELY DOES NOT DO
 //   * It does not touch the WORLD. A def is not a world entity, so this never
@@ -228,8 +230,31 @@ static void ApplyOzlsChange(const std::string& path) {
     RefreshOpenPropsIf(path);
 }
 
-static void ApplyPawnCfgChange(const std::string& path) {
-    auto& ps = PawnSystem::Instance();
+// One image extension test, shared by the watcher filter and the dispatcher.
+static bool IsImageExt(const std::string& ext) {
+    return ext == ".png" || ext == ".tga" || ext == ".bmp" ||
+           ext == ".jpg" || ext == ".jpeg" || ext == ".dds";
+}
+
+// A texture changed on disk outside the editor: re-bind it in the viewport.
+//
+// Three caches hold image handles and each needs a different nudge:
+//   * the world's tileset / explicit-path textures - OzoneLoader::ReloadTextureFile
+//     reloads the file and re-applies it to every renderable that borrowed it;
+//   * the EDITOR's skybox, which Main.cpp loads and caches by path - bumping
+//     g_editorTextureGeneration makes it re-stat and reload;
+//   * the Texture Manager thumbnails (HBITMAPs built on first paint) - rescan,
+//     which also frees the old bitmaps.
+static void ApplyTextureChange(const std::string& path) {
+    const bool bound = OzoneLoader::Instance().ReloadTextureFile(path);
+    ++g_editorTextureGeneration;
+    ScanTextureBrowserFiles();
+    EngineBillboard::InvalidateIconCache();
+    EditorLog("Hot reload: texture %s%s", path.c_str(),
+              bound ? " (re-bound in the viewport)" : " (editor-cached texture refreshed)");
+}
+
+static void ApplyPawnCfgChange(const std::string& path) {    auto& ps = PawnSystem::Instance();
     const std::string key = NormalPath(path);
 
     auto rec = s_cfgDefName.find(key);
@@ -280,6 +305,7 @@ static void ApplyFileChange(const std::string& path) {
     std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
     if (ext == ".ozls")      ApplyOzlsChange(path);
     else if (ext == ".cfg")  ApplyPawnCfgChange(path);
+    else if (IsImageExt(ext)) ApplyTextureChange(path);
 }
 
 // ---------------------------------------------------------------------------
@@ -316,13 +342,14 @@ static void Queue(const std::string& path) {
     s_events.push_back(path);
 }
 
-// True for the two kinds of file this feature owns. Everything else in GameData
-// (textures, models, worlds) is ignored - a .ozone save must not trigger a
-// registry reload.
+// True for the kinds of file this feature owns: defs, pawn configs and IMAGES.
+// Everything else in GameData (models, worlds, packages) is ignored - a .ozone
+// save must not trigger a registry reload.
 static bool Interesting(const fs::path& p) {
     std::string ext = p.extension().string();
     std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
     if (ext == ".ozls") return true;
+    if (IsImageExt(ext)) return true;
     if (ext != ".cfg") return false;
     // A .cfg anywhere else (characters.cfg, a game config) is not a pawn def.
     return NormalPath(p.string()).find("/gamedata/pawn/pawndefs/") != std::string::npos;
@@ -430,7 +457,7 @@ void HotReload_Start() {
 
     hotreload::s_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     hotreload::s_thread = std::thread(hotreload::WatchThread);
-    EditorLog("Hot reload: watching GameData for *.ozls and PawnDefs/*.cfg");
+    EditorLog("Hot reload: watching GameData for *.ozls, PawnDefs/*.cfg and textures");
 #endif
 }
 

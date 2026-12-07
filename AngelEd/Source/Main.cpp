@@ -1271,7 +1271,14 @@ int main(int argc, char **argv){
                 fs::path worldSky = g_documentPath.parent_path() / "Models" / "Skybox.png";
                 if (fs::exists(worldSky)) want = worldSky.string();
             }
-            if (want != s_skyPath) {
+            // Reload when the PATH changes OR the file itself was rewritten
+            // outside the editor. The path-only check meant a skybox PNG
+            // replaced on disk never came back: the editor had already loaded
+            // that path, so `want != s_skyPath` was false forever. The watcher
+            // bumps g_editorTextureGeneration instead of this block stat-ing a
+            // file every frame.
+            static unsigned long long s_skyGeneration = 0;
+            if (want != s_skyPath || s_skyGeneration != g_editorTextureGeneration) {
                 if (s_skyTex.id > 0) { UnloadTexture(s_skyTex); s_skyTex = {0}; }
                 if (!want.empty()) {
                     s_skyTex = LoadTextureWithFallback(want.c_str());
@@ -1279,6 +1286,7 @@ int main(int argc, char **argv){
                         EditorLog("Skybox: could not load '%s'", want.c_str());
                 }
                 s_skyPath = want;
+                s_skyGeneration = g_editorTextureGeneration;
             }
         }
         const bool wantSky = OTEditor.ShowSkybox && s_skyTex.id > 0;
