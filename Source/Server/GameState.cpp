@@ -26,6 +26,51 @@ namespace fs = std::filesystem;
 static std::unordered_map<std::string, ServerPawnDef> g_serverPawnDefs;
 static bool g_serverPawnDefsLoaded = false;
 
+// Package-layout roots for this data dir, most specific first. `gamedataDir` is
+// normally `<root>/GameData`, so its sibling `System/Data/Zones` is the packaged
+// world directory; the cwd-relative arms cover `--dir System/Data` style setups
+// and a server launched from inside `System/`.
+static std::vector<fs::path> PackagedZoneDirs(const std::string& gamedataDir) {
+    std::vector<fs::path> dirs;
+    const fs::path gd = gamedataDir.empty() ? fs::path("GameData") : fs::path(gamedataDir);
+    dirs.push_back(gd.parent_path() / "System" / "Data" / "Zones");
+    dirs.push_back(fs::path("System") / "Data" / "Zones");
+    dirs.push_back(fs::path("..") / "System" / "Data" / "Zones");
+    return dirs;
+}
+
+std::string ServerWorldOzonePath(const std::string& gamedataDir,
+                                 const std::string& worldName) {
+    const fs::path gd = gamedataDir.empty() ? fs::path("GameData") : fs::path(gamedataDir);
+    const fs::path loose = gd / "Worlds" / worldName / "World.ozone";
+    std::error_code ec;
+    if (fs::is_regular_file(loose, ec)) return loose.string();
+
+    for (const fs::path& dir : PackagedZoneDirs(gamedataDir)) {
+        const fs::path packed = dir / ("world_" + worldName + ".ozone");
+        if (fs::is_regular_file(packed, ec)) return packed.string();
+    }
+    return loose.string();   // the caller's error message names the authored path
+}
+
+std::vector<std::string> ServerPackagedWorlds(const std::string& gamedataDir) {
+    std::vector<std::string> names;
+    for (const fs::path& dir : PackagedZoneDirs(gamedataDir)) {
+        std::error_code ec;
+        if (!fs::is_directory(dir, ec)) continue;
+        for (const auto& entry : fs::directory_iterator(dir, ec)) {
+            if (ec || !entry.is_regular_file()) continue;
+            const std::string fname = entry.path().filename().string();
+            if (fname.rfind("world_", 0) != 0) continue;
+            const size_t dot = fname.rfind(".ozone");
+            if (dot == std::string::npos || dot <= 6) continue;
+            names.push_back(fname.substr(6, dot - 6));
+        }
+        if (!names.empty()) break;   // first directory that holds any wins
+    }
+    return names;
+}
+
 static void seed_world_entities(WorldState& ws, const std::string& gamedata_dir);
 static void load_player_record(ServerPlayer& player, const std::string& gamedata_dir);
 
@@ -159,7 +204,7 @@ void GameState::init_worlds(const std::string& gamedata_dir,
         // itself. ResolveGameTypeInfo layers: built-in table -> .ozls override
         // -> levelinfo numbers (maxPlayers/friendlyFire/scoreLimit/timeLimit).
         {
-            std::string ozonePath = gamedata_dir + "/Worlds/" + world_list[i] + "/World.ozone";
+            std::string ozonePath = ServerWorldOzonePath(gamedata_dir, world_list[i]);
             auto prims = OzoneParser::parse_file(ozonePath);
             for (auto& pr : prims) {
                 if (pr.type != OzonePrimitiveType::ENTITY_LEVELINFO) continue;
@@ -488,7 +533,7 @@ static PickupType pickup_type_from_name(const std::string& name, bool& isWeapon)
 static void seed_world_entities(WorldState& ws, const std::string& gamedata_dir) {
     load_server_pawn_defs(gamedata_dir);
 
-    std::string ozonePath = gamedata_dir + "/Worlds/" + ws.name + "/World.ozone";
+    std::string ozonePath = ServerWorldOzonePath(gamedata_dir, ws.name);
     auto prims = OzoneParser::parse_file(ozonePath);
     int nextPickupId = 0;
 

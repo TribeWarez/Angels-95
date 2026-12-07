@@ -135,9 +135,14 @@ void MaterialRegistry::Init(const char* dir) {
                 seen.push_back(p.filename().string());
         }
     } else if (!m_warnedMissingDir) {
-        OZ_WARN("MaterialRegistry: '%s' does not exist", m_dir.c_str());
+        // NOT fatal, and NOT an early return: a released install has no GameData
+        // tree and its .ozmat files live in materials.ozpak. The old `return`
+        // here skipped the package pass below, so every installed build loaded
+        // ZERO materials - a brush using a material rendered with no surface
+        // program at all, while the same world looked right in a checkout.
+        OZ_INFO("MaterialRegistry: '%s' not on disk; reading packaged .ozmat files",
+                m_dir.c_str());
         m_warnedMissingDir = true;
-        return;
     }
 
     for (const std::string& base : PackageAssetLoader::Instance().ListAssetBasenames(".ozmat")) {

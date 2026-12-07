@@ -1273,43 +1273,60 @@ static void scan_worlds(const std::string& dir) {
     WIN32_FIND_DATAA ffd;
     HANDLE hFind = FindFirstFileA(pattern.c_str(), &ffd);
     if (hFind == INVALID_HANDLE_VALUE) {
-        OZ_ERROR("scan: couldnt open %s", dir.c_str());
-        return;
-    }
-    do {
-        if (ffd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-            if (ffd.cFileName[0] == '.') continue;
-            std::string ozone = dir + "/" + ffd.cFileName + "/World.ozone";
-            struct stat ss;
-            if (stat(ozone.c_str(), &ss) == 0) {
-                g_world_list.push_back(ffd.cFileName);
-                OZ_INFO("Found world: %s", ffd.cFileName);
+        // A packaged install has no GameData/Worlds at all; that is not an
+        // error, the packaged pass below finds its worlds. Only report a
+        // genuinely unreadable directory when it EXISTS.
+        std::error_code ec;
+        if (std::filesystem::is_directory(dir, ec))
+            OZ_ERROR("scan: couldnt open %s", dir.c_str());
+    } else {
+        do {
+            if (ffd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+                if (ffd.cFileName[0] == '.') continue;
+                std::string ozone = dir + "/" + ffd.cFileName + "/World.ozone";
+                struct stat ss;
+                if (stat(ozone.c_str(), &ss) == 0) {
+                    g_world_list.push_back(ffd.cFileName);
+                    OZ_INFO("Found world: %s", ffd.cFileName);
+                }
             }
-        }
-    } while (FindNextFileA(hFind, &ffd) != 0);
-    FindClose(hFind);
+        } while (FindNextFileA(hFind, &ffd) != 0);
+        FindClose(hFind);
+    }
 #else
     DIR* d = opendir(dir.c_str());
     if (!d) {
-        OZ_ERROR("scan: couldnt open %s", dir.c_str());
-        return;
-    }
-    struct dirent* entry;
-    while ((entry = readdir(d)) != nullptr) {
-        if (entry->d_name[0] == '.') continue;
-        std::string path = dir + "/" + entry->d_name;
-        struct stat s;
-        if (stat(path.c_str(), &s) == 0 && S_ISDIR(s.st_mode)) {
-            std::string ozone = path + "/World.ozone";
-            struct stat ss;
-            if (stat(ozone.c_str(), &ss) == 0) {
-                g_world_list.push_back(entry->d_name);
-                OZ_INFO("Found world: %s", entry->d_name);
+        std::error_code ec;
+        if (std::filesystem::is_directory(dir, ec))
+            OZ_ERROR("scan: couldnt open %s", dir.c_str());
+    } else {
+        struct dirent* entry;
+        while ((entry = readdir(d)) != nullptr) {
+            if (entry->d_name[0] == '.') continue;
+            std::string path = dir + "/" + entry->d_name;
+            struct stat s;
+            if (stat(path.c_str(), &s) == 0 && S_ISDIR(s.st_mode)) {
+                std::string ozone = path + "/World.ozone";
+                struct stat ss;
+                if (stat(ozone.c_str(), &ss) == 0) {
+                    g_world_list.push_back(entry->d_name);
+                    OZ_INFO("Found world: %s", entry->d_name);
+                }
             }
         }
+        closedir(d);
     }
-    closedir(d);
 #endif
+
+    // Packaged worlds (a released install): System/Data/Zones/world_<name>.ozone.
+    // Merged after the authored scan so a dev checkout's loose tree keeps its
+    // order; duplicates are skipped by name.
+    for (const std::string& name : ServerPackagedWorlds(g_gamedata_dir)) {
+        if (std::find(g_world_list.begin(), g_world_list.end(), name) != g_world_list.end())
+            continue;
+        g_world_list.push_back(name);
+        OZ_INFO("Found packaged world: %s", name.c_str());
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1333,9 +1350,14 @@ static bool EnsureProjectRoot(const char* argv0) {
     namespace fs = std::filesystem;
     std::error_code ec;
 
+    // A packaged install has System/Data/Zones (packed worlds) and NO
+    // GameData/Worlds, so the old predicate rejected it and left the cwd
+    // wherever the shortcut started us - which made the world scan, saves and
+    // every System/Data package path relative to the wrong directory.
     auto has_worlds = [](const fs::path& root) {
         std::error_code e;
-        return fs::is_directory(root / "GameData" / "Worlds", e);
+        return fs::is_directory(root / "GameData" / "Worlds", e) ||
+               fs::is_directory(root / "System" / "Data" / "Zones", e);
     };
 
     const fs::path cwd = fs::current_path(ec);
@@ -1583,6 +1605,16 @@ int main(int argc, char** argv) {
                 g_gamedata_dir.c_str(), cwd.c_str());
         return 1;
     }
+
+    // Packaged content FIRST. The registry discovers defs by scanning GameData/
+    // on disk AND every .oz* package under System/Data; without the package
+    // readers an INSTALLED server logged "LightningRegistry: loaded 0 entity
+    // definitions" - no pickups, weapons or NPC defs server-side. InitEntity-
+    // ContentSources() is the one call that does it (it lives beside the
+    // registry because that TU already owns the package header; Server.cpp
+    // cannot include it without dragging raylib's declarations into a windows.h
+    // translation unit).
+    InitEntityContentSources();
 
     // Load the game hierarchy and the world state BEFORE binding anything. The
     // hierarchy is needed by GameManager (and therefore by --mission

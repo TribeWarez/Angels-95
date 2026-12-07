@@ -357,7 +357,7 @@ static void handle_http_client(int cfd) {
                 return;
             }
             // OZONE is the only world format
-            std::string ozone_path = g_gamedata_dir + "/Worlds/" + name + "/World.ozone";
+            std::string ozone_path = ServerWorldOzonePath(g_gamedata_dir, name);
             auto ozone_prims = OzoneParser::parse_file(ozone_path);
             if (!ozone_prims.empty()) {
                 std::string json = "{\"ok\":true,\"format\":\"ozone\",\"world\":";

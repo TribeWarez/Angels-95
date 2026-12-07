@@ -304,6 +304,10 @@ std::vector<OzonePrimitive> OzoneParser::parse_string(const std::string& content
 
     while (std::getline(stream, line)) {
         lineNo++;
+        // CRLF: getline strips only '\n', so a blank Windows-authored line is
+        // "\r" - not empty - and it fell through to "unknown primitive ''".
+        // Every packaged world warned on every blank line twice per load.
+        if (!line.empty() && line.back() == '\r') line.pop_back();
         if (line.empty() || line[0] == '#' || line.rfind("OZONE", 0) == 0 ||
             line.rfind("brushes", 0) == 0)
             continue;

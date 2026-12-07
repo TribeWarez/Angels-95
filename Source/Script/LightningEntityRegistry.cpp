@@ -14,7 +14,17 @@ namespace fs = std::filesystem;
 // ---------------------------------------------------------------------------
 // Init — scan packages + GameData/ for *.ozls files
 // ---------------------------------------------------------------------------
+void InitEntityContentSources() {
+    // The package readers are what `System/Data` contributes: an installed
+    // server has NO GameData tree, so without this its registry/log/report says
+    // "loaded 0 entity definitions" and every packaged pickup/weapon/NPC def is
+    // missing. Init() is idempotent (see PackageAssetLoader), so the client's
+    // own startup call and this one cannot double-scan.
+    PackageAssetLoader::Instance().Init();
+}
+
 void LightningEntityRegistry::Init() {
+    InitEntityContentSources();
     m_defs.clear();
     m_allDefs.clear();
     // Every by-name lookup can resolve differently from here on.

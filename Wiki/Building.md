@@ -103,6 +103,25 @@ passes the extension with its leading dot to
 `LoadFontFromMemory` — so packaged skyboxes/world textures no longer need the
 `System/Cache` temp-file workaround.
 
+**A release install has NO `GameData/` tree, and both world loads depend on that
+being handled.** Each world directory is packed into
+`System/Data/Zones/world_<name>.ozone` (and its tileset again as
+`System/Data/Textures/world_<name>_tex.oztex`). Three resolvers exist, and a
+change in one does not fix the others:
+- client (`Source/Core.hpp`): a world NAME resolves to
+  `GameData/Worlds/<name>/World.ozone`, else `System/Data/Zones/world_<name>.ozone`
+  (`../System/...` covers a cwd of `System/`). The AUTHORED tree always wins.
+- client tileset (`OzoneLoader::LoadWorldTextures`): `<world>/oztex/tileset/` on
+  disk, else the world's package, enumerated **sorted by basename** — `texSlot`
+  is a positional index into that list, so the packaged order must match the
+  directory order or every brush gets the wrong texture.
+- server (`ServerWorldOzonePath`/`ServerPackagedWorlds`, `GameState.cpp`): same
+  two paths, used by `scan_worlds`, the rules/levelinfo pass, entity seeding and
+  the HTTP `/map` API. The server also calls `PackageAssetLoader::Init()` through
+  `InitEntityContentSources()` before `LightningEntityRegistry::Init()`; without
+  it an installed server reports "loaded 0 entity definitions" (no pickups,
+  weapons or NPC defs) while a dev checkout works.
+
 ## Testing
 
 ```bash

@@ -1453,6 +1453,48 @@ static int test_mission_completes_at_its_exit() {
     PASS(); return 0; END_TEST();
 }
 
+// A RELEASED install has no GameData/Worlds tree at all - build-data.ps1 packs
+// each world directory into System/Data/Zones/world_<name>.ozone. The server
+// read only the authored path, refused to start ("no worlds found under
+// 'GameData/Worlds'") and therefore killed --host, the Co-op pane's Host button
+// and every self-hosted session from the installer. Pin both halves of the
+// resolver, and that an authored tree still WINS when both layouts exist (a dev
+// checkout must not load a stale package instead of the world being edited).
+static int test_server_world_paths_handle_packaged_install() {
+    TEST("server resolves packaged worlds when GameData/Worlds is absent");
+    namespace fs = std::filesystem;
+    const fs::path root  = fs::path("build_test_gamedata") / "install";
+    const fs::path gd    = root / "GameData";
+    const fs::path zones = root / "System" / "Data" / "Zones";
+    fs::remove_all(root);
+    fs::create_directories(gd);
+    fs::create_directories(zones);
+    const fs::path packed = zones / "world_PackedOnly.ozone";
+    { std::ofstream out(packed.string()); out << "levelinfo 0 8 5 0 10 50 0\n"; }
+
+    CHECK_STR(ServerWorldOzonePath(gd.string(), "PackedOnly"), packed.string());
+    auto names = ServerPackagedWorlds(gd.string());
+    CHECK_EQ((int)names.size(), 1);
+    CHECK_STR(names[0], "PackedOnly");
+
+    // Authored tree wins when both exist.
+    const fs::path authored = gd / "Worlds" / "PackedOnly" / "World.ozone";
+    fs::create_directories(authored.parent_path());
+    { std::ofstream out(authored.string()); out << "levelinfo 0 8 5 0 10 50 0\n"; }
+    CHECK_STR(ServerWorldOzonePath(gd.string(), "PackedOnly"), authored.string());
+
+    // And the world really is seeded from the packaged container: remove the
+    // authored copy and let init_worlds resolve it.
+    fs::remove_all(authored.parent_path());
+    GameState gs;
+    gs.init_worlds(gd.string(), {"PackedOnly"});
+    CHECK_EQ(gs.world_count(), 1);
+    CHECK_STR(gs.worlds()[0].name, "PackedOnly");
+
+    fs::remove_all(root);
+    PASS(); return 0; END_TEST();
+}
+
 // An unknown name must not silently start earlier than asked. GameState itself
 // only warns (Server.cpp turns the same condition into a startup error before
 // init_worlds is ever reached), so pin "no worlds skipped" here.
@@ -2254,6 +2296,7 @@ int main() {
     failures += test_starting_mission_skips_earlier_worlds();
     failures += test_mission_completes_at_its_exit();
     failures += test_starting_mission_unknown_is_inert();
+    failures += test_server_world_paths_handle_packaged_install();
     failures += test_frontier_placement_walks_mission_graph();
 
     fprintf(stdout, "===============\n");

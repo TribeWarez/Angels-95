@@ -28,6 +28,10 @@ public:
     }
 
     void Init() {
+        // Idempotent: the client calls this at startup and the registry calls it
+        // again (InitEntityContentSources), and a second pass must not throw away
+        // live readers. Both callers want "packages are scanned", nothing more.
+        if (!m_readers.empty()) return;
         m_readers.clear();
         m_modelCache.clear();
         fs::path dataDir = fs::current_path() / "System" / "Data";
@@ -106,6 +110,32 @@ public:
                 const char* slash = strrchr(e->filename, '/');
                 out.push_back(slash ? slash + 1 : e->filename);
             }
+        }
+        return out;
+    }
+
+    // In-package keys of ONE named package whose key starts with `prefix`
+    // (case-insensitive). For loaders that DISCOVER content inside a package
+    // whose entries are positional: a world's tileset is the case that forced
+    // it - texSlot N is a sorted index into oztex/tileset/, so the packaged copy
+    // has to be enumerated in the same order as the loose directory scan.
+    std::vector<std::string> ListPackageEntries(const char* pkgFileName,
+                                                const char* prefix) {
+        std::vector<std::string> out;
+        std::string pre = prefix;
+        for (char& c : pre) c = (char)std::tolower((unsigned char)c);
+        for (size_t i = 0; i < m_readers.size(); i++) {
+            if (fs::path(m_readerFiles[i]).filename().string() != pkgFileName) continue;
+            uint32_t n = m_readers[i].EntryCount();
+            for (uint32_t e = 0; e < n; e++) {
+                const OzPackageEntry* ent = m_readers[i].EntryAt(e);
+                if (!ent) continue;
+                std::string low = ent->filename;
+                for (char& c : low) c = (char)std::tolower((unsigned char)c);
+                if (low.size() < pre.size() || low.compare(0, pre.size(), pre) != 0) continue;
+                out.push_back(ent->filename);
+            }
+            break;   // package filenames are unique per install
         }
         return out;
     }

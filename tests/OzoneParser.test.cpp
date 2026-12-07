@@ -157,6 +157,23 @@ static void test_levelinfo_skycap_kwarg() {
                 e2.size() ? e2[0].skyboxCapKey.c_str() : "");
 }
 
+static void test_blank_crlf_lines_are_not_primitives() {
+    test_count++;
+    printf("  TEST blank CRLF lines are skipped silently... ");
+    // Every shipped World.ozone is CRLF on Windows and every section break is a
+    // blank line, so a parser that only tests `line.empty()` warned
+    // "unknown primitive ''" twice per world per load (44 lines of noise from
+    // the server alone). getline keeps the '\r'.
+    auto e = OzoneParser::parse_string(
+        "# header\r\n\r\nadd box 0 0 0 1 1 1 0 1\r\n\r\n  \r\n"
+        "levelinfo 0 8 5 0 10 50 0\r\n");
+    bool ok = e.size() == 2
+        && e[0].type == OzonePrimitiveType::BOX
+        && e[1].type == OzonePrimitiveType::ENTITY_LEVELINFO;
+    if (ok) { pass_count++; printf("PASS\n"); }
+    else printf("FAIL: parsed %zu primitive(s)\n", e.size());
+}
+
 static void test_particles() {
     test_count++;
     printf("  TEST particles entity (numeric)... ");
@@ -790,6 +807,7 @@ int main() {
     test_levelinfo();
     test_levelinfo_gametype_kwarg();
     test_levelinfo_skycap_kwarg();
+    test_blank_crlf_lines_are_not_primitives();
     test_particles();
     test_particles_named();
     test_mesh_static();

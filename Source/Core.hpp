@@ -454,6 +454,32 @@ static bool SnapCameraFeetToGround(Camera3D& cam) {
     return true;
 }
 
+// Resolve a world NAME to its OZONE container.
+//
+// A dev checkout keeps the authored tree (GameData/Worlds/<name>/World.ozone)
+// and that is always preferred. A RELEASED install has no GameData/Worlds at
+// all: build-data.ps1 packs each world directory into
+// System/Data/Zones/world_<name>.ozone. Without this fallback the title menu
+// listed every packaged world (ScanWorlds reads that same directory) and then
+// EVERY load failed with "missing world 'GameData/Worlds/<name>/World.ozone'",
+// leaving the player in an empty scene with no brushes, no lights and no
+// entities - reported from the installed build as "worlds won't load / are
+// empty". The `../` arm covers a launch whose cwd is System/ (the shipped
+// run.bat sets the install root, a hand-made shortcut may not).
+static std::string ResolveWorldOzonePath(const std::string& assetPrefix,
+                                         const std::string& worldName) {
+    std::string loose = assetPrefix + "World.ozone";
+    if (IsPathFile(loose.c_str())) return loose;
+    if (worldName.empty()) return loose;
+
+    static const char* kZoneDirs[] = { "System/Data/Zones/", "../System/Data/Zones/" };
+    for (const char* dir : kZoneDirs) {
+        std::string packed = std::string(dir) + "world_" + worldName + ".ozone";
+        if (IsPathFile(packed.c_str())) return packed;
+    }
+    return loose;   // caller reports the missing authored path it tried
+}
+
 // STILL HARDCODED FILE PATH Loading for Worlds
 // TODO: abreviate into handling by OzOzoneLoader and PawnBased/LightningScript Based object loading  // NOLINT
 
@@ -574,15 +600,18 @@ auto LoadWorld()
         // The ONLY world source of truth: the OZONE container. A missing
         // World.ozone is a hard error (the legacy WDL fallback is gone).
         {
-            char ozonePath[512];
-            if (strstr(g_world_to_load, ".ozone") != nullptr)
-                snprintf(ozonePath, sizeof(ozonePath), "%s", g_world_to_load); // direct path (editor playtest)
-            else
-                snprintf(ozonePath, sizeof(ozonePath), "%sWorld.ozone", assetPrefix.c_str());
-            if (IsPathFile(ozonePath))
+            // The world NAME is what the packaged zone file is keyed by; a
+            // direct .ozone argument (editor playtest) ships its own path.
+            const std::string packageWorldName =
+                g_world_dir_override[0] ? g_world_dir_override : worldLoad;
+            const std::string ozonePath =
+                (strstr(g_world_to_load, ".ozone") != nullptr)
+                    ? std::string(g_world_to_load)          // direct path (editor playtest)
+                    : ResolveWorldOzonePath(assetPrefix, packageWorldName);
+            if (IsPathFile(ozonePath.c_str()))
             {
                 const auto tParse0 = std::chrono::steady_clock::now();
-                OzoneLoader::Instance().LoadFile(ozonePath);
+                OzoneLoader::Instance().LoadFile(ozonePath.c_str());
                 const auto tParse1 = std::chrono::steady_clock::now();
                 InjectOzoneEntities(OzoneLoader::Instance().GetEntities(),
                                     PawnSystem::Instance());
@@ -594,7 +623,7 @@ auto LoadWorld()
                         (double)OzoneLoader::Instance().Count());
             }
             else
-                OZ_ERROR("LoadWorld: missing world '%s' (no World.ozone; WDL fallback removed)", ozonePath);
+                OZ_ERROR("LoadWorld: missing world '%s' (no World.ozone; WDL fallback removed)", ozonePath.c_str());
 
             // EventBus: world.load. s0 carries the world name for a global game
             // script to read; the bridge finds no def by that name, so nothing is
@@ -1160,10 +1189,12 @@ void AngelTechInit()
     SetShaderValue(AngelTechData.Lights, uTimeLoc, &timeVal, SHADER_UNIFORM_FLOAT);
 
     AngelTechData.HomeScreen = LoadTextureWithFallback("GameData/Tex/Title/Title.png");
-    AngelTechData.PauseHeading = LoadTexture("GameData/Tex/Title/menu_heading.png");
-    AngelTechData.BtnNormal = LoadTexture("GameData/Tex/Title/menu_button.png");
-    AngelTechData.BtnHover = LoadTexture("GameData/Tex/Title/menu_button_hover.png");
-    AngelTechData.BtnClicked = LoadTexture("GameData/Tex/Title/menu_button_clicked.png");
+    // PACKAGE-aware: a released install has no GameData tree, so these four drew
+    // raylib's default 1x1 white texture on every pause/menu button.
+    AngelTechData.PauseHeading = LoadTextureWithFallback("GameData/Tex/Title/menu_heading.png");
+    AngelTechData.BtnNormal = LoadTextureWithFallback("GameData/Tex/Title/menu_button.png");
+    AngelTechData.BtnHover = LoadTextureWithFallback("GameData/Tex/Title/menu_button_hover.png");
+    AngelTechData.BtnClicked = LoadTextureWithFallback("GameData/Tex/Title/menu_button_clicked.png");
     if (IsPathFile("GameData/Tex/Title/Title.mpg"))
         AngelTechData.HomeScreenVideo = ray_video_open("GameData/Tex/Title/Title.mpg");
     AngelTechData.HomeScreenMusic = LoadMusicWithFallback("GameData/Audio/Music/Title.mp3");
@@ -1218,7 +1249,7 @@ void PlaySplashScreen()
     if (HWND hwnd = GetActiveWindow()) ShowWindow(hwnd, SW_SHOW);
     #endif
 
-    Texture2D splash = LoadTexture("GameData/Tex/Title/splash.png");
+    Texture2D splash = LoadTextureWithFallback("GameData/Tex/Title/splash.png");
     double startTime = GetTime();
 
     while (!WindowShouldClose() && GetTime() - startTime < 2.5)

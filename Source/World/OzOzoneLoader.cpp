@@ -853,10 +853,19 @@ void OzoneLoader::SetLitFogShaderEnabled(bool enabled) {
 // World texture loading â€” loads ALL .png from oztex/tileset/ into vector
 // Textures are indexed 1..N by their sorted filename order.
 // ---------------------------------------------------------------------------
-void OzoneLoader::LoadWorldTextures(const std::string& worldDir) {
+void OzoneLoader::LoadWorldTextures(const std::string& worldDir,
+                                    const std::string& worldName) {
     UnloadTextures();
     std::string tilesetDir = worldDir + "oztex/tileset/";
-    if (!fs::exists(tilesetDir)) return;
+    if (!fs::exists(tilesetDir)) {
+        // No authored tree: a RELEASED install keeps the tileset inside the
+        // world's own package (build-data.ps1 packs the whole world directory).
+        // Without this the world still loaded but every texSlot brush fell back
+        // to LIGHTGREY - a grey untextured level, which reads as "worlds are
+        // empty".
+        if (!worldName.empty()) LoadPackagedWorldTextures(worldName);
+        return;
+    }
 
     std::vector<std::string> texFiles;
     for (auto& entry : fs::directory_iterator(tilesetDir)) {
@@ -878,6 +887,77 @@ void OzoneLoader::LoadWorldTextures(const std::string& worldDir) {
         }
     }
     OZ_INFO("OzoneLoader: loaded %zu textures from %s", m_tilesetTex.size(), tilesetDir.c_str());
+}
+
+// ---------------------------------------------------------------------------
+// Packaged tileset. A world package carries the same PNGs twice:
+//   System/Data/Zones/world_<name>.ozone        key "oztex/tileset/<file>.png"
+//   System/Data/Textures/world_<name>_tex.oztex key "tileset/<file>.png"
+// The world package is preferred: it is the pack that also holds the world
+// text, so the two cannot come from different builds.
+//
+// ORDER IS THE CONTRACT. A brush's `texSlot` is a 1-based index into this
+// vector and was authored against a SORTED FILENAME list, so this path sorts
+// exactly like the directory scan above. Get it wrong and every brush in a
+// packaged install draws a different texture than the level was authored with.
+// ---------------------------------------------------------------------------
+void OzoneLoader::LoadPackagedWorldTextures(const std::string& worldName) {
+    struct Source { std::string pkg; std::string prefix; };
+    const Source sources[] = {
+        { "world_" + worldName + ".ozone",     "oztex/tileset/" },
+        { "world_" + worldName + "_tex.oztex", "tileset/" },
+    };
+    auto& packages = PackageAssetLoader::Instance();
+
+    for (const Source& src : sources) {
+        std::vector<std::string> keys =
+            packages.ListPackageEntries(src.pkg.c_str(), src.prefix.c_str());
+        if (keys.empty()) continue;
+
+        // Sort by BASENAME, exactly like the directory scan.
+        std::sort(keys.begin(), keys.end(),
+                  [](const std::string& a, const std::string& b) {
+                      return a.substr(a.find_last_of('/') + 1) <
+                             b.substr(b.find_last_of('/') + 1);
+                  });
+
+        for (const std::string& key : keys) {
+            size_t sz = 0;
+            const uint8_t* data = packages.ResolveInPackage(src.pkg.c_str(), key.c_str(), sz);
+            if (!data || sz == 0) {
+                OZ_WARN("OzoneLoader: packaged tileset entry '%s' missing from %s",
+                        key.c_str(), src.pkg.c_str());
+                continue;
+            }
+            // Same in-memory path LoadTextureWithFallback uses: a released
+            // install has no file on disk to hand raylib.
+            Image img = LoadImageFromMemory(".png", data, (int)sz);
+            if (!img.data) {
+                OZ_WARN("OzoneLoader: packaged tileset entry '%s' is not a readable PNG",
+                        key.c_str());
+                continue;
+            }
+            Texture2D tex = LoadTextureFromImage(img);
+            UnloadImage(img);
+            if (!tex.id) continue;
+            m_tilesetTex.push_back(tex);
+            // Diagnostics only: not a path on disk in a packaged install, and
+            // the hot-reload watcher (editor) never loads from a package.
+            m_tilesetPaths.push_back("GameData/Worlds/" + worldName + "/" + key);
+            OZ_INFO("OzoneLoader: tex[%zu] = %s (packed %s)", m_tilesetTex.size(),
+                    key.c_str(), src.pkg.c_str());
+        }
+        if (!m_tilesetTex.empty()) {
+            OZ_INFO("OzoneLoader: loaded %zu textures from %s",
+                    m_tilesetTex.size(), src.pkg.c_str());
+            return;
+        }
+    }
+    // Not a warning on its own: several worlds (Sektor_01) texture everything
+    // with explicit `texPath=` and have no tileset at all. The precise check is
+    // after parsing, in LoadFile - it only complains if a texSlot brush exists.
+    OZ_INFO("OzoneLoader: no tileset for world '%s' (no oztex/ dir and no packaged copy)",
+            worldName.c_str());
 }
 
 void OzoneLoader::UnloadTextures() {
@@ -1481,11 +1561,13 @@ bool OzoneLoader::LoadFile(const char* path) {
         if (fname.rfind(prefix, 0) == 0 && fname.size() > prefix.size() + suffix.size()) {
             std::string worldName = fname.substr(prefix.size(), fname.size() - prefix.size() - suffix.size());
             gameDataWorldDir = std::string("GameData/Worlds/") + worldName + "/";
-            // Prefer GameData tileset over package directory
+            // Prefer the authored GameData tileset; otherwise (a released
+            // install, where only System/Data/Zones/world_<name>.ozone exists)
+            // the tileset comes from that package, so it needs the world NAME.
             if (fs::exists(gameDataWorldDir + "oztex/tileset/")) {
-                LoadWorldTextures(gameDataWorldDir);
+                LoadWorldTextures(gameDataWorldDir, worldName);
             } else {
-                LoadWorldTextures(worldDir);
+                LoadWorldTextures(worldDir, worldName);
             }
         } else {
             LoadWorldTextures(worldDir);
@@ -1505,6 +1587,19 @@ bool OzoneLoader::LoadFile(const char* path) {
     // from the LoadString one), so a Ctrl+Z flattened every rotated brush and
     // turned the skybox into a 1x1x1 cube. See LoadPrimitives().
     LoadPrimitives(primitives, gameDataWorldDir, worldDir);
+
+    // A missing tileset is only a problem when a brush actually indexes one.
+    // Worlds like Sektor_01 use explicit `texPath=` on every face and ship no
+    // oztex/ at all, so warning on the directory alone was noise.
+    if (m_tilesetTex.empty()) {
+        int slotBrushes = 0;
+        for (const auto& r : m_renderables)
+            if (r.texSlot > 0) slotBrushes++;
+        if (slotBrushes > 0)
+            OZ_WARN("OzoneLoader: %d brush(es) use texSlot but no tileset was found "
+                    "(loose <world>/oztex/tileset/ or the world's package) - they "
+                    "draw flat", slotBrushes);
+    }
     // Lights are bound to zone volumes by InjectOzoneEntities(), not here.
     const auto tCsg0 = std::chrono::steady_clock::now();
     RebuildCollisionVolumes();

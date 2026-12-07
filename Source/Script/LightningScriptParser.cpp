@@ -210,8 +210,16 @@ EntityStatBlock LightningScriptParser::ParseStatBlock(ParseState& s) {
             SkipWhitespace(s);
             std::string valStr;
             size_t valStart = s.pos;
-            while (s.pos < s.content->size() && !std::isblank((*s.content)[s.pos]) &&
-                   (*s.content)[s.pos] != '}' && (*s.content)[s.pos] != '\n') s.pos++;
+            // Stop at ANY whitespace, including the '\r' of a CRLF file. The
+            // old test was `!isblank()`, which covers only space and tab, so a
+            // string stat in a Windows-authored .ozls kept its trailing CR:
+            // `starting_weapon = pistol_01\r` became the def name
+            // "pistol_01\r", which then matched nothing and the player spawned
+            // with no weapon. Invisible in a LF checkout, always broken in the
+            // packaged build (CI packs CRLF copies).
+            while (s.pos < s.content->size() &&
+                   !std::isspace((unsigned char)(*s.content)[s.pos]) &&
+                   (*s.content)[s.pos] != '}') s.pos++;
             valStr = s.content->substr(valStart, s.pos - valStart);
             // Try as float first
             char* end = nullptr;

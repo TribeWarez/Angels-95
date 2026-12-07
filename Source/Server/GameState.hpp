@@ -26,6 +26,26 @@ static constexpr int SERVER_WEAPON_SLOTS = net::kWeaponSlots;
 static constexpr float STAMINA_REGEN_PER_SECOND = 15.0f;  // ~6.7s empty -> full
 
 // ---------------------------------------------------------------------------
+// World containers - authored tree vs packaged install
+// ---------------------------------------------------------------------------
+// A dev checkout has `GameData/Worlds/<name>/World.ozone`. A RELEASED install
+// has no such tree at all: build-data.ps1 packs each world directory into
+// `System/Data/Zones/world_<name>.ozone`. The server read the loose path only,
+// so an installed `AngelServ` refused to start with "no worlds found under
+// 'GameData/Worlds'" - which killed `--host`, the Co-op pane's Host button and
+// every self-hosted session from the installer, while the SAME client happily
+// listed the worlds in the title menu (it scans the packaged directory).
+//
+// Server-side only: the client has its own resolver in Core.hpp and needs the
+// tileset/entity layers, not just the world text.
+std::string ServerWorldOzonePath(const std::string& gamedataDir,
+                                 const std::string& worldName);
+
+// World names available ONLY as packages (`System/Data/Zones/world_*.ozone`)
+// for this data dir. Empty when the install carries the authored tree.
+std::vector<std::string> ServerPackagedWorlds(const std::string& gamedataDir);
+
+// ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
 using NetVec3 = net::NetVec3;

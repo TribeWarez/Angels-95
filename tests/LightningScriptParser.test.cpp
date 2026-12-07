@@ -75,8 +75,32 @@ static int test_parse_skyzone() {
     PASS(); return 0; END_TEST();
 }
 
-static int test_parse_armor() {
-    TEST("parse armor entity def");
+// A CRLF .ozls must not leave the '\r' on a STRING stat.
+//
+// The stat reader stops at space/tab (isblank), so `starting_weapon = pistol_01`
+// in a CRLF file produced the value "pistol_01\r". `pistol_01` then matched no
+// EntityDef and the player spawned with an empty hotbar: "unknown entity
+// 'pistol_01'" in the log. It cannot reproduce in a LF checkout, and CI packs
+// CRLF copies into System/Data - so every installed build was affected and
+// every developer build was not.
+static int test_parse_crlf_string_stat() {
+    TEST("CRLF .ozls keeps no trailing CR in string stats");
+    std::string ozls =
+        "entity \"p_win\" : weapon {\r\n"
+        "    stats {\r\n"
+        "        starting_weapon = pistol_01\r\n"
+        "        clip = idle\r\n"
+        "        health = 100\r\n"
+        "    }\r\n"
+        "}\r\n";
+    EntityDef def = LightningScriptParser::Parse(ozls, "crlf.ozls");
+    CHECK_EQ(def.stats.strings["starting_weapon"], std::string("pistol_01"));
+    CHECK_EQ(def.stats.strings["clip"], std::string("idle"));
+    CHECK_APROX(def.stats.floats["health"], 100.0f, 0.001f);
+    PASS(); return 0; END_TEST();
+}
+
+static int test_parse_armor() {    TEST("parse armor entity def");
     std::string ozls = R"(
         entity "iron_helmet" : armor {
             mesh = "Helmet.obj"
@@ -821,6 +845,7 @@ int main() {
     failures += test_parse_unquoted_brace_is_not_a_vec3();
     failures += test_parse_weapon();
     failures += test_parse_skyzone();
+    failures += test_parse_crlf_string_stat();
     failures += test_parse_armor();
     failures += test_parse_consumable();
     failures += test_parse_with_variants();

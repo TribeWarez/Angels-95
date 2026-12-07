@@ -5,6 +5,13 @@
 #include <vector>
 #include <unordered_map>
 
+// All init passes that make the registry (and the game hierarchy) see packaged
+// content, called ONLY by LightningEntityRegistry::Init(). It is a separate
+// entry point because `PackageAssetLoader.hpp` pulls raylib.h, which cannot be
+// included from Server.cpp (windows.h is already in) - so the dedicated server
+// gets the call without the header.
+void InitEntityContentSources();
+
 // LightningEntityRegistry — global registry of entity prototypes
 // Scans packages + GameData/ for *.ozls files at startup
 class LightningEntityRegistry {

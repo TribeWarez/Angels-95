@@ -498,7 +498,14 @@ void ResetRenderableSurfaceDefault(int idx);
     Model BuildHeightmap(const std::string& imagePath, const std::string& texPath,
                          const std::vector<float>& args);
 
-    void LoadWorldTextures(const std::string& worldDir);
+    // Load the world's tileset into m_tilesetTex (texSlot 1..N).
+    //
+    // `worldName` is only needed when the tileset is NOT a directory: a released
+    // install packs it into System/Data/Zones/world_<name>.ozone, which has no
+    // oztex/ folder on disk. See the .cpp for why the order matters.
+    void LoadWorldTextures(const std::string& worldDir,
+                           const std::string& worldName = "");
+    void LoadPackagedWorldTextures(const std::string& worldName);
     void SetLitFogShader(Shader shader);
     void SetLitFogShaderEnabled(bool enabled);
 

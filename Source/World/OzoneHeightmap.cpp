@@ -8,6 +8,7 @@
 // ---------------------------------------------------------------------------
 #include "OzOzoneLoader.hpp"
 #include "../Log.hpp"
+#include "../Package/PackageAssetLoader.hpp"   // LoadImage/TextureWithFallback
 #include "raymath.h"
 #include <vector>
 #include <string>
@@ -157,8 +158,11 @@ Model OzoneLoader::BuildHeightmap(const std::string& imagePath,
     // args: x y z scale sizeX sizeY sizeZ
     if (args.size() < 6) return Model{0};
 
-// Load grayscale heightmap image
-    m_hmImage = LoadImage(imagePath.c_str());
+// Load grayscale heightmap image. Through the PACKAGE-aware loader: a released
+// install has no GameData tree, and the plain raylib call failed there, so every
+// heightmapped level (Dust_Ravine, Dessert_Dreams) lost its terrain mesh and
+// rendered flat while the loose checkout looked correct.
+    m_hmImage = LoadImageWithFallback(imagePath.c_str());
     if (m_hmImage.data == 0) {
         OZ_WARN("OZONE heightmap: LoadImage failed for '%s'", imagePath.c_str());
         return Model{0};
@@ -167,7 +171,7 @@ Model OzoneLoader::BuildHeightmap(const std::string& imagePath,
     ImageFormat(&m_hmImage, PIXELFORMAT_UNCOMPRESSED_GRAYSCALE);
 
     // Load texture overlay
-    m_hmTexture = LoadTexture(texPath.c_str());
+    m_hmTexture = LoadTextureWithFallback(texPath.c_str());
     if (!m_hmTexture.id) {
         OZ_WARN("OZONE heightmap: texture load failed for '%s'", texPath.c_str());
     } else {
