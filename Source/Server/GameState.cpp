@@ -924,6 +924,13 @@ void GameState::tick_npcs(WorldState& ws, float dt) {
             // different world — all worlds are authored near the origin, so a
             // naive distance check would pull NPCs across world boundaries.
             if (pp.world_index != ws.world_index) continue;
+            // VERTICAL GATE. `pp.position` is the EYE the client sends; the NPC's
+            // `position` is its feet. The attack test below is horizontal only, so
+            // without this an NPC standing under a flying/noclipping player
+            // aggroed and hit them from the floor. 3 units covers a jump (2.25)
+            // plus step-up and nothing else.
+            const float playerFeetY = pp.position.y - oz::hit::kEyeHeight;
+            if (std::fabs(playerFeetY - npc.position.y) > 3.0f) continue;
             if (part_idx >= 0) {
                 // Check if the player is in one of the nearby partitions
                 int pp_part = get_partition_index(ws, pp.position.x, pp.position.z);
@@ -1648,7 +1655,17 @@ int GameState::spell_area_damage(WorldState& ws, uint32_t owner_id,
     return hits;
 }
 
-void GameState::tick_projectiles(WorldState& ws, float dt) {    const float HIT_RADIUS = 2.0f;
+void GameState::tick_projectiles(WorldState& ws, float dt) {
+    // NPC bodies: a capsule from the feet, tall enough for the biggest enemy in
+    // the shipped library (the Skaarj). The old 2.0 sphere sat at the FEET, so a
+    // tall model could only be hit around the legs ("hitbox under their centre").
+    auto npc_body = [](const NetVec3& feet) {
+        oz::hit::Body b;
+        b.x = feet.x; b.y = feet.y; b.z = feet.z;
+        b.height = 2.4f;
+        b.radius = 0.8f;
+        return b;
+    };
     for (auto& p : ws.projectiles) {
         if (!p.active) continue;
         p.age += dt;
@@ -1666,11 +1683,8 @@ void GameState::tick_projectiles(WorldState& ws, float dt) {    const float HIT_
         // Global NPCs
         for (auto& npc : ws.global_npcs) {
             if (!npc.active) continue;
-            float dx = p.position.x - npc.position.x;
-            float dy = p.position.y - npc.position.y;
-            float dz = p.position.z - npc.position.z;
-            float dist = sqrtf(dx*dx + dy*dy + dz*dz);
-            if (dist < HIT_RADIUS) {
+            if (!oz::hit::SegmentHitsBody(shotA, shotB, npc_body(npc.position))) continue;
+            {
                 p.active = false;
                 // Blood for nearby players, not just the shooter: an NPC hit was
                 // previously visible only on the shooter's own client (the state
@@ -1689,11 +1703,8 @@ void GameState::tick_projectiles(WorldState& ws, float dt) {    const float HIT_
         for (auto& part : ws.partitions) {
             for (auto& npc : part.npcs) {
                 if (!npc.active) continue;
-                float dx = p.position.x - npc.position.x;
-                float dy = p.position.y - npc.position.y;
-                float dz = p.position.z - npc.position.z;
-                float dist = sqrtf(dx*dx + dy*dy + dz*dz);
-                if (dist < HIT_RADIUS) {
+                if (!oz::hit::SegmentHitsBody(shotA, shotB, npc_body(npc.position))) continue;
+                {
                     p.active = false;
                     if (m_onCombatFx) {
                         NetVec3 dir{-p.velocity.x, -p.velocity.y, -p.velocity.z};
@@ -1771,6 +1782,15 @@ void GameState::tick(float dt) {
     double now = time(nullptr);
     for (auto& p : m_players) {
         if (!p.connected || !p.dead) continue;
+        // Re-assert the death state about once a second while the respawn is
+        // pending. PLAYER_STATE is a one-shot on a UDP transport: losing it left
+        // the victim's client believing it was alive while the server moved it,
+        // which is exactly the "I was randomly teleported" report. `respawn_seconds`
+        // also keeps the countdown correct after a missed message.
+        if (m_onPlayerState && m_tick_count - p.dead_state_tick >= 60) {
+            p.dead_state_tick = m_tick_count;
+            m_onPlayerState(p, PlayerStateEvent::Damage, 0);
+        }
         if (now < p.respawn_at) continue;
         respawn_dead_player(p);
     }

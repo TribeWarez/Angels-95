@@ -199,6 +199,49 @@ static int test_projectile_hits_body_volume() {
 // Instant spells are resolved by the SERVER now, against its own NPC copies.
 // Before this the server had no spell concept at all, so a cast could not damage
 // another player and no peer saw it.
+// An NPC must not hit a player who is ABOVE it. The attack test is horizontal
+// (dx/dz) because the server has no collision mesh, so a flying/noclipping player
+// was "in range" of every enemy they hovered over. The vertical gate skips a
+// player whose feet are more than 3 units from the NPC's feet.
+static int test_npc_cannot_reach_a_hovering_player() {
+    TEST("an NPC cannot attack a player hovering above it");
+    GameState gs;
+    const uint32_t pid = gs.add_player(41, "Hovering");
+    ServerPlayer* p = gs.get_player(pid);
+    CHECK(p != nullptr);
+    p->connected = true;
+    p->world_index = 0;
+    p->health = 100;
+
+    WorldState ws = make_test_world(0);
+    ServerNPC npc;
+    npc.active = true;
+    npc.state = NpcState::CHASE;
+    npc.position = {0, 0, 0};
+    npc.spawn_pos = {0, 0, 0};
+    npc.attack_range = 2.0f;
+    npc.attack_cooldown = 0;
+    npc.attack_cooldown_max = 30;
+    npc.damage = 25;
+    npc.give_up_range = 1000.0f;
+    ws.global_npcs.push_back(npc);
+
+    // Eye at 12 => feet at 10, i.e. ten units above the enemy. Horizontal range
+    // is 1 unit, so the old test attacked.
+    p->position = {1, 12, 0};
+    gs.tick_npcs(ws, 0.1f);
+    CHECK_EQ(p->health, 100);
+
+    // Standing beside it (eye at 2 => feet 0): reachable. Reset the FSM first -
+    // the missed aggro above dropped it to RETURN.
+    ws.global_npcs[0].state = NpcState::CHASE;
+    ws.global_npcs[0].attack_cooldown = 0;
+    p->position = {1, 2, 0};
+    gs.tick_npcs(ws, 0.1f);
+    CHECK(p->health < 100);
+    PASS(); return 0; END_TEST();
+}
+
 static int test_spell_area_damage() {
     TEST("spell_area_damage hits NPCs in radius and spares those outside");
     GameState gs;
@@ -2462,6 +2505,7 @@ int main() {
     failures += test_projectile_hits_other_player();
     failures += test_projectile_hits_body_volume();
     failures += test_spell_area_damage();
+    failures += test_npc_cannot_reach_a_hovering_player();
     failures += test_tdm_team_friendly_fire_and_scoring();
     failures += test_ammo_pickup_grants_ammo();
     failures += test_ammo_pickup_no_xp_granted();

@@ -1759,11 +1759,16 @@ void UpdateEntitiesSim(float dt)
     // permanent.
     LightningEntityManager::Instance().UpdateSpellPools(dt);
 
-    // Check if any pawn is attacking the player (contact damage)
+    // Check if any pawn is attacking the player (contact damage). Not while
+    // flying/noclipping: there is no floor contact, so an NPC under a hovering
+    // player must not reach them (this is the client half of the same rule the
+    // server applies in tick_npcs).
     {
         g_damageCooldown -= dt;
         float damage = 0;
-        if (g_damageCooldown <= 0.0f && PawnSystem::Instance().IsPlayerAttacked(playerPos, damage))
+        if (g_damageCooldown <= 0.0f &&
+            !g_playerMovement.isNoClip && !g_playerMovement.isFlying &&
+            PawnSystem::Instance().IsPlayerAttacked(playerPos, damage))
         {
             // Equipped armor mitigates incoming damage (diminishing returns).
             // Shared with the server via oz::MitigateDamage so both ends agree.
@@ -2486,6 +2491,16 @@ if (inSkyZone)
                             g_playerMovement.up, q);
         g_playerMovement.onGround = motion.onGround;
         g_playerMovement.velocityUp = motion.velocityUp;
+    }
+    else if (g_playerMovement.isNoClip || g_playerMovement.isFlying)
+    {
+        // No floor contact while flying/noclipping. Without this `onGround` kept
+        // whatever it was when the mode was enabled - usually TRUE, because you
+        // enable it standing up - so the player "walked" in mid-air: footstep
+        // sounds fired, the walk loop played, and NPC contact damage treated a
+        // player hovering ten units up as standing next to them.
+        g_playerMovement.onGround = false;
+        g_playerMovement.velocityUp = 0.0f;
     }
 
     UpdatePlayer();

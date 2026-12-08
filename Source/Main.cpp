@@ -1315,23 +1315,32 @@ ShowSpellbook = false;
             SnapCameraFeetToGround(AngelTechData.MainCamera);
         }
 
-        if (dead) {
+        // The server re-asserts the DEAD state about once a second (a lost UDP
+        // message must not leave us believing we are alive), so the one-shot
+        // effects below are gated on the TRANSITION, not on `dead` itself.
+        static bool s_wasDead = false;
+
+        if (dead && !s_wasDead) {
             // DEATH LOADOUT: lose every weapon except the starting pistol. Done
             // on the death event (not on respawn) so a state that arrives while
             // dead - or a save written in between - cannot keep the loadout. The
             // server clears its own weapon_def[] at the same moment.
             lem.StripWeaponsExcept(lem.StartingWeaponDefName());
             PlayerController::Instance().PlayHurt(true);
-        }
-        else if (damage > 0)      PlayerController::Instance().PlayHurt(false);
-
-        if (dead || damage > 0) {
             oz::events::Event ev;
-            ev.topic = dead ? "player.death" : "player.hurt";
+            ev.topic = "player.death";
+            ev.s0 = "Player";
+            ev.f0 = 0.0f;
+            oz::events::EventBus::Instance().Emit(ev);
+        } else if (!dead && damage > 0) {
+            PlayerController::Instance().PlayHurt(false);
+            oz::events::Event ev;
+            ev.topic = "player.hurt";
             ev.s0 = "Player";
             ev.f0 = (float)damage;
             oz::events::EventBus::Instance().Emit(ev);
         }
+        s_wasDead = dead;
     });
 
     // Weapon pickup granted by the server (item_id 15) — add to hotbar.

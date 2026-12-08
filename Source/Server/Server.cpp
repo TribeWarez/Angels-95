@@ -602,6 +602,15 @@ static void on_server_message(const net::NetworkMessage& msg,
             memcpy(relay.payload, &pud, sizeof(pud));
             for (const auto& p : g_game_server->players()) {
                 if (p.id != sender.id && p.connected) {
+                    // SAME WORLD only. Every world is authored near the origin, so
+                    // a global relay drew a player standing in world B at the
+                    // coordinates they occupy in world A - "I can see the other
+                    // player although we are in different worlds". The sender's
+                    // own entry is skipped, so a world switch simply stops the
+                    // updates; the receiver also clears its remote list on
+                    // WORLD_CHANGE.
+                    const ServerPlayer* other = g_game_state.get_player(p.id);
+                    if (other && sp && other->world_index != sp->world_index) continue;
                     g_game_server->send_message(p, relay);
                 }
             }

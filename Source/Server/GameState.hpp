@@ -106,6 +106,10 @@ struct ServerPlayer {
     // Server-side spell cooldown gate. `time(nullptr)`-based like respawn_at, so
     // it needs no per-tick bookkeeping; a cast before this instant is refused.
     double spell_ready_at = 0.0;
+    // Last tick at which the death state was re-asserted to this player. A
+    // one-shot PLAYER_STATE can be lost (UDP), leaving the victim's client alive
+    // while the server respawns them - which reads as "randomly teleported".
+    uint32_t dead_state_tick = 0;
 
     // COOP respawn. When health drops to 0 the player is flagged dead and a
     // countdown begins; when it expires they are reset to their world's spawn

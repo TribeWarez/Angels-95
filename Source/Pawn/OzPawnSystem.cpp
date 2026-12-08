@@ -1,4 +1,5 @@
 ﻿#include "OzPawnSystem.hpp"
+#include "../Physics/HitVolume.hpp"
 #include "../Renderer/OzAssetMapper.hpp"
 #include "../Package/PackageAssetLoader.hpp"
 #include "../Renderer/EngineBillboard.hpp"
@@ -391,6 +392,13 @@ bool PawnSystem::IsPlayerAttacked(Vector3 playerPos, float& outDamage) {
         float dx = playerPos.x - p.position.x;
         float dz = playerPos.z - p.position.z;
         float dist = sqrtf(dx * dx + dz * dz);
+        // VERTICAL GATE. `playerPos` is the camera (eye); `p.position` is the
+        // pawn's feet. The horizontal distance alone let an enemy standing under
+        // a hovering/noclipping player hit them - the reported "they attack me
+        // while I float above them". 3 units allows a jump (2.25) and a step-up
+        // and nothing more.
+        const float playerFeetY = playerPos.y - 2.0f;   // PLAYER_EYE_HEIGHT
+        if (fabsf(playerFeetY - p.position.y) > 3.0f) continue;
 
         if (dist < p.attackRange) {
             outDamage = p.damage;
@@ -620,14 +628,46 @@ void PawnSystem::UpdateProjectiles(float dt) {
             }
         }
 
-        // Projectile vs Pawn collision
+        // Projectile vs Pawn collision. The old test was a 1.5 sphere at the
+        // pawn's FEET, so only the legs of a tall model could be hit (reported on
+        // the Skaarj: "only under their centre"). Use the same mesh bounds and
+        // ground offset the draw uses, as a vertical capsule, swept over this
+        // tick's movement so a fast round cannot skip it.
         for (auto& pawn : m_pawns) {
             if (!pawn.active || pawn.state == PawnState::DEAD) continue;
-            float dist = Vector3Distance(p.position, pawn.position);
-            if (dist < 1.5f) {
+            PawnDef* pdef = FindDef(pawn.defName.c_str());
+            oz::hit::Body body;
+            body.x = pawn.position.x;
+            body.z = pawn.position.z;
+            body.y = pawn.position.y;
+            body.height = 1.8f;
+            body.radius = 0.7f;
+            if (pdef) {
+                const float s = fabsf(pdef->model_scale);
+                const float off = (pdef->model_y_offset != 0.0f)
+                                      ? pdef->model_y_offset
+                                      : pdef->auto_ground_offset;
+                if (pawn.mesh && pawn.mesh->Valid()) {
+                    const BoundingBox b = pawn.mesh->Bounds();
+                    body.y = pawn.position.y + off + b.min.y * s;
+                    // Floor at the pawn's feet: a squat/degenerate bound must not
+                    // shrink the target to nothing.
+                    const float meshH = (b.max.y - b.min.y) * s;
+                    body.height = std::max(1.0f, meshH);
+                    const float rx = fmaxf(fabsf(b.min.x), fabsf(b.max.x)) * s;
+                    const float rz = fmaxf(fabsf(b.min.z), fabsf(b.max.z)) * s;
+                    body.radius = std::clamp(std::max(rx, rz) * 0.6f, 0.45f, 1.1f);
+                }
+            }
+            const float shotA[3] = {p.prevPosition.x, p.prevPosition.y, p.prevPosition.z};
+            const float shotB[3] = {p.position.x, p.position.y, p.position.z};
+            if (!oz::hit::SegmentHitsBody(shotA, shotB, body)) continue;
+            {
                 p.active = false;
                 Vector3 hitNormal = Vector3Normalize(Vector3Scale(p.velocity, -1.0f));
-                Vector3 hitPos = {pawn.position.x, pawn.position.y + 0.5f, pawn.position.z};
+                // Contact point at mid-body rather than the feet: blood and the
+                // damage number belong where the model actually is.
+                Vector3 hitPos = {body.x, body.y + body.height * 0.55f, body.z};
                 // Spell bolts use their own element colour and never spray
                 // blood; a bullet keeps the warm spark + gore. Before this the
                 // impact was hardcoded red for every projectile, so a frost

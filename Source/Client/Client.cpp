@@ -694,6 +694,13 @@ void OmegaClient::handle_message(const net::NetworkMessage& msg) {
                 }
                 changedWorld = wcd.world_index;
                 changedAccepted = (wcd.accepted != 0);
+
+                // Drop remote bodies from the world we are leaving. The server
+                // relays PLAYER_UPDATE only to same-world peers now, but a body
+                // stored before the switch would otherwise linger and be drawn in
+                // the new world - the "I can see the player who is in another
+                // world" report.
+                m_remote_players.clear();
             }
             // Fire AFTER the lock is released. The hook is user code and calls
             // back into this client (has_world_spawn/world_spawn/server_mission),
