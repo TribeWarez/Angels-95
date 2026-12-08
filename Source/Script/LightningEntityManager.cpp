@@ -593,6 +593,13 @@ int LightningEntityManager::ResolveSpellCast(EntityInstance& ent,
     const bool targetsSelf = readStat("targets_self", 0.0f) > 0.0f;
     const float heal = readStat("heal", 0.0f);
 
+    // Projectile parameters are read BEFORE the instant branch so the cast report
+    // below can carry them in one place.
+    const float projSpeed = readStat("projectile_speed", 30.0f);
+    const float projLife = readStat("projectile_lifetime", readStat("lifetime", 2.0f));
+    const int projCount = (int)readStat("projectile_count", 1.0f);
+    const float spreadDeg = readStat("spread", 0.0f);
+
     const Color spellColor = SpellDefColor(inst.def);
     const SpellElement spellElement = SpellDefElement(inst.def);
 
@@ -602,6 +609,20 @@ int LightningEntityManager::ResolveSpellCast(EntityInstance& ent,
 
     float scriptCd = inst.ctx.TakePendingFloat("__cooldown");
     if (scriptCd > 0.0f) inst.cooldownRemaining = scriptCd;
+
+    // Report the cast so the SERVER can apply the damage authoritatively (a spell
+    // used to send nothing at all, so it could not hurt another player and no
+    // peer ever saw one). `count == 0` marks an instant spell: the server
+    // resolves radius/reach/heal from its own copy of the def. The rest are
+    // hints for the projectile case, clamped server-side.
+    if (m_on_spell_cast) {
+        m_on_spell_cast(inst.def->name.c_str(),
+                        origin.x, origin.y, origin.z,
+                        direction.x, direction.y, direction.z,
+                        (int)spellElement,
+                        (radius > 0.0f || targetsSelf) ? 0 : projCount,
+                        projSpeed, projLife, spreadDeg);
+    }
 
 #ifdef OMEGA_HAVE_PAWNSYSTEM
     if (radius > 0.0f || targetsSelf) {
@@ -640,11 +661,6 @@ int LightningEntityManager::ResolveSpellCast(EntityInstance& ent,
     }
 
     // ---- PROJECTILE ----
-    const float projSpeed = readStat("projectile_speed", 30.0f);
-    const float projLife = readStat("projectile_lifetime", readStat("lifetime", 2.0f));
-    const int projCount = (int)readStat("projectile_count", 1.0f);
-    const float spreadDeg = readStat("spread", 0.0f);
-
     std::string projMesh, projTex;
     const std::string defDir = DefSourceDir(inst.def->sourcePath);
     auto mit = inst.def->stats.strings.find("projectile_mesh");

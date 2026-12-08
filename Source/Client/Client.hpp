@@ -80,6 +80,13 @@ struct ClientProjectile {
     int weapon_type = 1;
     uint32_t owner_id = 0;
     uint32_t color_packed = 0xFFFFFFFF; // RGBA
+    // Tail (present only from a tail-capable server): what the shot actually is,
+    // so a remote bolt can be drawn at the right speed/size/colour. Defaults keep
+    // the old tracer behaviour for a legacy server.
+    float speed = 20.0f;
+    float lifetime = 2.0f;
+    bool  spell = false;
+    int   element = 0;
 };
 
 // Game client networking module.
@@ -111,8 +118,14 @@ public:
 
     // Call every frame: sends player position, processes incoming messages.
     // `stance` is a net::PlayerStance value replicated to other clients.
+    // `mana`/`psychic_energy` are the LOCAL player's pools. The server spends them
+    // for server-authoritative spells, so they travel with the position update
+    // (clamped server-side to its own max). Kept as parameters rather than read
+    // from the entity manager here: that header pulls raylib, and this TU already
+    // has winsock/windows.h in front of it.
     void update(float cam_x, float cam_y, float cam_z,
-                float cam_yaw, float cam_pitch, uint8_t stance = 0);
+                float cam_yaw, float cam_pitch, uint8_t stance = 0,
+                float mana = 0.0f, float psychic_energy = 0.0f);
 
     // Send a chat message
     void send_chat(const char* text);
@@ -132,10 +145,22 @@ public:
                         float ox, float oy, float oz,
                         float dx, float dy, float dz);
 
-    // Send weapon fire action
+    // Send weapon fire action. The tail (`def` + projectile stats) is what makes
+    // the shot reproducible on the server; pass an empty def to keep the legacy
+    // packet shape (older peers/servers still work).
     void send_weapon_fire(float ox, float oy, float oz,
                           float dx, float dy, float dz,
-                          int weapon_type, int power = 10);
+                          int weapon_type, int power = 10,
+                          const char* def = nullptr,
+                          int kind = 0, int element = 0, int count = 1,
+                          float speed = 0.0f, float lifetime = 0.0f, float spread = 0.0f);
+
+    // Report a combat impact the local client saw (a round hitting a wall, which
+    // only the shooter can detect - the server has no geometry). The server
+    // relays it to nearby players so they see the same sparks.
+    void send_combat_fx(int kind, int element,
+                        float x, float y, float z,
+                        float nx, float ny, float nz);
 
     // Tell the server about a one-shot sound the LOCAL player made, so the other
     // players can hear it placed in 3D. `kind` is a net::PlayerSoundKind;
@@ -198,6 +223,10 @@ public:
         std::lock_guard<std::mutex> l(m_msg_mutex);
         return m_projectiles;
     }
+    // The clock ClientProjectile::spawn_time is stamped with (steady_clock
+    // seconds). The renderer needs the SAME clock to age a tracer, and
+    // GetTime() is raylib's own frame clock, not this one.
+    double now() const;
     int get_xp() const { return m_xp; }
     int get_level() const { return m_level; }
     int get_xp_to_next() const { return m_xp_to_next; }
@@ -282,6 +311,15 @@ public:
                                               float dx, float dy, float dz,
                                               int damage)> cb) {
         m_on_player_hit = std::move(cb);
+    }
+
+    // A combat impact another player saw or the server resolved (COMBAT_FX):
+    // sparks on geometry, blood on an NPC, or a spell burst. Purely presentational
+    // - the receiver spawns it through CombatFX and nothing is simulated.
+    void set_on_combat_fx(std::function<void(uint32_t kind, uint32_t element,
+                                             float x, float y, float z,
+                                             float nx, float ny, float nz)> cb) {
+        m_on_combat_fx = std::move(cb);
     }
 
     // Another player made a sound (PLAYER_SOUND): a gunshot or a footstep, with
@@ -406,6 +444,8 @@ private:
     std::function<void(uint8_t kind, float x, float y, float z, const char* def)> m_on_player_sound;
     std::function<void(uint32_t victim, uint32_t attacker, float x, float y, float z,
                        float dx, float dy, float dz, int damage)> m_on_player_hit;
+    std::function<void(uint32_t kind, uint32_t element, float x, float y, float z,
+                       float nx, float ny, float nz)> m_on_combat_fx;
     std::function<void(int health, int max_health, int damage,
                        bool dead, float respawn_seconds, bool teleport,
                        float x, float y, float z)> m_on_player_state;

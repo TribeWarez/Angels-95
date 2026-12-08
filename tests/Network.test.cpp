@@ -59,6 +59,25 @@ static void test_player_update_data_size() {
     else printf("FAIL: exceeds MAX_MESSAGE_SIZE\n");
 }
 
+// WeaponFireData grew an OPTIONAL tail (def/kind/stats) so the server can
+// reproduce a shot. The base size is the compatibility contract: a pre-tail
+// client sends exactly that many bytes and the receiver zero-fills the tail.
+static void test_weapon_fire_tail_is_optional() {
+    test_count++;
+    printf("  TEST WeaponFireData tail is optional... ");
+    bool ok = net::kWeaponFireSizeBase > 0 &&
+              net::kWeaponFireSizeBase < net::kWeaponFireSizeWithTail &&
+              net::kWeaponFireSizeWithTail <= net::MAX_MESSAGE_SIZE &&
+              net::kWeaponDefNameMax >= 16 &&
+              sizeof(net::CombatFxData) <= net::MAX_MESSAGE_SIZE;
+    // The base must stop exactly where `def` starts, or a legacy packet would be
+    // read past its payload.
+    ok = ok && (net::kWeaponFireSizeBase == offsetof(net::WeaponFireData, def));
+    if (ok) { pass_count++; printf("PASS\n"); }
+    else printf("FAIL: base=%zu withTail=%zu\n",
+                net::kWeaponFireSizeBase, net::kWeaponFireSizeWithTail);
+}
+
 // Stance (crouch/sprint) must survive the wire copy used for relay.
 static void test_player_update_stance() {
     test_count++;
@@ -1418,6 +1437,7 @@ int main() {
     test_message_type_string();
     test_message_type_string_unknown();
     test_player_update_data_size();
+    test_weapon_fire_tail_is_optional();
     test_player_update_stance();
     test_is_valid_ip();
     test_is_valid_ip_invalid();

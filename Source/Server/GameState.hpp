@@ -103,6 +103,9 @@ struct ServerPlayer {
     uint32_t last_damage_tick = 0; // throttle NPC_DAMAGE
     uint32_t last_melee_tick = 0;  // throttle MELEE_HIT (separate: melee is faster)
     float stamina = net::SERVER_MAX_STAMINA;  // server-authoritative swing budget
+    // Server-side spell cooldown gate. `time(nullptr)`-based like respawn_at, so
+    // it needs no per-tick bookkeeping; a cast before this instant is refused.
+    double spell_ready_at = 0.0;
 
     // COOP respawn. When health drops to 0 the player is flagged dead and a
     // countdown begins; when it expires they are reset to their world's spawn
@@ -457,6 +460,14 @@ public:
                           const NetVec3& origin, const NetVec3& direction,
                           float speed, float damage, float lifetime);
     void tick_projectiles(WorldState& ws, float dt);
+    // Server-side INSTANT spell: damage every NPC/player within `radius` of a
+    // point `reach` units along `dir` from `origin`, honouring the world's
+    // friendly-fire/team rules, and return how many were hit (0 = a whiff, which
+    // suppresses the impact broadcast). Spells used to be resolved only on the
+    // casting client, so the server never applied their damage to anyone.
+    int spell_area_damage(WorldState& ws, uint32_t owner_id, const NetVec3& origin,
+                          const NetVec3& dir, float reach, float radius, int damage,
+                          int element);
 
     // Pickup tick
     void tick_pickups(WorldState& ws, float dt);
@@ -552,6 +563,14 @@ public:
     // scored (co-op), so a feed can say "X died" even when nobody gets credit.
     using PlayerKillFn = std::function<void(uint32_t killer_id, uint32_t victim_id)>;
     void set_on_player_kill(PlayerKillFn fn) { m_onPlayerKill = std::move(fn); }
+
+    // A combat impact that should be VISIBLE to nearby players (an NPC getting
+    // hit, a spell burst). GameState knows the point but has no socket, so this
+    // reports it and the server fans it out. `kind` is a net::CombatFxKind and
+    // `dir` the outward normal, matching the client's CombatFX calls.
+    using CombatFxFn = std::function<void(int world_index, const NetVec3& pos,
+                                          const NetVec3& dir, int kind, int element)>;
+    void set_on_combat_fx(CombatFxFn fn) { m_onCombatFx = std::move(fn); }
 
     // Advance a world objective (COOP). Returns true if progress changed.
     bool AdvanceObjective(WorldState& ws, const std::string& id, int delta);
@@ -710,6 +729,8 @@ private:
     PlayerHitFn m_onPlayerHit;
     // Set by the server (see set_on_player_kill); empty = no kill feed.
     PlayerKillFn m_onPlayerKill;
+    // Set by the server (see set_on_combat_fx); empty = no impact fan-out.
+    CombatFxFn m_onCombatFx;
 
     // `--mission <name>`: mark every world BEFORE the pinned starting mission
     // in the mission graph as mission_skipped. Runs at the end of init_worlds

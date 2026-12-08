@@ -134,6 +134,116 @@ static int test_projectile_hits_partition_npc() {
     PASS(); return 0; END_TEST();
 }
 
+// The server used to hit-test players with a 2.0 sphere at the EYE (the camera
+// position it receives) while the body is drawn from the feet. Shots at the torso
+// and legs missed, and a fast round could step over a body between ticks. Both
+// cases are pinned here against the body capsule + swept segment.
+static int test_projectile_hits_body_volume() {
+    TEST("PvP projectile hits the body (legs and swept), not the eye sphere");
+    auto setup = [](GameState& gs, float eyeY, WorldState& ws) -> ServerPlayer* {
+        ws.friendly_fire = true;
+        ws.world_index = 0;
+        const uint32_t owner_id = gs.add_player(1, "Shooter");
+        const uint32_t target_id = gs.add_player(2, "Target");
+        ServerPlayer* owner = gs.get_player(owner_id);
+        ServerPlayer* target = gs.get_player(target_id);
+        if (owner) {
+            owner->connected = true;
+            owner->position = {0, eyeY, 0};
+            owner->world_index = 0;
+        }
+        if (target) {
+            target->connected = true;
+            target->position = {10, eyeY, 0};
+            target->world_index = 0;
+            target->health = 100;
+        }
+        return target;
+    };
+
+    // Shot at the LEGS: eye 5.0 => feet 3.0, capsule 3.0..5.8. The round travels
+    // at y = 3.5, which the old eye sphere (2.0 at y=5) never covered.
+    {
+        GameState gs;
+        WorldState ws = make_test_world(0);
+        ServerPlayer* target = setup(gs, 5.0f, ws);
+        CHECK(target != nullptr);
+        gs.spawn_projectile(ws, 1, {0, 3.5f, 0}, {1, 0, 0}, 20.0f, 30.0f, 5.0f);
+        gs.tick_projectiles(ws, 0.6f);   // 12 units: ends 2 units past the body
+        CHECK(target->health < 100);
+    }
+    // Shot well ABOVE the head must miss: capsule top 5.8 + radius 0.75 < 7.5.
+    {
+        GameState gs;
+        WorldState ws = make_test_world(0);
+        ServerPlayer* target = setup(gs, 5.0f, ws);
+        CHECK(target != nullptr);
+        gs.spawn_projectile(ws, 1, {0, 7.5f, 0}, {1, 0, 0}, 20.0f, 30.0f, 5.0f);
+        gs.tick_projectiles(ws, 0.6f);
+        CHECK_EQ(target->health, 100);
+    }
+    // TUNNELLING: one tick moves 30 units, from x=0 to x=30, straight through the
+    // body at x=10. A point sample at x=30 is 20 units away and misses.
+    {
+        GameState gs;
+        WorldState ws = make_test_world(0);
+        ServerPlayer* target = setup(gs, 5.0f, ws);
+        CHECK(target != nullptr);
+        gs.spawn_projectile(ws, 1, {0, 4.5f, 0}, {1, 0, 0}, 100.0f, 30.0f, 5.0f);
+        gs.tick_projectiles(ws, 0.3f);
+        CHECK(target->health < 100);
+    }
+    PASS(); return 0; END_TEST();
+}
+
+// Instant spells are resolved by the SERVER now, against its own NPC copies.
+// Before this the server had no spell concept at all, so a cast could not damage
+// another player and no peer saw it.
+static int test_spell_area_damage() {
+    TEST("spell_area_damage hits NPCs in radius and spares those outside");
+    GameState gs;
+    WorldState ws = make_test_world(0);
+    ServerNPC nearNpc;
+    nearNpc.active = true;
+    nearNpc.health = 100;
+    nearNpc.position = {10, 0, 0};
+    ws.partitions[0].npcs.push_back(nearNpc);
+    ServerNPC farNpc;
+    farNpc.active = true;
+    farNpc.health = 100;
+    farNpc.position = {30, 0, 0};
+    ws.partitions[0].npcs.push_back(farNpc);
+
+    // Cast from the origin along +X, reach 8 => centre (8,0,0), radius 4.
+    const net::NetVec3 origin{0, 0, 0};
+    const net::NetVec3 dir{1, 0, 0};
+    const int hits = gs.spell_area_damage(ws, 1, origin, dir, 8.0f, 4.0f, 25, 0);
+    CHECK_EQ(hits, 1);
+    CHECK(ws.partitions[0].npcs[0].health < 100);
+    CHECK_EQ(ws.partitions[0].npcs[1].health, 100);
+
+    // Players are only damaged in a friendly-fire world.
+    const uint32_t caster = gs.add_player(31, "Caster");
+    const uint32_t target = gs.add_player(32, "SpellTarget");
+    ServerPlayer* tp = gs.get_player(target);
+    CHECK(tp != nullptr);
+    tp->connected = true;
+    tp->world_index = 0;
+    tp->position = {8, 2, 0};   // eye at the blast centre height
+    tp->health = 100;
+    ServerPlayer* cp = gs.get_player(caster);
+    CHECK(cp != nullptr);
+    cp->world_index = 0;
+    ws.friendly_fire = false;
+    gs.spell_area_damage(ws, caster, origin, dir, 8.0f, 4.0f, 25, 0);
+    CHECK_EQ(tp->health, 100);   // NPC hits still count; the PLAYER must be spared
+    ws.friendly_fire = true;
+    const int pvp = gs.spell_area_damage(ws, caster, origin, dir, 8.0f, 4.0f, 25, 0);
+    CHECK(pvp >= 1);
+    CHECK(tp->health < 100);
+    PASS(); return 0; END_TEST();
+}
+
 static int test_projectile_avoids_owner() {
     TEST("Projectile does not damage its owner");
     GameState gs;
@@ -2350,6 +2460,8 @@ int main() {
     failures += test_projectile_hits_partition_npc();
     failures += test_projectile_avoids_owner();
     failures += test_projectile_hits_other_player();
+    failures += test_projectile_hits_body_volume();
+    failures += test_spell_area_damage();
     failures += test_tdm_team_friendly_fire_and_scoring();
     failures += test_ammo_pickup_grants_ammo();
     failures += test_ammo_pickup_no_xp_granted();

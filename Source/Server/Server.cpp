@@ -113,6 +113,35 @@ static void broadcast_syschat(const std::string& text) {
 
 static void signal_handler(int) { g_running = false; }
 
+// Relay one combat impact to the other players in the same world, near enough to
+// see it. FX only: nothing here changes state, so the payload is not validated
+// beyond finiteness by the callers.
+static void broadcast_combat_fx(const WorldState& ws, uint32_t except_id,
+                                const net::CombatFxData& fx) {
+    if (!g_game_server) return;
+    constexpr float kFxRadius = 60.0f;
+    constexpr float kFxRadius2 = kFxRadius * kFxRadius;
+    net::NetworkMessage msg{};
+    msg.magic = net::MAGIC;
+    msg.type = static_cast<uint32_t>(net::MessageType::COMBAT_FX);
+    msg.size = sizeof(fx);
+    msg.sequence = 0;
+    msg.timestamp = static_cast<uint32_t>(time(nullptr));
+    memcpy(msg.payload, &fx, sizeof(fx));
+    for (const auto& np : g_game_server->players()) {
+        if (!np.connected || np.id == except_id) continue;
+        const ServerPlayer* p = g_game_state.get_player(np.id);
+        if (!p || p->world_index != ws.world_index) continue;
+        if (p->has_position) {
+            const float dx = p->position.x - fx.x;
+            const float dy = p->position.y - fx.y;
+            const float dz = p->position.z - fx.z;
+            if (dx*dx + dy*dy + dz*dz > kFxRadius2) continue;
+        }
+        g_game_server->send_message(const_cast<net::NetworkPlayer&>(np), msg);
+    }
+}
+
 // Is the client that spawned us still alive?
 // `Angels95 --host` (and the Co-op pane's Host button) spawn us DETACHED - a
 // `start /B` child on Windows, `nohup ... &` elsewhere - because the client must
@@ -552,6 +581,18 @@ static void on_server_message(const net::NetworkMessage& msg,
             ServerPlayer* sp = g_game_state.get_player(sender.id);
             pud.player_id = sender.id;
             if (sp) pud.health = sp->health;
+            if (sp) {
+                // Pools: the server SPENDS mana/PE for server-authoritative
+                // spells, so it needs the client's current value (the only place
+                // a spend is computed). Clamped to the server's own max, so a
+                // modified client cannot inflate the bar - the same trust level
+                // the spells had before (they were entirely client-side).
+                if (std::isfinite(pud.mana))
+                    sp->mana = std::clamp(pud.mana, 0.0f, sp->max_mana);
+                if (std::isfinite(pud.psychic_energy))
+                    sp->psychic_energy = std::clamp(pud.psychic_energy, 0.0f,
+                                                    sp->max_psychic_energy);
+            }
             net::NetworkMessage relay;
             relay.magic = net::MAGIC;
             relay.type = static_cast<uint32_t>(net::MessageType::PLAYER_UPDATE);
@@ -675,9 +716,13 @@ static void on_server_message(const net::NetworkMessage& msg,
             break;
         }
         case net::MessageType::PLAYER_ACTION: {
-            if (msg.size < sizeof(net::WeaponFireData)) return;
-            net::WeaponFireData wfd;
-            memcpy(&wfd, msg.payload, sizeof(wfd));
+            // The tail (def/kind/stats) is OPTIONAL: a pre-tail client sends only
+            // the base fields, so gate on the base and zero-fill the rest rather
+            // than dropping its shots.
+            if (msg.size < net::kWeaponFireSizeBase) return;
+            net::WeaponFireData wfd{};
+            memcpy(&wfd, msg.payload, std::min<size_t>(msg.size, sizeof(wfd)));
+            wfd.def[sizeof(wfd.def) - 1] = '\0';
             wfd.player_id = sender.id;
 
             ServerPlayer* sp = g_game_state.get_player(sender.id);
@@ -713,17 +758,143 @@ static void on_server_message(const net::NetworkMessage& msg,
             NetVec3 origin = {wfd.origin_x, wfd.origin_y, wfd.origin_z};
             NetVec3 dir = {dx / len, dy / len, dz / len};
 
-            const int dmg = net::ClampActionDamage(wfd.power);
+            // THE DEF decides what this shot is. Without it the server simulated
+            // every weapon as speed 20 / lifetime 2 and had no spell concept at
+            // all; spells sent nothing, so they could not damage another player.
+            // A def NAME (validated, never a path) is resolved against the
+            // server's own content below, so the client cannot invent stats.
+            const bool tail = msg.size >= net::kWeaponFireSizeWithTail;
+            const bool isSpell = tail && wfd.kind == 1;
+            const bool defValid = wfd.def[0] && net::IsDefNameToken(wfd.def, sizeof(wfd.def));
+            const EntityDef* wdef = defValid
+                ? LightningEntityRegistry::Instance().Find(wfd.def) : nullptr;
+            if (defValid && !wdef)
+                OZ_WARN("PLAYER_ACTION from %u: unknown def '%s'", sender.id, wfd.def);
+
+            int dmg = net::ClampActionDamage(wfd.power);
             if (dmg != wfd.power)
                 OZ_WARN("PLAYER_ACTION from %u: damage %d clamped to %d",
                         sender.id, wfd.power, dmg);
-            wfd.power = dmg;          // observers see the clamped value too
-            wfd.dir_x = dir.x; wfd.dir_y = dir.y; wfd.dir_z = dir.z;
 
-            const float speed = 20.0f;
-            const float lifetime = 2.0f;
-            g_game_state.spawn_projectile(*ws, sender.id, origin, dir, speed,
-                                          (float)dmg, lifetime);
+            auto stat = [&](const char* key, float dv) -> float {
+                if (!wdef) return dv;
+                auto it = wdef->stats.floats.find(key);
+                return (it != wdef->stats.floats.end()) ? it->second : dv;
+            };
+
+            if (isSpell) {
+                // ---- SPELL: cost, cooldown, then the same shapes the client
+                // resolves (instant AoE/heal or N projectiles) - but applied by
+                // the server, so other players can actually be damaged.
+                if (!wdef) break;   // an unresolvable spell is a client lie
+                const auto typeIt = wdef->stats.strings.find("cost_type");
+                const bool usesPe = typeIt != wdef->stats.strings.end() &&
+                    (typeIt->second == "psychic_energy" || typeIt->second == "pe");
+                const float cost = stat(usesPe ? "pe_cost" : "mana_cost", 0.0f);
+                const double now = (double)time(nullptr);
+                if (now < sp->spell_ready_at) break;      // on cooldown
+                if (usesPe) {
+                    if (sp->psychic_energy < cost) break;
+                    sp->psychic_energy -= cost;
+                } else {
+                    if (sp->mana < cost) break;
+                    sp->mana -= cost;
+                }
+                sp->spell_ready_at = now + (double)stat("cooldown", stat("fire_rate", 0.5f));
+
+                // Prefer the def's damage over the client's volley number.
+                const int spellDmg = net::ClampActionDamage((int)stat("damage", (float)dmg));
+                const float radius = stat("radius", 0.0f);
+                const float reach = stat("reach", 6.0f);
+                const float heal = stat("heal", 0.0f);
+                const int element = (int)wfd.element;
+
+                if (radius > 0.0f || heal > 0.0f) {
+                    // INSTANT. Heal the caster on the server (health is server-
+                    // owned, so a client-side heal was overwritten anyway).
+                    if (heal > 0.0f) {
+                        sp->health = std::min((float)sp->max_health, sp->health + heal);
+                        // Health is server-owned; tell the caster so its HUD moves.
+                        send_player_state(*sp, /*teleport=*/false, /*damage=*/0);
+                    }
+                    int hits = 0;
+                    if (radius > 0.0f)
+                        hits = g_game_state.spell_area_damage(*ws, sender.id, origin, dir,
+                                                              reach, radius, spellDmg, element);
+                    if (hits > 0 || radius > 0.0f) {
+                        // Report the burst for everyone else; the caster already
+                        // drew it locally.
+                        net::CombatFxData fx{};
+                        fx.kind = net::COMBAT_FX_SPELL;
+                        fx.element = (uint32_t)element;
+                        fx.x = origin.x + dir.x * reach;
+                        fx.y = origin.y + dir.y * reach;
+                        fx.z = origin.z + dir.z * reach;
+                        fx.dir_x = -dir.x; fx.dir_y = -dir.y; fx.dir_z = -dir.z;
+                        broadcast_combat_fx(*ws, sender.id, fx);
+                    }
+                    wfd.power = spellDmg;
+                    // Still relay the cast so peers can play the cast FX/sound.
+                } else {
+                    const float speed = stat("projectile_speed", 30.0f);
+                    const float lifetime = stat("projectile_lifetime",
+                                                stat("lifetime", 2.0f));
+                    const int count = std::max(1, std::min(32, (int)stat("projectile_count", 1.0f)));
+                    const float spread = stat("spread", 0.0f);
+                    wfd.power = spellDmg;
+                    for (int i = 0; i < count; i++) {
+                        NetVec3 d = dir;
+                        if (count > 1 && spread > 0.0f) {
+                            // Same fan as the client, so the server's pellets land
+                            // where the shooter's tracer pattern reads.
+                            const float t = ((float)i / (float)(count - 1)) - 0.5f;
+                            const float rx = dir.z, rz = -dir.x;   // right = dir x up
+                            const float rl = sqrtf(rx*rx + rz*rz);
+                            if (rl > 1e-4f) {
+                                const float a = t * spread * 0.017453292f;
+                                d.x = dir.x + (rx / rl) * a;
+                                d.z = dir.z + (rz / rl) * a;
+                                const float dl = sqrtf(d.x*d.x + d.y*d.y + d.z*d.z);
+                                if (dl > 1e-4f) { d.x /= dl; d.y /= dl; d.z /= dl; }
+                            }
+                        }
+                        g_game_state.spawn_projectile(*ws, sender.id, origin, d,
+                                                      speed, (float)spellDmg, lifetime);
+                    }
+                }
+            } else {
+                // ---- BULLET. Def stats are authoritative when the def resolves;
+                // the old hardcoded 20/2 is the fallback for legacy/unknown defs.
+                const float speed = std::clamp(stat("projectile_speed", 20.0f), 1.0f, 400.0f);
+                const float lifetime = std::clamp(stat("projectile_lifetime",
+                                                       stat("lifetime", 2.0f)), 0.05f, 20.0f);
+                const int count = std::max(1, std::min(32, (int)stat("projectile_count", 1.0f)));
+                const float spread = std::clamp(stat("spread", 0.0f), 0.0f, 90.0f);
+                const int bulletDmg = net::ClampActionDamage((int)stat("damage", (float)dmg));
+                wfd.power = bulletDmg;
+                for (int i = 0; i < count; i++) {
+                    NetVec3 d = dir;
+                    if (count > 1 && spread > 0.0f) {
+                        const float t = ((float)i / (float)(count - 1)) - 0.5f;
+                        const float rx = dir.z, rz = -dir.x;
+                        const float rl = sqrtf(rx*rx + rz*rz);
+                        if (rl > 1e-4f) {
+                            const float a = t * spread * 0.017453292f;
+                            d.x = dir.x + (rx / rl) * a;
+                            d.z = dir.z + (rz / rl) * a;
+                            const float dl = sqrtf(d.x*d.x + d.y*d.y + d.z*d.z);
+                            if (dl > 1e-4f) { d.x /= dl; d.y /= dl; d.z /= dl; }
+                        }
+                    }
+                    g_game_state.spawn_projectile(*ws, sender.id, origin, d, speed,
+                                                  (float)bulletDmg, lifetime);
+                }
+            }
+
+            wfd.dir_x = dir.x; wfd.dir_y = dir.y; wfd.dir_z = dir.z;
+            if (tail) {
+                wfd.count = (uint8_t)std::max(1, std::min(32, (int)wfd.count));
+            }
 
             // Relay weapon fire to other players for visual rendering
             net::NetworkMessage relay;
@@ -735,9 +906,29 @@ static void on_server_message(const net::NetworkMessage& msg,
             memcpy(relay.payload, &wfd, sizeof(wfd));
             for (const auto& p : g_game_server->players()) {
                 if (p.id != sender.id && p.connected) {
+                    // Same world only: a shot's tracer belongs to the place it
+                    // was fired, and every world is authored near the origin.
+                    ServerPlayer* other = g_game_state.get_player(p.id);
+                    if (!other || other->world_index != sp->world_index) continue;
                     g_game_server->send_message(p, relay);
                 }
             }
+            break;
+        }
+        case net::MessageType::COMBAT_FX: {
+            // An impact the SENDER's client saw (a round hitting a wall - the
+            // server has no world geometry to test). Relayed, never simulated:
+            // FX only, so a lie costs nothing but pixels.
+            if (msg.size < sizeof(net::CombatFxData)) return;
+            net::CombatFxData fx{};
+            memcpy(&fx, msg.payload, sizeof(fx));
+            if (!std::isfinite(fx.x) || !std::isfinite(fx.y) || !std::isfinite(fx.z))
+                break;
+            ServerPlayer* sp = g_game_state.get_player(sender.id);
+            if (!sp) break;
+            WorldState* ws = g_game_state.get_world(sp->world_index);
+            if (!ws) break;
+            broadcast_combat_fx(*ws, sender.id, fx);
             break;
         }
         case net::MessageType::PLAYER_SOUND: {
@@ -1775,6 +1966,26 @@ int main(int argc, char** argv) {
             g_game_server->send_message(const_cast<net::NetworkPlayer&>(np), msg);
         }
     });
+    // NPC hits and spell bursts, reported by GameState, turned into the COMBAT_FX
+    // the other clients draw. (Player hits already ride PLAYER_HIT.)
+    g_game_state.set_on_combat_fx([](int world_index, const NetVec3& pos,
+                                     const NetVec3& dir, int kind, int element) {
+        if (!g_game_server) return;
+        const WorldState* ws = g_game_state.get_world(world_index);
+        if (!ws) return;
+        net::CombatFxData fx{};
+        fx.kind = (uint32_t)kind;
+        fx.element = (uint32_t)element;
+        fx.x = pos.x; fx.y = pos.y; fx.z = pos.z;
+        const float len = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
+        if (len > 0.0001f) {
+            fx.dir_x = dir.x / len; fx.dir_y = dir.y / len; fx.dir_z = dir.z / len;
+        } else {
+            fx.dir_x = 0.0f; fx.dir_y = 1.0f; fx.dir_z = 0.0f;
+        }
+        broadcast_combat_fx(*ws, UINT32_MAX, fx);
+    });
+
     // --world is a plain-co-op placement pin. The campaign frontier owns join
     // placement, so combining them would be a silent contradiction.
     if (!g_world_pin.empty()) {

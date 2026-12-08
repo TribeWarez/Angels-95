@@ -280,6 +280,53 @@ struct RemoteAnimState {
     int clip = -1;
 };
 
+// Remote bullets/spell bolts in flight. The server already relays every shot to
+// the other players (PLAYER_ACTION); the client collected them into
+// `m_projectiles` and nothing ever drew or expired one, so a firefight was
+// invisible to everyone but the shooter.
+void DrawRemoteProjectiles(const Camera3D& cam) {
+    (void)cam;
+    if (!g_network_enabled || !g_client.is_connected()) return;
+    const double now = g_client.now();
+    const auto projectiles = g_client.projectiles();
+    for (const auto& p : projectiles) {
+        const float age = (float)(now - (double)p.spawn_time);
+        if (age < 0.0f || age > p.lifetime) continue;
+        Vector3 dir = {(float)p.direction.x, (float)p.direction.y, (float)p.direction.z};
+        const float len = Vector3Length(dir);
+        if (len < 1e-4f) continue;
+        dir = Vector3Scale(dir, 1.0f / len);
+        const Vector3 head = {
+            (float)p.origin.x + dir.x * p.speed * age,
+            (float)p.origin.y + dir.y * p.speed * age,
+            (float)p.origin.z + dir.z * p.speed * age,
+        };
+        // A short tracer tail: long enough to read as motion at 60 fps, short
+        // enough not to look like a laser. Spells are bigger and elemental.
+        const Vector3 tail = Vector3Subtract(head, Vector3Scale(dir, p.spell ? 2.0f : 1.0f));
+        Color col;
+        if (p.spell) {
+            switch (p.element) {
+                case 1: col = (Color){255, 120, 60, 255}; break;    // fire
+                case 2: col = (Color){120, 200, 255, 255}; break;   // frost
+                case 3: col = (Color){170, 120, 255, 255}; break;   // arcane
+                case 4: col = (Color){120, 255, 160, 255}; break;   // nature
+                default: col = (Color){200, 160, 255, 255}; break;
+            }
+        } else {
+            col = (Color){255, 210, 120, 235};
+        }
+        DrawLine3D(tail, head, col);
+        DrawSphere(head, p.spell ? 0.09f : 0.035f, col);
+    }
+}
+
+void ReportLocalCombatFx(int kind, int element, Vector3 pos, Vector3 normal) {
+    if (!g_network_enabled || !g_client.is_connected()) return;
+    g_client.send_combat_fx(kind, element, pos.x, pos.y, pos.z,
+                            normal.x, normal.y, normal.z);
+}
+
 void DrawRemotePlayers3D(Shader litShader) {
     if (!g_network_enabled || !g_client.is_connected()) return;
 
@@ -1309,6 +1356,40 @@ ShowSpellbook = false;
         CombatFX::Instance().SpawnBlood(pos, dir, 12, 1.0f);
     });
 
+    // A combat impact someone else saw (COMBAT_FX): sparks on geometry, blood on
+    // an NPC, or a spell burst. This is the half that makes a firefight visible to
+    // everyone, not only to the shooter.
+    g_client.set_on_combat_fx([](uint32_t kind, uint32_t element,
+                                 float x, float y, float z,
+                                 float nx, float ny, float nz) {
+        Vector3 pos = {x, y, z};
+        Vector3 dir = {nx, ny, nz};
+        if (Vector3Length(dir) < 0.0001f) dir = Vector3{0, 1, 0};
+        else dir = Vector3Normalize(dir);
+
+        if (kind == net::COMBAT_FX_BLOOD) {
+            if (!g_goreEnabled) return;
+            CombatFX::Instance().SpawnImpact(pos, dir, Color{200, 30, 30, 255}, 10, 4.0f);
+            CombatFX::Instance().SpawnBlood(pos, dir, 12, 1.0f);
+            return;
+        }
+        if (kind == net::COMBAT_FX_SPELL) {
+            Color col = Color{200, 160, 255, 255};
+            switch (element) {
+                case 1: col = Color{255, 120, 60, 255}; break;
+                case 2: col = Color{120, 200, 255, 255}; break;
+                case 3: col = Color{170, 120, 255, 255}; break;
+                case 4: col = Color{120, 255, 160, 255}; break;
+            }
+            CombatFX::Instance().SpawnImpact(pos, dir, col, 16, 6.0f);
+            CombatFX::Instance().ArmTransientLight(pos, col, 0.18f, 8.0f);
+            return;
+        }
+        // Geometry: spark + a decal, the same pair the local wall hit draws.
+        CombatFX::Instance().SpawnImpact(pos, dir, Color{255, 220, 160, 255}, 8, 3.0f);
+        CombatFX::Instance().AddDecal(pos, dir, 0.5f);
+    });
+
     // Another player's gunshot / footstep, placed in 3D against our own camera.
     // The server scopes it to our world and to plausible positions; SoundManager
     // applies the distance attenuation and stereo pan from the listener it gets
@@ -1507,6 +1588,20 @@ ShowSpellbook = false;
             if (g_network_enabled)
                 g_client.send_melee_hit(world, npc, part, dmg, reach, cost,
                                         ox, oy, oz, dx, dy, dz);
+        });
+
+    // Spell casts go out as a PLAYER_ACTION with kind=1. The manager resolves the
+    // cast locally (cost, cooldown, visuals) and the server applies the damage
+    // against its own copy of the def - before this, a spell was invisible to the
+    // network, so it could not hurt another player and no peer saw it.
+    LightningEntityManager::Instance().set_on_spell_cast(
+        [](const char* def, float ox, float oy, float oz,
+           float dx, float dy, float dz, int element, int count,
+           float speed, float lifetime, float spread) {
+            if (g_network_enabled)
+                g_client.send_weapon_fire(ox, oy, oz, dx, dy, dz, 1, 0,
+                                          def, 1, element, count,
+                                          speed, lifetime, spread);
         });
 
     // Server tells us which world is active — switch to it on mismatch.
@@ -2107,7 +2202,9 @@ ShowSpellbook = false;
                            : (g_playerMovement.isSprinting ? net::STANCE_SPRINT
                                                            : net::STANCE_STAND);
             g_client.update(cam.position.x, cam.position.y, cam.position.z,
-                            yaw, pitch, stance);
+                            yaw, pitch, stance,
+                            LightningEntityManager::Instance().GetPlayerMana(),
+                            LightningEntityManager::Instance().GetPlayerPsychicEnergy());
 
             // Keep g_network_enabled in step with the transport. It used to be
             // written only where we START or stop a session, so a server timeout

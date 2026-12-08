@@ -186,6 +186,14 @@ void ViewModel::Clear() {
     m_magMesh = -1;
     m_magDrop = 0.0f;
     m_attachCenter = {0.0f, 0.0f, 0.0f};
+    // Transform state belongs to the weapon too: Clear() only nulls the mesh, so a
+    // weapon with no mesh kept the previous gun's offset/rotation in these members.
+    // SetWeapon() overwrites them, but any path that draws without it (or reads a
+    // stat for the HUD) saw the stale transform.
+    m_offset = {0.22f, -0.18f, 0.45f};
+    m_rot = {0.0f, 0.0f, 0.0f};
+    m_scale = 1.0f;
+    m_recoilMax = 1.0f;
     m_key.clear();
 }
 
@@ -200,8 +208,9 @@ void ViewModel::SetWeapon(const EntityDef* def, int variantIndex) {
         return;
     }
     if (def->name != s_lastDef) {
-        OZ_INFO("[CHAIN] VM::SetWeapon def='%s' mesh='%s' tex='%s'",
-                def->name.c_str(), def->mesh.c_str(), def->texture.c_str());
+        OZ_INFO("[CHAIN] VM::SetWeapon def='%s' mesh='%s' tex='%s' src='%s'",
+                def->name.c_str(), def->mesh.c_str(), def->texture.c_str(),
+                def->sourcePath.c_str());
         s_lastDef = def->name;
     }
 
@@ -228,6 +237,37 @@ void ViewModel::SetWeapon(const EntityDef* def, int variantIndex) {
     m_offset   = VmStatVec3(def, "viewmodel_offset", {0.22f, -0.18f, 0.45f});
     m_rot      = VmStatVec3(def, "viewmodel_rot", {0.0f, 0.0f, 0.0f});
     m_scale    = VmStatFloat(def, "viewmodel_scale", 1.0f);
+
+    // A weapon with NO viewmodel_rot is not neutral - it is almost always the
+    // stale/mismatched def, and the fallback (0,0,0) is exactly a 90-degree X error
+    // for a Y-long or Z-up authored mesh. That is the "flipped on some
+    // builds/machines" report: a dev checkout reads the authored def, an installed
+    // or stale-package build reads an older one that predates the key. Name the
+    // def and its source so the difference is diagnosable instead of a mystery
+    // rotation.
+    if (def->stats.vec3s.find("viewmodel_rot") == def->stats.vec3s.end()) {
+        OZ_WARN("ViewModel: def '%s' (%s) has no viewmodel_rot - using (0,0,0); "
+                "a 90-degree X tilt here means the loaded def is stale",
+                def->name.c_str(), def->sourcePath.c_str());
+    }
+    // The applied transform, once per distinct value. This is the line to compare
+    // between two machines/builds when a weapon "lies on its side" on one of them:
+    // same def name + different numbers means the CONTENT differs (loose vs
+    // packaged), not the renderer.
+    {
+        static std::string s_lastTransform;
+        const std::string key = def->name + "|" + def->sourcePath + "|" +
+            std::to_string((int)m_rot.x) + "," + std::to_string((int)m_rot.y) + "," +
+            std::to_string((int)m_rot.z);
+        if (key != s_lastTransform) {
+            s_lastTransform = key;
+            OZ_INFO("ViewModel transform: '%s' rot=(%.0f,%.0f,%.0f) "
+                    "offset=(%.2f,%.2f,%.2f) scale=%.2f src='%s'",
+                    def->name.c_str(), m_rot.x, m_rot.y, m_rot.z,
+                    m_offset.x, m_offset.y, m_offset.z, m_scale,
+                    def->sourcePath.c_str());
+        }
+    }
     // Explicit muzzle point (offset from the bounds centre, model units). This
     // is the ONLY exact answer for an asymmetrical weapon; the box heuristic in
     // MuzzleWorldPos is the fallback for defs that do not author it.

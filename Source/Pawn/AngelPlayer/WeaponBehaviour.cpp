@@ -153,10 +153,16 @@ void WeaponBehaviour::FireWeapon(Camera3D& cam) {
     // on its own rather than trusted not to arrive.
     if (m_client && m_networkEnabled && *m_networkEnabled && m_client->is_connected()) {
         if (!isMelee) {
+            EntityInstance* firing = LightningEntityManager::Instance().SelectedEntity();
             m_client->send_weapon_fire(
                 origin.x, origin.y, origin.z,
                 forward.x, forward.y, forward.z,
-                1, volleyDamage);
+                1, volleyDamage,
+                (firing && firing->def) ? firing->def->name.c_str() : "",
+                0, 0, pellets,
+                SelectedWeaponStat("projectile_speed", 20.0f),
+                SelectedWeaponStat("projectile_lifetime", 2.0f),
+                SelectedWeaponStat("spread", 0.0f));
 
             // Gunshot audio for everyone else. Sent SEPARATELY from the trigger
             // because PLAYER_ACTION is about the projectile (and a melee swing
@@ -166,7 +172,6 @@ void WeaponBehaviour::FireWeapon(Camera3D& cam) {
             // each peer resolves the same authored fire_sound and the same
             // fallback, and an over-long/odd field cannot make them load a file
             // of the sender's choosing.
-            EntityInstance* firing = LightningEntityManager::Instance().SelectedEntity();
             m_client->send_player_sound(
                 net::PLAYER_SOUND_FIRE, origin.x, origin.y, origin.z,
                 (firing && firing->def) ? firing->def->name.c_str() : nullptr);

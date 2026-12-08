@@ -121,6 +121,11 @@ std::string g_savedWorldName;
 void LoadSave();
 void SaveGame();
     void DrawRemotePlayers3D(Shader litShader);
+    void DrawRemoteProjectiles(const Camera3D& cam);
+    // Forward a local, shooter-only impact (a round hitting world geometry) to the
+    // server, which relays it so the OTHER players see the sparks. Implemented in
+    // Main.cpp because the OmegaClient there is file-static.
+    void ReportLocalCombatFx(int kind, int element, Vector3 pos, Vector3 normal);
 
 #include "Renderer/CombatFX.hpp"
 #include "Renderer/CombatFeedback.hpp"
@@ -2152,6 +2157,13 @@ static void SweepProjectilesVsWorld(float dt)
             CombatFX::Instance().AddDecal(hitPos, bestNormal, 0.35f, impactCol);
             if (p.spell)
                 CombatFX::Instance().ArmTransientLight(hitPos, p.tint, 0.18f, 6.0f);
+            // Tell the other players. Only the SHOOTER can detect a wall hit (the
+            // server has no world geometry), so this is the one impact the server
+            // cannot produce itself; it relays the point and everyone else spawns
+            // the same sparks.
+            if (g_network_enabled)
+                ReportLocalCombatFx(p.spell ? net::COMBAT_FX_SPELL : net::COMBAT_FX_WORLD,
+                                    (int)p.element, hitPos, bestNormal);
         }
     }
 }
@@ -2531,6 +2543,7 @@ if (inSkyZone)
         PawnSystem::Instance().DrawProjectiles(AngelTechData.MainCamera, AngelTechData.Lights);
         CombatFX::Instance().Draw3D(AngelTechData.MainCamera);
         DrawRemotePlayers3D(AngelTechData.Lights);
+        DrawRemoteProjectiles(AngelTechData.MainCamera);
     }
 
     // Debug light gizmos are ADDITIVE. This used to read

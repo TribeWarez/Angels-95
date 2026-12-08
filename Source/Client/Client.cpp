@@ -103,8 +103,11 @@ bool OmegaClient::has_server_profile() const {
 bool OmegaClient::has_player_id() const { return m_client.has_profile_player_id(); }
 uint32_t OmegaClient::player_id() const { return m_client.profile_player_id(); }
 
+double OmegaClient::now() const { return now_seconds(); }
+
 void OmegaClient::update(float cam_x, float cam_y, float cam_z,
-                         float cam_yaw, float cam_pitch, uint8_t stance) {
+                         float cam_yaw, float cam_pitch, uint8_t stance,
+                         float mana, float psychic_energy) {
     m_client.update();
 
     if (!m_client.is_connected()) return;
@@ -116,8 +119,12 @@ void OmegaClient::update(float cam_x, float cam_y, float cam_z,
     pud.yaw = cam_yaw;
     pud.pitch = cam_pitch;
     pud.health = 100.0f;
-    pud.mana = 0.0f;
-    pud.psychic_energy = 0.0f;
+    // The server owns health, but it SPENDS mana/PE for server-authoritative
+    // spells, so it needs a value to spend from. Clamped server-side to its own
+    // max, so this cannot be inflated past the bar. (It used to send a hardcoded
+    // 0, which is why the server's pools never matched the HUD.)
+    pud.mana = mana;
+    pud.psychic_energy = psychic_energy;
     pud.level = m_level;
     pud.xp = m_xp;
     memset(pud.inventory, 0, sizeof(pud.inventory));
@@ -202,24 +209,57 @@ void OmegaClient::send_pickup_collect(int pickup_id, int world_index, const char
 
 void OmegaClient::send_weapon_fire(float ox, float oy, float oz,
                                    float dx, float dy, float dz,
-                                   int weapon_type, int power) {
+                                   int weapon_type, int power,
+                                   const char* def, int kind, int element, int count,
+                                   float speed, float lifetime, float spread) {
     if (!m_client.is_connected()) return;
 
-    net::WeaponFireData wfd;
+    net::WeaponFireData wfd{};
     wfd.player_id = 0;
     wfd.origin_x = ox; wfd.origin_y = oy; wfd.origin_z = oz;
     wfd.dir_x = dx; wfd.dir_y = dy; wfd.dir_z = dz;
     wfd.weapon_type = weapon_type;
     wfd.power = power;
+    // Tail: an empty def keeps the legacy size so a pre-tail server reads only
+    // the fields it knows.
+    if (def && def[0]) {
+        std::snprintf(wfd.def, sizeof(wfd.def), "%s", def);
+        wfd.kind = (uint8_t)(kind != 0 ? 1 : 0);
+        wfd.element = (uint8_t)element;
+        wfd.count = (uint8_t)(count <= 0 ? 1 : (count > 32 ? 32 : count));
+        wfd.speed = speed;
+        wfd.lifetime = lifetime;
+        wfd.spread = spread;
+    }
 
     net::NetworkMessage msg;
     msg.magic = net::MAGIC;
     msg.type = static_cast<uint32_t>(net::MessageType::PLAYER_ACTION);
-    msg.size = sizeof(wfd);
+    msg.size = wfd.def[0] ? sizeof(wfd) : net::kWeaponFireSizeBase;
     msg.sequence = 0;
     msg.timestamp = static_cast<uint32_t>(time(nullptr));
     std::memcpy(msg.payload, &wfd, sizeof(wfd));
 
+    m_client.send_message(msg);
+}
+
+void OmegaClient::send_combat_fx(int kind, int element,
+                                 float x, float y, float z,
+                                 float nx, float ny, float nz) {
+    if (!m_client.is_connected()) return;
+    net::CombatFxData fx{};
+    fx.kind = (uint32_t)kind;
+    fx.element = (uint32_t)element;
+    fx.x = x; fx.y = y; fx.z = z;
+    fx.dir_x = nx; fx.dir_y = ny; fx.dir_z = nz;
+
+    net::NetworkMessage msg{};
+    msg.magic = net::MAGIC;
+    msg.type = static_cast<uint32_t>(net::MessageType::COMBAT_FX);
+    msg.size = sizeof(fx);
+    msg.sequence = 0;
+    msg.timestamp = static_cast<uint32_t>(time(nullptr));
+    std::memcpy(msg.payload, &fx, sizeof(fx));
     m_client.send_message(msg);
 }
 
@@ -416,6 +456,16 @@ void OmegaClient::handle_message(const net::NetworkMessage& msg) {
             // Outside the lock: the callback resolves a def and plays audio.
             if (m_on_player_sound)
                 m_on_player_sound(psd.kind, psd.x, psd.y, psd.z, psd.def);
+            break;
+        }
+        case net::MessageType::COMBAT_FX: {
+            if (msg.size < sizeof(net::CombatFxData)) break;
+            net::CombatFxData fx{};
+            memcpy(&fx, msg.payload, sizeof(fx));
+            // Outside the lock: the callback spawns particles through CombatFX.
+            if (m_on_combat_fx)
+                m_on_combat_fx(fx.kind, fx.element, fx.x, fx.y, fx.z,
+                               fx.dir_x, fx.dir_y, fx.dir_z);
             break;
         }
         case net::MessageType::PICKUP_RESPAWN: {
@@ -747,10 +797,12 @@ void OmegaClient::handle_message(const net::NetworkMessage& msg) {
             break;
         }
         case net::MessageType::PLAYER_ACTION: {
-            if (msg.size < sizeof(net::WeaponFireData)) return;
+            // Base layout is enough; the tail (def/kind/stats) is optional and
+            // zero-filled when a legacy server/packet omits it.
+            if (msg.size < net::kWeaponFireSizeBase) return;
             const std::lock_guard<std::mutex> lock(m_msg_mutex);
-            net::WeaponFireData wfd;
-            memcpy(&wfd, msg.payload, sizeof(wfd));
+            net::WeaponFireData wfd{};
+            memcpy(&wfd, msg.payload, std::min<size_t>(msg.size, sizeof(wfd)));
             // No player_id==0 self-filter: the server never relays a client's own
             // action back to it (`p.id != sender.id` in the server), and ids start
             // at 0, so the check only made the FIRST player's shots invisible to
@@ -763,6 +815,12 @@ void OmegaClient::handle_message(const net::NetworkMessage& msg) {
             proj.weapon_type = wfd.weapon_type;
             proj.owner_id = wfd.player_id;
             proj.color_packed = id_to_color_packed(wfd.player_id);
+            if (msg.size >= net::kWeaponFireSizeWithTail) {
+                proj.speed = (wfd.speed > 0.01f) ? wfd.speed : 20.0f;
+                proj.lifetime = (wfd.lifetime > 0.01f) ? wfd.lifetime : 2.0f;
+                proj.spell = wfd.kind == 1;
+                proj.element = (int)wfd.element;
+            }
             m_projectiles.push_back(proj);
 
             // Keep last 64 projectiles

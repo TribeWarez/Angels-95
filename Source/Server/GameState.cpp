@@ -4,6 +4,7 @@
 #include "../World/LevelSettings.hpp"
 #include "../Game/GameManager.hpp"
 #include "../Script/LightningEntityRegistry.hpp"
+#include "../Physics/HitVolume.hpp"
 #include "../Log.hpp"
 
 // Defined in OzoneParser.cpp (linked into both client and server) and
@@ -1590,15 +1591,76 @@ void GameState::spawn_projectile(WorldState& ws, uint32_t owner_id,
     ws.projectiles.push_back(p);
 }
 
-void GameState::tick_projectiles(WorldState& ws, float dt) {
-    const float HIT_RADIUS = 2.0f;
+// ---------------------------------------------------------------------------
+// Instant spell damage. Mirrors the client's `ApplyAreaDamage` intent, but against
+// the SERVER's NPC/player copies and with the server's friendly-fire rules. The
+// casting client still draws its own burst; this is what makes the damage real.
+// ---------------------------------------------------------------------------
+int GameState::spell_area_damage(WorldState& ws, uint32_t owner_id,
+                                 const NetVec3& origin, const NetVec3& dir,
+                                 float reach, float radius, int damage,
+                                 int element) {
+    (void)element;
+    const NetVec3 centre = {
+        origin.x + dir.x * reach,
+        origin.y + dir.y * reach,
+        origin.z + dir.z * reach,
+    };
+    const float radius2 = radius * radius;
+    int hits = 0;
+
+    auto in_range = [&](const NetVec3& p) {
+        const float dx = p.x - centre.x;
+        const float dy = p.y - centre.y;
+        const float dz = p.z - centre.z;
+        return (dx * dx + dy * dy + dz * dz) <= radius2;
+    };
+
+    for (auto& npc : ws.global_npcs) {
+        if (!npc.active || !in_range(npc.position)) continue;
+        damage_npc(npc, damage, owner_id, oz::gametype::DamageSource::WORLD, ws.world_index);
+        hits++;
+    }
+    for (auto& part : ws.partitions) {
+        for (auto& npc : part.npcs) {
+            if (!npc.active || !in_range(npc.position)) continue;
+            damage_npc(npc, damage, owner_id, oz::gametype::DamageSource::WORLD, ws.world_index);
+            hits++;
+        }
+    }
+
+    ServerPlayer* attacker = get_player(owner_id);
+    for (auto& player : m_players) {
+        if (!player.connected || player.id == owner_id) continue;
+        if (player.world_index != ws.world_index) continue;
+        if (player.dead) continue;
+        // Same rule as projectiles: only a PvP-permitting world damages players,
+        // and a team mode passes through its own side.
+        if (!ws.friendly_fire) continue;
+        if (m_gameTypeInfo.teamBased && attacker && player.team == attacker->team) continue;
+        // The stored position is the EYE; the area is around a world point, so a
+        // 1-unit body radius is generous enough without reintroducing the old
+        // eye-only offset.
+        if (!in_range(player.position)) continue;
+        damage_player(player, damage, owner_id, oz::gametype::DamageSource::PLAYER);
+        hits++;
+    }
+    return hits;
+}
+
+void GameState::tick_projectiles(WorldState& ws, float dt) {    const float HIT_RADIUS = 2.0f;
     for (auto& p : ws.projectiles) {
         if (!p.active) continue;
         p.age += dt;
         if (p.age >= p.lifetime) { p.active = false; continue; }
+        // Swept segment: the position BEFORE this tick and the position after it.
+        // A point sample here let a fast round step clean over a body between
+        // ticks, which is half of the "shots don't register" report.
+        const float shotA[3] = {p.position.x, p.position.y, p.position.z};
         p.position.x += p.velocity.x * dt;
         p.position.y += p.velocity.y * dt;
         p.position.z += p.velocity.z * dt;
+        const float shotB[3] = {p.position.x, p.position.y, p.position.z};
 
         // Check collision with NPCs
         // Global NPCs
@@ -1610,6 +1672,14 @@ void GameState::tick_projectiles(WorldState& ws, float dt) {
             float dist = sqrtf(dx*dx + dy*dy + dz*dz);
             if (dist < HIT_RADIUS) {
                 p.active = false;
+                // Blood for nearby players, not just the shooter: an NPC hit was
+                // previously visible only on the shooter's own client (the state
+                // update moved the health bar, nothing else).
+                if (m_onCombatFx) {
+                    NetVec3 dir{-p.velocity.x, -p.velocity.y, -p.velocity.z};
+                    m_onCombatFx(ws.world_index, p.position, dir,
+                                 net::COMBAT_FX_BLOOD, 0);
+                }
                 damage_npc(npc, (int)p.damage, p.owner_id, oz::gametype::DamageSource::WORLD, ws.world_index);
                 break;
             }
@@ -1625,6 +1695,11 @@ void GameState::tick_projectiles(WorldState& ws, float dt) {
                 float dist = sqrtf(dx*dx + dy*dy + dz*dz);
                 if (dist < HIT_RADIUS) {
                     p.active = false;
+                    if (m_onCombatFx) {
+                        NetVec3 dir{-p.velocity.x, -p.velocity.y, -p.velocity.z};
+                        m_onCombatFx(ws.world_index, p.position, dir,
+                                     net::COMBAT_FX_BLOOD, 0);
+                    }
                     damage_npc(npc, (int)p.damage, p.owner_id, oz::gametype::DamageSource::WORLD, ws.world_index);
                     break;
                 }
@@ -1653,11 +1728,14 @@ void GameState::tick_projectiles(WorldState& ws, float dt) {
             if (!ws.friendly_fire) continue;
             if (m_gameTypeInfo.teamBased && attacker &&
                 player.team == attacker->team) continue;
-            float dx = p.position.x - player.position.x;
-            float dy = p.position.y - player.position.y;
-            float dz = p.position.z - player.position.z;
-            float dist = sqrtf(dx*dx + dy*dy + dz*dz);
-            if (dist < HIT_RADIUS) {
+            // The transmitted position is the CAMERA (eye); the body is drawn from
+            // the feet. Testing a 2.0 sphere at the eye made shots at the torso and
+            // legs miss while the air around the aim line hit - the reported
+            // "arrow is the hitbox". A feet-anchored capsule, swept along the
+            // shot, targets the model itself.
+            const oz::hit::Body body =
+                oz::hit::BodyFromEye(player.position.x, player.position.y, player.position.z);
+            if (oz::hit::SegmentHitsBody(shotA, shotB, body)) {
                 p.active = false;
                 // Hit FX first: damage_player may kill the victim and queue its
                 // respawn, and the effect must describe the impact, not the corpse.

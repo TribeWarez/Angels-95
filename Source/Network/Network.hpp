@@ -195,6 +195,16 @@ enum class MessageType : uint32_t {
     // its peers load an arbitrary file. Additive MessageType: no
     // PROTOCOL_VERSION bump.
     PLAYER_SOUND = 36,
+    // Server -> client(s): a combat IMPACT happened at a point (bullet or spell
+    // hit an NPC, a wall or a player). The shooter already drew its own FX; this
+    // is what lets everyone ELSE see it. `kind` picks the effect (impact spark,
+    // blood, spell burst), `element` tints it.
+    //
+    // It exists because impacts were shooter-local: NPC hits only broadcast the
+    // NPC's health, and a round that hit a wall was never reported at all, so a
+    // firefight looked like two players shooting at nothing. Additive
+    // MessageType - no PROTOCOL_VERSION bump.
+    COMBAT_FX = 37,
 };
 
 // Melee stamina: the server keeps its own pool per player so a swinging client
@@ -613,7 +623,44 @@ struct WeaponFireData {
     float dir_x, dir_y, dir_z;
     int weapon_type; // 1 = wand/energy bolt
     int power;       // damage multiplier
+
+    // OPTIONAL TAIL (everything below `kWeaponFireSizeBase`). A pre-tail client
+    // sends only the fields above, which is why the size gate is the base and
+    // the tail is zero-filled when it is missing.
+    //
+    // `def` is what makes a shot reproducible on the server: the old packet
+    // carried a hardcoded `weapon_type` and `power`, so the server simulated
+    // every weapon with speed 20 / lifetime 2 and had no idea a spell was even
+    // being cast (`spells sent NOTHING`). The def NAME (not a path) is resolved
+    // against the server's own content, so a hostile client cannot invent stats.
+    char     def[32];
+    uint8_t  kind;        // 0 = bullet, 1 = spell
+    uint8_t  element;     // SpellElement index (spell FX tint; 0 for bullets)
+    uint8_t  count;       // projectiles in this volley (>= 1)
+    uint8_t  reserved;
+    float    speed;       // observed projectile speed (hint; server clamps)
+    float    lifetime;    // observed lifetime (hint; server clamps)
+    float    spread;      // degrees (hint; server clamps)
 };
+constexpr size_t kWeaponFireSizeBase = offsetof(WeaponFireData, def);
+constexpr size_t kWeaponFireSizeWithTail = sizeof(WeaponFireData);
+constexpr size_t kWeaponDefNameMax = sizeof(WeaponFireData::def);
+
+// Server -> client(s): one combat impact. `x,y,z` is the impact point and
+// `dir_*` the OUTWARD normal (the shot's travel reversed, the same convention
+// PlayerHitData uses), so the receiver can hand it straight to CombatFX.
+enum CombatFxKind : uint8_t {
+    COMBAT_FX_WORLD  = 0,   // spark + decal on geometry
+    COMBAT_FX_BLOOD  = 1,   // NPC/pawn blood
+    COMBAT_FX_SPELL  = 2,   // elemental burst (uses `element`)
+};
+struct CombatFxData {
+    uint32_t kind;          // CombatFxKind
+    uint32_t element;       // SpellElement index (0 = default)
+    float    x, y, z;
+    float    dir_x, dir_y, dir_z;
+};
+constexpr size_t kCombatFxSize = sizeof(CombatFxData);
 
 struct NpcDamageData {
     uint32_t player_id;

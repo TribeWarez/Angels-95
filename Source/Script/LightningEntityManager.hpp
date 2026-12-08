@@ -203,6 +203,18 @@ static constexpr int HOTBAR_SIZE = 8;
                                           float, float, float, float, float, float)>;
     void set_on_melee_hit(MeleeHitFn cb) { m_on_melee_hit = std::move(cb); }
 
+    // Spell cast sink. Same pattern as the melee one: the manager resolves a cast
+    // locally (cost, cooldown, visuals) and the client forwards it so the server
+    // can apply the DAMAGE authoritatively. Without it a spell never reached the
+    // network at all (`ResolveSpellCast` had no send), so spells could not hurt
+    // another player and no peer ever saw one.
+    using SpellCastFn = std::function<void(const char* def,
+                                           float ox, float oy, float oz,
+                                           float dx, float dy, float dz,
+                                           int element, int count,
+                                           float speed, float lifetime, float spread)>;
+    void set_on_spell_cast(SpellCastFn cb) { m_on_spell_cast = std::move(cb); }
+
     // True when the last ReloadSelectedWeapon / auto-reload actually started a
     // reload. Set by the manager (both reload paths), consumed by the player
     // layer to trigger the view-model reload clip. Reading clears the flag.
@@ -481,6 +493,7 @@ private:
     // Ammo-change hook (bridged by the host to the network layer)
     std::function<void(int, int, int, int)> m_on_ammo_changed;
     MeleeHitFn m_on_melee_hit;
+    SpellCastFn m_on_spell_cast;
     bool m_reloadStarted = false;
     // Melee swing budget. A member rather than a playerstat because
     // GetPlayerStat/SetPlayerStat are no-ops with no player entity loaded (see
