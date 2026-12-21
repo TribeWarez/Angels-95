@@ -252,8 +252,14 @@ float OzoneLoader::SampleHeightmapY(float px, float pz) const {
     int ih = m_hmImage.height;
     if (iw < 1 || ih < 1) return -99999.0f;
 
-    float hx = (px - o.x) / sx;
-    float hz = (pz - o.z) / sz;
+    // The mesh is built CENTRED on m_hmPosition (BuildHeightmapMesh subtracts half
+    // the extent) and drawn there, and the CSG extent box below is centred too, so
+    // the sampler must be centred as well. It used to treat m_hmPosition as the
+    // MIN corner: the visible terrain spanned +-size/2 while the ground clamp read
+    // [0,size], so the player stood on the wrong heights (or on the flat o.y
+    // fallback outside that range) and the floor looked non-solid.
+    float hx = (px - o.x + sx * 0.5f) / sx;
+    float hz = (pz - o.z + sz * 0.5f) / sz;
     float fx = hx * (float)(iw - 1);
     float fz = hz * (float)(ih - 1);
     int ix = (int)fx;
