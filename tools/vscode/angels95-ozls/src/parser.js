@@ -314,6 +314,324 @@ function parseOzls(text) {
   return model;
 }
 
+/* -------------------------------------------------------------------- .ozmat */
+
+function ozmatTrim(s) {
+  return String(s).replace(/^[ \t\r\n]+/, '').replace(/[ \t\r\n]+$/, '');
+}
+
+function tokenizeOzmatLine(line) {
+  const out = [];
+  let i = 0;
+  while (i < line.length) {
+    while (i < line.length && /\s/.test(line[i])) i++;
+    if (i >= line.length) break;
+    if (line[i] === '"') {
+      i++;
+      let tok = '';
+      while (i < line.length && line[i] !== '"') tok += line[i++];
+      if (i < line.length) i++;
+      out.push(tok);
+      continue;
+    }
+    let tok = '';
+    while (i < line.length && !/\s/.test(line[i])) tok += line[i++];
+    out.push(tok);
+  }
+  return out;
+}
+
+function ozmatFloat(s) {
+  const m = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.exec(String(s));
+  if (!m) return null;
+  const v = Number(m[0]);
+  return Number.isFinite(v) ? v : null;
+}
+
+function ozmatInt(s) {
+  const m = /^[+-]?\d+/.exec(String(s));
+  if (!m) return null;
+  const v = Number(m[0]);
+  return Number.isFinite(v) ? v : null;
+}
+
+function splitOzmatChannel(tok) {
+  const dot = tok.lastIndexOf('.');
+  if (dot < 0 || dot + 1 >= tok.length) return { source: tok, channel: '' };
+  const tail = tok.slice(dot + 1);
+  if (tail.length !== 1) return { source: tok, channel: '' };
+  const c = tail[0].toLowerCase();
+  if (c === 'r' || c === 'g' || c === 'b' || c === 'a' || c === 'l') {
+    return { source: tok.slice(0, dot), channel: c };
+  }
+  return { source: tok, channel: '' };
+}
+
+function parseOzmat(text) {
+  const source = text.replace(/^\uFEFF/, '');
+  const lines = source.split(/\r?\n/);
+  const model = {
+    kind: 'ozmat',
+    version: 1,
+    headerLine: null,
+    material: null,
+    nodes: [],
+    outputs: [],
+    outputLines: [],
+    bake: { width: 256, height: 256, line: null, explicit: false },
+    positions: [],
+    hash: '',
+    hashLine: null,
+    baked: { diffuse: '', normal: '', emissive: '', line: null },
+    problems: []
+  };
+
+  if (text.charCodeAt(0) === 0xfeff) {
+    problem(model.problems, 0, 'warning',
+      'UTF-8 BOM detected. OzMaterial::Parse does not strip a BOM, so the first token is not "ozmat" and the file is rejected. Save as UTF-8 without BOM.');
+  }
+
+  const findNode = (id) => model.nodes.find((n) => n.id === id);
+  const findOutput = (gate) => model.outputs.find((o) => o.gate === gate);
+  let sawHeader = false;
+  const pendingPos = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    let line = ozmatTrim(lines[i].replace(/\r$/, ''));
+    if (!line) continue;
+    if (line.startsWith('//') || line.startsWith(';') || line.startsWith('#')) continue;
+
+    if (/"[^"]* \/\/[^"]*"/.test(line)) {
+      problem(model.problems, i, 'warning',
+        'A quoted token contains " //". OzMaterial::Parse strips from the first " //" before tokenizing (even inside quotes), so the path is truncated.');
+    }
+    const cmt = line.indexOf(' //');
+    if (cmt >= 0) line = ozmatTrim(line.slice(0, cmt));
+    if (!line) continue;
+
+    let quoteCount = 0;
+    for (const ch of line) if (ch === '"') quoteCount++;
+    if (quoteCount % 2 === 1) {
+      problem(model.problems, i, 'warning',
+        'Unterminated quoted string. Tokenize() keeps the rest of the line as the token.');
+    }
+
+    const tok = tokenizeOzmatLine(line);
+    if (!tok.length) continue;
+
+    const fail = (msg) => problem(model.problems, i, 'error', msg);
+
+    if (!sawHeader) {
+      if (tok[0] !== 'ozmat' || tok.length < 2) {
+        fail("expected 'ozmat <version>'");
+        sawHeader = true;
+        model.headerLine = i;
+        continue;
+      }
+      const ver = ozmatInt(tok[1]);
+      if (ver === null || ver < 1) {
+        fail('bad ozmat version');
+      } else {
+        model.version = ver;
+      }
+      sawHeader = true;
+      model.headerLine = i;
+      continue;
+    }
+
+    if (tok[0] === 'material') {
+      if (tok.length < 2) {
+        fail('material needs a name');
+      } else {
+        if (model.material) {
+          problem(model.problems, i, 'info',
+            'A second `material` directive replaces the earlier graph name.');
+        }
+        model.material = { name: tok[1], line: i };
+      }
+    } else if (tok[0] === 'node') {
+      if (tok.length < 3) { fail('node needs <id> <type>'); continue; }
+      if (findNode(tok[1])) { fail(`duplicate node id '${tok[1]}'`); continue; }
+      const type = tok[2];
+      const node = { id: tok[1], type, line: i };
+      if (type === 'texture') {
+        if (tok.length < 4 || tok[3] === '') fail('texture node needs a path');
+        node.path = tok.length >= 4 ? tok[3] : '';
+      } else if (type === 'constant') {
+        if (tok.length < 6) fail('constant needs r g b a');
+        node.color = [1, 1, 1, 1];
+        for (let c = 0; c < 4; c++) {
+          if (tok.length < 4 + c) continue;
+          const v = ozmatFloat(tok[3 + c]);
+          if (v === null) fail('bad constant component');
+          else node.color[c] = v;
+        }
+      } else if (type === 'multiply') {
+        if (tok.length < 5) fail('multiply needs two node ids');
+        node.a = tok[3] || '';
+        node.b = tok[4] || '';
+      } else if (type === 'normal') {
+        if (tok.length < 4) fail('normal needs a source node id');
+        node.source = tok[3] || '';
+        node.strength = 1.0;
+        if (tok.length >= 5) {
+          const st = ozmatFloat(tok[4]);
+          if (st === null) fail('bad normal strength');
+          else node.strength = st <= 0.0 ? 1.0 : st;
+        }
+      } else {
+        fail(`unknown node type '${type}'`);
+        node.unknown = true;
+      }
+      model.nodes.push(node);
+    } else if (tok[0] === 'output') {
+      if (tok.length < 3) { fail('output needs <gate> <source>'); continue; }
+      const gate = tok[1];
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(gate) ||
+          !['diffuse', 'alpha', 'normal', 'emissive'].includes(gate)) {
+        fail(`unknown gate '${gate}'`);
+        continue;
+      }
+      if (findOutput(gate)) { fail(`duplicate gate '${gate}'`); continue; }
+      if (tok[2] === '-' || tok[2] === 'none') {
+        model.outputLines.push({ gate, source: '', channel: '', unset: true, line: i });
+        continue;
+      }
+      const sc = splitOzmatChannel(tok[2]);
+      model.outputs.push({ gate, source: sc.source, channel: sc.channel, line: i });
+      model.outputLines.push({ gate, source: sc.source, channel: sc.channel, unset: false, line: i });
+    } else if (tok[0] === 'bake') {
+      if (tok.length < 3) {
+        fail('bake needs <width> <height>');
+      } else {
+        const w = ozmatInt(tok[1]);
+        const h = ozmatInt(tok[2]);
+        if (w === null || h === null) {
+          fail('bad bake size');
+        } else {
+          const cw = Math.min(4096, Math.max(1, w));
+          const ch = Math.min(4096, Math.max(1, h));
+          if (cw !== w || ch !== h) {
+            problem(model.problems, i, 'warning',
+              `Bake size clamped to ${cw}x${ch} (valid range is 1..4096).`);
+          }
+          model.bake = { width: cw, height: ch, line: i, explicit: true };
+        }
+      }
+    } else if (tok[0] === 'pos') {
+      if (tok.length < 4) {
+        fail('pos needs <node-id> <x> <y>');
+      } else {
+        const x = ozmatInt(tok[2]);
+        const y = ozmatInt(tok[3]);
+        if (x === null || y === null) fail('bad pos coordinates');
+        else pendingPos.push({ id: tok[1], x, y, line: i });
+      }
+    } else if (tok[0] === 'hash') {
+      if (tok.length >= 2) {
+        model.hash = tok[1];
+        model.hashLine = i;
+      }
+    } else if (tok[0] === 'baked') {
+      if (tok.length < 4) {
+        problem(model.problems, i, 'warning',
+          '`baked` needs <albedo> <normal> <emissive>; fewer than three paths are ignored by the parser.');
+      } else {
+        model.baked = {
+          diffuse: tok[1] === '-' ? '' : tok[1],
+          normal: tok[2] === '-' ? '' : tok[2],
+          emissive: tok[3] === '-' ? '' : tok[3],
+          line: i
+        };
+      }
+    } else {
+      fail(`unknown directive '${tok[0]}'`);
+    }
+  }
+
+  if (!sawHeader) {
+    problem(model.problems, 0, 'error', "missing 'ozmat <version>' header");
+  }
+
+  // Layout hints apply after parsing, so a `pos` may appear before its node.
+  for (const p of pendingPos) {
+    const node = findNode(p.id);
+    if (node) { node.px = p.x; node.py = p.y; model.positions.push(p); }
+    else {
+      problem(model.problems, p.line, 'info',
+        `pos references unknown node '${p.id}'; ignored (layout hints are tolerant).`);
+    }
+  }
+
+  // References must resolve, same order/messages as OzMaterial::Parse.
+  for (const o of model.outputs) {
+    if (!findNode(o.source)) {
+      problem(model.problems, o.line, 'error',
+        `gate '${o.gate}' references unknown node '${o.source}'`);
+    }
+  }
+  for (const n of model.nodes) {
+    const check = (ref, line) => {
+      if (!ref) return;
+      if (!findNode(ref)) {
+        problem(model.problems, line, 'error',
+          `node '${n.id}' references unknown node '${ref}'`);
+      }
+    };
+    if (n.type === 'multiply') { check(n.a, n.line); check(n.b, n.line); }
+    if (n.type === 'normal') check(n.source, n.line);
+  }
+
+  // Cycles would recurse until the evaluator gives up; report the node.
+  {
+    const state = new Map();
+    let cycleReported = false;
+    const visit = (id) => {
+      const s = state.get(id) || 0;
+      if (s === 1) {
+        if (!cycleReported) {
+          cycleReported = true;
+          problem(model.problems, (findNode(id) || { line: 0 }).line, 'error',
+            `cycle through node '${id}'`);
+        }
+        return false;
+      }
+      if (s === 2) return true;
+      state.set(id, 1);
+      const n = findNode(id);
+      if (n) {
+        if (n.type === 'multiply') {
+          if ((n.a && !visit(n.a)) || (n.b && !visit(n.b))) return false;
+        } else if (n.type === 'normal') {
+          if (n.source && !visit(n.source)) return false;
+        }
+      }
+      state.set(id, 2);
+      return true;
+    };
+    for (const n of model.nodes) {
+      if (!visit(n.id)) break;
+    }
+  }
+
+  // Runtime-facing hints (not parse errors in OzMaterial::Parse, but
+  // MaterialRegistry rejects or flags the material without them).
+  if (!model.material) {
+    problem(model.problems, model.headerLine === null ? 0 : model.headerLine, 'info',
+      'No `material` name: MaterialRegistry falls back to the file stem.');
+  }
+  if (!model.hash) {
+    problem(model.problems, model.material ? model.material.line : (model.headerLine || 0), 'warning',
+      'No `hash` line: MaterialRegistry marks this material stale until it is baked in AngelEd.');
+  }
+  if (!model.baked.diffuse && !model.baked.normal && !model.baked.emissive) {
+    problem(model.problems, model.bake.line === null ? (model.material ? model.material.line : 0) : model.bake.line, 'warning',
+      'No baked maps: MaterialRegistry rejects the material until it is baked in AngelEd (Tools -> Bake All Materials).');
+  }
+
+  return model;
+}
+
 /* ---------------------------------------------------------------------- .cfg */
 
 function parsePawnDef(text) {
@@ -370,15 +688,20 @@ function parsePawnDef(text) {
 }
 
 function parseAny(text, languageId) {
-  return languageId === 'ozpawn' ? parsePawnDef(text) : parseOzls(text);
+  if (languageId === 'ozpawn') return parsePawnDef(text);
+  if (languageId === 'ozmat') return parseOzmat(text);
+  return parseOzls(text);
 }
 
 module.exports = {
   stripComments,
   braceDelta,
   parseOzls,
+  parseOzmat,
   parsePawnDef,
   parseAny,
+  tokenizeOzmatLine,
+  splitOzmatChannel,
   NUMBER_RE,
   VEC3_RE
 };

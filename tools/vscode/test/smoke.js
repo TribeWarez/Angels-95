@@ -195,7 +195,8 @@ function testGrammars() {
   const grammarFiles = [
     '../angels95-ozone/syntaxes/ozone.tmLanguage.json',
     '../angels95-ozls/syntaxes/ozls.tmLanguage.json',
-    '../angels95-ozls/syntaxes/ozpawn.tmLanguage.json'
+    '../angels95-ozls/syntaxes/ozpawn.tmLanguage.json',
+    '../angels95-ozls/syntaxes/ozmat.tmLanguage.json'
   ];
 
   let compiled = 0;
@@ -241,8 +242,41 @@ function testGrammars() {
       check(!!grammar.repository['actions-block'] && !!grammar.repository['hook-block'],
         'actions/hook regions must exist');
     }
+
+    if (grammar.scopeName === 'source.ozmat') {
+      check(!!grammar.repository['directive-node-texture'] &&
+            !!grammar.repository['directive-node-normal'] &&
+            !!grammar.repository['directive-output'] &&
+            !!grammar.repository['directive-baked'],
+        'ozmat grammar must expose the material directives');
+      check(JSON.stringify(grammar.patterns).includes('#channel') &&
+            JSON.stringify(grammar.patterns).includes('#unset'),
+        'ozmat grammar must highlight channel suffixes and unset gates');
+    }
   }
   check(compiled > 50, `expected to compile the grammar regexes, only saw ${compiled}`);
+}
+
+function testSnippets() {
+  const files = [
+    ['../angels95-ozls/snippets/ozls.json', ['ozls-weapon', 'ozls-skill', 'ozls-armor', 'ozls-trigger', 'ozls-event', 'ozls-gameui']],
+    ['../angels95-ozls/snippets/ozmat.json', ['ozmat', 'ozmat-material', 'ozmat-node', 'ozmat-output', 'ozmat-bake', 'ozmat-baked']]
+  ];
+  for (const [rel, required] of files) {
+    const json = JSON.parse(fs.readFileSync(path.join(__dirname, rel), 'utf8'));
+    const prefixes = new Set();
+    for (const [name, snippet] of Object.entries(json)) {
+      check(typeof snippet.prefix === 'string' && snippet.prefix.length > 0,
+        `${rel}: snippet '${name}' must declare a prefix`);
+      check(Array.isArray(snippet.body) && snippet.body.length > 0,
+        `${rel}: snippet '${name}' must declare a body`);
+      check(!prefixes.has(snippet.prefix), `${rel}: duplicate snippet prefix '${snippet.prefix}'`);
+      prefixes.add(snippet.prefix);
+    }
+    for (const p of required) {
+      check(prefixes.has(p), `${rel}: missing snippet prefix '${p}'`);
+    }
+  }
 }
 
 /* -------------------------------------------------------------------- tree */
@@ -267,6 +301,35 @@ async function testTree() {
     }
   }
 
+  const pawns = await provider.ensurePawnIndex();
+  check(Array.isArray(pawns), 'pawn index should resolve');
+  stub.window.activeTextEditor = undefined;
+
+  // Active .ozmat document + Materials workspace index.
+  const matText = read('GameData/Materials/RustyMetal.ozmat');
+  stub.window.activeTextEditor = {
+    document: fakeDocument(matText, 'ozmat', 'GameData/Materials/RustyMetal.ozmat')
+  };
+  const matRoots = await provider.getChildren();
+  check(matRoots.some((r) => String(r.label).includes('RustyMetal')),
+    'tree root should name the active .ozmat material');
+
+  const origFind = stub.workspace.findFiles;
+  const origRead = stub.workspace.fs.readFile;
+  stub.workspace.findFiles = async (pattern) => {
+    if (String(pattern).includes('ozmat')) {
+      return [stub.Uri.file('GameData/Materials/RustyMetal.ozmat')];
+    }
+    return [];
+  };
+  stub.workspace.fs.readFile = async () => Buffer.from(matText);
+  provider.invalidateWorkspaceIndex();
+  const materialRoots = await provider.getChildren();
+  check(materialRoots.some((r) => r.label === 'Materials'),
+    'tree should expose the workspace Materials index');
+  stub.workspace.findFiles = origFind;
+  stub.workspace.fs.readFile = origRead;
+  provider.invalidateWorkspaceIndex();
   stub.window.activeTextEditor = undefined;
 }
 
@@ -414,6 +477,39 @@ function testOzls() {
   check(spacedModel.problems.some((p) => /containing a space/.test(p.message)),
     'a spaced stat value should be reported');
 
+  // New .ozls definitions: stat docs, stat prefixes, on_emit hook.
+  const data = require('../angels95-ozls/src/data.js');
+  check(/view-model/.test(data.STAT_DOCS.viewmodel_fov || '') &&
+        /depth/.test(data.STAT_DOCS.viewmodel_depth || '') &&
+        !!data.STAT_DOCS.slot_rects && !!data.STAT_DOCS.defense &&
+        !!data.STAT_DOCS.max_health_bonus && !!data.STAT_DOCS.requires,
+    'new .ozls stat docs must be present');
+  check(data.KNOWN_HOOKS.has('on_emit') && !!data.HOOK_DOCS.on_emit,
+    'on_emit must be a known hook with docs');
+
+  const prefixDoc = fakeDocument(
+    'entity "X" : weapon {\n    stats {\n        viewmodel_custom = 1\n    }\n}\n',
+    'ozls', 'prefix.ozls');
+  const prefixModel = ozls._test.getModel(prefixDoc);
+  const prefixLines = prefixDoc.getText().split(/\r?\n/);
+  const pLine = prefixModel.stats.entries.find((e) => e.key === 'viewmodel_custom').line;
+  const prefixHover = assist.provideHover(prefixDoc,
+    new Position(pLine, prefixLines[pLine].indexOf('viewmodel_custom') + 2));
+  check(prefixHover && /viewmodel_/.test(prefixHover.contents.value),
+    'unknown stat keys should resolve a documented prefix family');
+
+  const eventText = read('GameData/Game/Angels95/Events/Event_ShowMessage.ozls');
+  const eventDoc = fakeDocument(eventText, 'ozls', 'Event_ShowMessage.ozls');
+  const eventModel = ozls._test.getModel(eventDoc);
+  check(eventModel.problems.length === 0,
+    `Event_ShowMessage.ozls should be clean, got ${eventModel.problems.length}`);
+  const eventLines = eventText.split(/\r?\n/);
+  const emitLine = model.actions ? eventLines.findIndex((l) => l.includes('on_emit')) : -1;
+  const emitHover = emitLine >= 0
+    ? assist.provideHover(eventDoc, new Position(emitLine, eventLines[emitLine].indexOf('on_emit') + 2))
+    : null;
+  check(emitHover && /event/i.test(emitHover.contents.value), 'on_emit hover should explain the hook');
+
   // Pawn defs
   const pawn = read('GameData/Pawn/PawnDefs/Walker.cfg');
   const pawnDoc = fakeDocument(pawn, 'ozpawn', 'Walker.cfg');
@@ -436,20 +532,139 @@ function testOzls() {
   console.log(`all: ${checks - failures}/${checks} checks passed`);
 }
 
-(async () => {
+/* ------------------------------------------------------------------- ozmat */
+
+function testOzmat() {
+  const ozmat = require('../angels95-ozls/src/extension.js');
+  const assist = require('../angels95-ozls/src/assist.js');
+  const parser = require('../angels95-ozls/src/parser.js');
+
+  const text = read('GameData/Materials/RustyMetal.ozmat');
+  const doc = fakeDocument(text, 'ozmat', 'GameData/Materials/RustyMetal.ozmat');
+  const model = ozmat._test.getModel(doc);
+
+  check(model.kind === 'ozmat', 'ozmat model kind should be ozmat');
+  check(model.version === 1, 'ozmat header version should parse');
+  check(model.material && model.material.name === 'RustyMetal', 'material name should parse');
+  check(model.nodes.length === 4, `RustyMetal should have 4 nodes, got ${model.nodes.length}`);
+  check(model.outputs.length === 2, `RustyMetal should have 2 set gates, got ${model.outputs.length}`);
+  check(model.bake.width === 256 && model.bake.height === 256, 'bake size should parse');
+  check(model.hash === '1df05febbf353f6f', 'bake hash should parse');
+  check(model.problems.length === 0, `RustyMetal.ozmat should be clean, got ${model.problems.length}`);
+
+  const symbols = ozmat._test.buildSymbolsFor(doc);
+  checkRanges(symbols, 'ozmat');
+  const flat = flatten(symbols);
+  check(flat.some((s) => s.name.includes('RustyMetal')), 'material outline should name the material');
+  check(flat.some((s) => s.name === 'base' && /texture/.test(s.detail)), 'outline should contain texture nodes');
+  check(flat.some((s) => s.name === 'mix' && /multiply/.test(s.detail)), 'outline should contain multiply nodes');
+  check(flat.some((s) => s.name === 'diffuse'), 'outline should contain output gates');
+
+  const lines = text.split(/\r?\n/);
+  const matLine = model.material.line;
+  const matHover = assist.provideHover(doc,
+    new Position(matLine, lines[matLine].indexOf('material') + 2));
+  check(matHover && /graph name/.test(matHover.contents.value), 'hovering material should explain the name binding');
+
+  const mixLine = model.nodes.find((n) => n.id === 'mix').line;
+  const mixHover = assist.provideHover(doc,
+    new Position(mixLine, lines[mixLine].indexOf('multiply') + 2));
+  check(mixHover && /per-channel product/.test(mixHover.contents.value),
+    'hovering multiply should explain the node type');
+
+  const diffuseLine = model.outputLines.find((o) => o.gate === 'diffuse').line;
+  const diffuseHover = assist.provideHover(doc,
+    new Position(diffuseLine, lines[diffuseLine].indexOf('diffuse') + 2));
+  check(diffuseHover && /base colour/.test(diffuseHover.contents.value),
+    'hovering a gate should explain the output');
+
+  const lenses = assist.provideCodeLenses(doc);
+  check(lenses.some((l) => /^\d+ nodes$/.test(l.command.title)), 'ozmat code lens should show the node count');
+  check(lenses.some((l) => /^\d+ outputs$/.test(l.command.title)), 'ozmat code lens should show the output count');
+  check(lenses.some((l) => /^\d+x\d+ bake$/.test(l.command.title)), 'ozmat code lens should show the bake size');
+
+  // Channel selector parsing + unset gates.
+  const chModel = parser.parseOzmat([
+    'ozmat 1',
+    'material "Channels"',
+    'node t texture "a.png"',
+    'node c constant 1 0.5 0.25 1',
+    'node m multiply t c',
+    'output diffuse m.r',
+    'output alpha -',
+    'output emissive t.l',
+    'bake 64 64',
+    'hash abc',
+    'baked "a.png" - "-"'
+  ].join('\n'));
+  check(chModel.problems.length === 0, `channel graph should parse clean, got ${chModel.problems.length}`);
+  const diffOut = chModel.outputs.find((o) => o.gate === 'diffuse');
+  check(diffOut && diffOut.source === 'm' && diffOut.channel === 'r', 'output source channel suffix should parse');
+  check(chModel.outputLines.some((o) => o.gate === 'alpha' && o.unset), 'output - should mark a gate unset');
+
+  // Deliberately broken file exercises the engine parse errors.
+  const broken = [
+    'ozmat 1',
+    'material "Broken"',
+    'node a texture',
+    'node b multiply a c',
+    'node c normal b',
+    'node a constant 1 2 3 4',
+    'output bogus a',
+    'output diffuse zz',
+    'output alpha a.x',
+    'bake x 0',
+    'frobnicate'
+  ].join('\n');
+  const brokenModel = parser.parseOzmat(broken);
+  const messages = brokenModel.problems.map((p) => p.message).join('\n');
+  check(/texture node needs a path/.test(messages), 'a texture node without a path should be reported');
+  check(/duplicate node id 'a'/.test(messages), 'a duplicate node id should be reported');
+  check(/cycle through node/.test(messages), 'a node cycle should be reported');
+  check(/unknown gate 'bogus'/.test(messages), 'an unknown gate should be reported');
+  check(/gate 'diffuse' references unknown node 'zz'/.test(messages),
+    'an output referencing a missing node should be reported');
+  check(/bad bake size/.test(messages), 'a non-numeric bake size should be reported');
+  check(/unknown directive 'frobnicate'/.test(messages), 'an unknown directive should be reported');
+
+  const commentTrap = parser.parseOzmat([
+    'ozmat 1',
+    'material "M"',
+    'node t texture "a // b"',
+    'output diffuse t',
+    'hash abc',
+    'baked a b c'
+  ].join('\n'));
+  check(commentTrap.problems.some((p) => /quoted token contains " \/\/"/.test(p.message)),
+    'a trailing // inside a quoted path should be reported (stripped before tokenizing)');
+
+  console.log(`ozmat: ${checks - failures}/${checks} checks passed so far`);
+}
+
+(function () {
   try {
     testGrammars();
+    testSnippets();
     testOzone();
     testOzls();
-    await testTree();
+    testOzmat();
   } catch (err) {
     failures++;
     console.error(err && err.stack ? err.stack : err);
   }
 
-  if (failures) {
-    console.error(`\n${failures} check(s) failed.`);
-    process.exit(1);
-  }
-  console.log('\nOK');
+  (async () => {
+    try {
+      await testTree();
+    } catch (err) {
+      failures++;
+      console.error(err && err.stack ? err.stack : err);
+    }
+
+    if (failures) {
+      console.error(`\n${failures} check(s) failed.`);
+      process.exit(1);
+    }
+    console.log('\nOK');
+  })();
 })();

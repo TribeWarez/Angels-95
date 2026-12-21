@@ -5,7 +5,7 @@ Two **independent** VS Code extensions for the Angels95 / OmegaTech data formats
 | Folder | Language | Purpose |
 |---|---|---|
 | `angels95-ozone` | `ozone` (`.ozone`) | OZONE world format: TextMate grammar, Outline, argument/flag hover, authoring diagnostics |
-| `angels95-ozls` | `ozls` (`.ozls`) and `ozpawn` (`.cfg`) | LightningScript: grammar, Outline/Symbols tree, structure TreeView, diagnostics, workspace def index; pawn-def `.cfg` grammar and symbols |
+| `angels95-ozls` | `ozls` (`.ozls`), `ozpawn` (`.cfg`) and `ozmat` (`.ozmat`) | LightningScript and material graphs: grammar, Outline/Symbols tree, structure TreeView, diagnostics, workspace def/material index; pawn-def `.cfg` grammar and symbols |
 
 They do not depend on each other or on npm — plain JavaScript extension hosts, no
 build step. Both are also loadable as `.vsix` packages (see *Packaging*).
@@ -58,6 +58,7 @@ Extension IDs: `tribewarez.angels95-ozone` and `tribewarez.angels95-ozls`
 ```jsonc
 "*.ozone": "ozone",
 "*.ozls": "ozls",
+"*.ozmat": "ozmat",
 "**/Pawn/PawnDefs/*.cfg": "ozpawn",
 "**/Pawn/Player/characters.cfg": "ozpawn"
 ```
@@ -200,17 +201,24 @@ pawn def shows `(root)`.
 ### Hover and CodeLens
 
 - Hovering a **stat key** shows what consumes it, plus the current value and its
-  parsed kind (`float` / `string` / `vec3`).
+  parsed kind (`float` / `string` / `vec3`). Newer def families are covered too:
+  skill-tree stats (`cost`, `tier`, `col`, `row`, `requires`, `*_bonus`),
+  equipment (`defense`, `equip_slot`), GameUI (`slot_rects`, `hud_*`,
+  `icon_inset`, `show_slot_*`), and the full game hierarchy
+  (`game`/`campaign`/`sector`/`mission`/`objective`/`trigger`). An unknown stat
+  whose key starts with a known prefix (`viewmodel_`, `projectile_`, `fire_`,
+  `swing_`, `hit_`, `reload_`, `equip_`, `cast_`, `hud_`, `max_`, …) is explained
+  by its prefix family (`STAT_PREFIXES`).
 - Hovering a **top-level key**, **hook**, **opcode**, **variable**, **entity
   type** or **variant override** explains the runtime rule (including the
-  scripts' 30/50-step budgets, `$result`, `$flag0..63`, and the event-bus name
-  mapping).
+  scripts' 30/50-step budgets, `$result`, `$flag0..63`, the event-bus name
+  mapping, and `on_emit` for `: event` defs).
 - CodeLens above `stats {` / `actions {` / `variants {` shows their counts, and
   above each hook shows its line count. A pawn `.cfg` gets `pawn: <name>`.
 
 ### Structure TreeView
 
-Explorer → **LightningScript** (visible while an `ozls`/`ozpawn` file is active):
+Explorer → **Angels95 Defs & Materials** (visible while an `ozls`, `ozpawn` or `ozmat` file is active):
 
 - the active document's structure, with every item clickable to its line
 - a **Problems** node fed by the same diagnostics
@@ -218,6 +226,7 @@ Explorer → **LightningScript** (visible while an `ozls`/`ozpawn` file is activ
   one-click open. Indexed on demand and invalidated by file create/delete/save.
 - **Pawn Defs** — every `GameData/Pawn/PawnDefs/*.cfg`, named by its `name=` key,
   with a one-click open.
+- **Materials** — every `*.ozmat`, named by its `material "Name"` (or file stem).
 
 ### Diagnostics
 
@@ -252,18 +261,48 @@ terminates the process (the server logs and keeps the default). A fractional
 > extension, so a project that uses `.cfg` for something else is unaffected.
 > This repo additionally pins both paths in `.vscode/settings.json`.
 
----
+### Material graph `.ozmat`
 
-## Snippets
+Language `ozmat`, scope `source.ozmat`, extension `.ozmat`. Mirrors
+`Source/Material/OzMaterial.{hpp,cpp}` and `MaterialRegistry.cpp`:
+
+- header `ozmat <version>` (first non-comment line, version >= 1)
+- directives `material`, `node`, `output`, `bake`, `pos`, `hash`, `baked`
+- node types `texture`, `constant`, `multiply`, `normal`
+- output gates `diffuse`, `alpha`, `normal`, `emissive`, with channel selectors
+  `.r`/`.g`/`.b`/`.a`/`.l` and `-`/`none` for an unset gate or baked map
+- comments: whole-line `//`, `;`, `#` and trailing ` //` after whitespace
+  (which is stripped *before* tokenizing, even inside quotes)
+- quoted strings, numbers, node references and unknown-directive errors
+
+Outline / Symbols lists `Nodes`, `Outputs`, `Bake` (bake size, hash, baked maps)
+and `Problems`. Hover explains every directive, node type, gate, channel suffix,
+unset marker, quoted path and node reference. CodeLens shows `N nodes`,
+`N outputs` and `WxH bake`.
+
+Diagnostics: missing/malformed header, unknown directive/node type/gate,
+duplicate node id/gate, missing node arguments (`texture` path, `constant` RGBA,
+`multiply` ids, `normal` source/strength), non-numeric bake/pos values, unknown
+references, cycles, clamped bake sizes, quoted-token ` //` truncation, missing
+`material` name (info), missing `hash` (stale warning) and no baked maps
+(runtime rejects the material until baked in AngelEd).
+
+### Snippets
 
 - `ozone`: `box`, `cyl`, `sph`, `pln`, `sub`, `playerstart`, `pickup`, `npc`,
   `light point|spot|directional`, `zone sky`, `portal`, `trigger`, `Mesh.Static`,
   `Mesh.Skeletal`, `ParticleEmitter`, `PathNode`, `WindZone`, `levelinfo`,
   `particles`, `emitter`, `skybox`, `heightmap`, `surface`
 - `ozls`: `entity`, `ozls-weapon`, `ozls-skyzone`, `ozls-pawn`, `ozls-pickup`,
-  `ozls-spell`, `ozls-light`, `ozls-mission`, `ozls-objective`, `hook`, `stats`,
-  `if`, `emit`, `obj`, `area-damage`, `spawn-pawn`
+  `ozls-consumable`, `ozls-armor`, `ozls-spell`, `ozls-skill`, `ozls-light`,
+  `ozls-gameui`, `ozls-game`, `ozls-campaign`, `ozls-sector`, `ozls-mission`,
+  `ozls-objective`, `ozls-trigger`, `ozls-event`, `ozls-player`, `hook`,
+  `stats`, `stat-viewmodel`, `stat-projectile`, `stat-skill`, `stat-hud`,
+  `stat-sound`, `if`, `emit`, `obj`, `area-damage`, `spawn-pawn`
 - `ozpawn`: `pawn-def`, `hover`, `character`
+- `ozmat`: `ozmat`, `ozmat-header`, `ozmat-material`, `ozmat-node`,
+  `ozmat-texture`, `ozmat-constant`, `ozmat-multiply`, `ozmat-normal`,
+  `ozmat-output`, `ozmat-gates`, `ozmat-bake`, `ozmat-baked`, `ozmat-pos`
 
 ---
 
@@ -280,16 +319,20 @@ The smoke test stubs the `vscode` module and:
 - exercises every OZONE diagnostic against a deliberately broken file
 - parses `Pistol_01.ozls`, checks stats/hooks/symbols, and verifies the stat/hook
   hover text and the `N stats` / `N actions` / `N lines` CodeLens titles
+- checks the new `.ozls` stat docs, stat-prefix hover, `on_emit` hook and snippet
+  prefixes for all three snippet files
+- parses `RustyMetal.ozmat`, checks nodes/gates/bake/hash, outline, hover,
+  CodeLens, channel parsing and the deliberate .ozmat parse-error cases
 - parses `Walker.cfg` and checks the non-numeric / fractional-int errors
-- compiles every TextMate regex in all three grammars
-- walks the TreeView provider (active document + workspace index)
+- compiles every TextMate regex in all four grammars
+- walks the TreeView provider (active document + workspace/material indexes)
 
 `package-vsix.ps1` was verified by installing both `.vsix` files into a throwaway
 `--extensions-dir`:
 
 ```
-$ code --extensions-dir C:\Temp\vscode-exts --install-extension tools/vscode/dist/angels95-ozls-1.0.0.vsix
-Extension 'angels95-ozls-1.0.0.vsix' was successfully installed.
+$ code --extensions-dir C:\Temp\vscode-exts --install-extension tools/vscode/dist/angels95-ozls-1.1.0.vsix
+Extension 'angels95-ozls-1.1.0.vsix' was successfully installed.
 ```
 
 ---
@@ -312,8 +355,9 @@ tools/vscode/
     ├── package.json
     ├── language-configuration.json
     ├── pawn-language-configuration.json
-    ├── syntaxes/{ozls,ozpawn}.tmLanguage.json
-    ├── snippets/{ozls,ozpawn}.json
+    ├── ozmat-language-configuration.json
+    ├── syntaxes/{ozls,ozpawn,ozmat}.tmLanguage.json
+    ├── snippets/{ozls,ozpawn,ozmat}.json
     └── src/{extension,parser,data,cache,symbols,diagnostics,tree,assist}.js
 ```
 
@@ -329,6 +373,8 @@ tools/vscode/
 | new opcode / hook | `angels95-ozls/src/data.js` (`OPCODES` / `KNOWN_HOOKS`) + the grammar |
 | new `.ozls` top-level key | `angels95-ozls/src/data.js` (`TOP_KEYS`) + the grammar |
 | new pawn `.cfg` key | `angels95-ozls/src/data.js` (`CFG_KEYS`, plus `NUMERIC_CFG_KEYS` / `INT_CFG_KEYS`) |
+| new `.ozls` stat key / stat prefix | `angels95-ozls/src/data.js` (`STAT_DOCS` / `STAT_PREFIXES`) |
+| new `.ozmat` directive / node type / gate | `angels95-ozls/syntaxes/ozmat.tmLanguage.json` + `src/data.js` (`OZMAT_*`) + `src/parser.js` + `src/assist.js` |
 
 Keep the grammar and `data.js` in step: the grammar colours what the parser
 accepts, and the diagnostics explain why a construct is ignored.
@@ -336,4 +382,5 @@ accepts, and the diagnostics explain why a construct is ignored.
 The authoritative sources are `Source/World/OzoneParser.cpp`,
 `Source/World/OzOzoneLoader.cpp`, `Source/World/SurfaceFlags.hpp`,
 `Source/Script/LightningScriptParser.cpp`,
-`Source/Script/LightningScriptContext.cpp` and `Source/Core.hpp`'s `.cfg` loader.
+`Source/Script/LightningScriptContext.cpp`, `Source/Material/OzMaterial.cpp`,
+`Source/Material/MaterialRegistry.cpp` and `Source/Core.hpp`'s `.cfg` loader.

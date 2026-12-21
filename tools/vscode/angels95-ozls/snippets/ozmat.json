@@ -1,0 +1,111 @@
+{
+  "OZMAT material graph": {
+    "prefix": "ozmat",
+    "body": [
+      "ozmat 1",
+      "material \"${1:RustyMetal}\"",
+      "",
+      "node base texture \"${2:GameData/Tex/World/material.png}\"",
+      "node tint constant ${3:1.0} ${4:1.0} ${5:1.0} ${6:1.0}",
+      "node mix multiply base tint",
+      "node bump normal base ${7:2}",
+      "",
+      "output diffuse mix",
+      "output alpha -",
+      "output normal bump",
+      "output emissive -",
+      "",
+      "bake ${8:256} ${9:256}",
+      "$0"
+    ],
+    "description": "Minimal complete .ozmat material graph (bake it in AngelEd afterwards)"
+  },
+  "OZMAT header": {
+    "prefix": "ozmat-header",
+    "body": [
+      "ozmat ${1:1}",
+      "material \"${2:MaterialName}\""
+    ],
+    "description": "Header + material name (first non-comment lines)"
+  },
+  "OZMAT material name": {
+    "prefix": "ozmat-material",
+    "body": [
+      "material \"${1:MaterialName}\""
+    ],
+    "description": "Graph name; bound in OZONE via material=<Name> / surfMaterial=<Name>"
+  },
+  "OZMAT node": {
+    "prefix": "ozmat-node",
+    "body": [
+      "node ${1:id} ${2|texture,constant,multiply,normal|} ${3}"
+    ],
+    "description": "Generic node directive: node <id> <type> ..."
+  },
+  "OZMAT texture node": {
+    "prefix": "ozmat-texture",
+    "body": [
+      "node ${1:tex0} texture \"${2:GameData/Tex/World/texture.png}\""
+    ],
+    "description": "texture node - decodes an image to the bake size"
+  },
+  "OZMAT constant node": {
+    "prefix": "ozmat-constant",
+    "body": [
+      "node ${1:c0} constant ${2:1.0} ${3:1.0} ${4:1.0} ${5:1.0}"
+    ],
+    "description": "constant node - flat RGBA colour (0..1)"
+  },
+  "OZMAT multiply node": {
+    "prefix": "ozmat-multiply",
+    "body": [
+      "node ${1:m0} multiply ${2:a} ${3:b}"
+    ],
+    "description": "multiply node - per-channel product of two nodes"
+  },
+  "OZMAT normal node": {
+    "prefix": "ozmat-normal",
+    "body": [
+      "node ${1:n0} normal ${2:source} ${3:2.0}"
+    ],
+    "description": "normal node - height -> tangent normal (strength default 1.0)"
+  },
+  "OZMAT output gate": {
+    "prefix": "ozmat-output",
+    "body": [
+      "output ${1|diffuse,alpha,normal,emissive|} ${2:nodeId}"
+    ],
+    "description": "output <gate> <node>[.r|.g|.b|.a|.l] - use `-` for an unset gate"
+  },
+  "OZMAT all output gates": {
+    "prefix": "ozmat-gates",
+    "body": [
+      "output diffuse ${1:diffuseNode}",
+      "output alpha ${2:-}",
+      "output normal ${3:normalNode}",
+      "output emissive -"
+    ],
+    "description": "All four output gates in canonical order"
+  },
+  "OZMAT bake size": {
+    "prefix": "ozmat-bake",
+    "body": [
+      "bake ${1:256} ${2:256}"
+    ],
+    "description": "bake <width> <height> (clamped 1..4096; part of the graph hash)"
+  },
+  "OZMAT baked paths": {
+    "prefix": "ozmat-baked",
+    "body": [
+      "baked \"${1:GameData/Materials/Name/albedo.png}\" \"${2:GameData/Materials/Name/normal.png}\" ${3:-}"
+    ],
+    "description": "baked <albedo> <normal> <emissive> - written by the editor bake"
+  },
+  "OZMAT node layout hint": {
+    "prefix": "ozmat-pos",
+    "body": [
+      "pos ${1:nodeId} ${2:16} ${3:16}"
+    ],
+    "description": "Editor layout hint only (not part of the bake hash)"
+  }
+}

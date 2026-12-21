@@ -29,7 +29,7 @@ const KNOWN_HOOKS = new Set([
   'on_trigger_enter', 'on_trigger_exit', 'on_pickup_collect',
   'on_entity_chase', 'on_entity_patrol', 'on_entity_return', 'on_entity_death',
   'on_player_hurt', 'on_player_death',
-  'on_mission_start', 'on_mission_complete'
+  'on_mission_start', 'on_mission_complete', 'on_emit'
 ]);
 
 const OPCODES = new Set([
@@ -124,6 +124,7 @@ const STAT_DOCS = {
   recoil: 'View-model recoil kick.',
   swing_speed: 'Melee swing rate.',
   reach: 'Melee reach in world units.',
+  range: 'Authored weapon range (automag); no current runtime reader — use projectile_lifetime / reach.',
   projectile_speed: 'Projectile speed.',
   projectile_lifetime: 'Projectile lifetime in seconds (`lifetime` is the legacy alias).',
   projectile_count: 'Projectiles per shot. MP sends the VOLLEY total damage, not the per-pellet value.',
@@ -138,9 +139,11 @@ const STAT_DOCS = {
   viewmodel_offset: 'Camera-space offset `(x, y, z)`. The model centre is placed here; keep `z - length/2 >= 0.5`.',
   viewmodel_rot: 'Camera-space rotation `(x, y, z)` in degrees. Guns use yaw 100, not 90.',
   viewmodel_scale: 'Held length relative to the 0.55-unit reference rifle — not a uniform scale.',
+  viewmodel_fov: 'First-person view-model projection FOV in degrees (default 65; ViewModel::Draw).',
+  viewmodel_depth: 'First-person view-model projection depth (default 0.5; ViewModel::Draw).',
   viewmodel_skeletal: '1 = force skeletal playback, -1 = force static, absent/0 = auto (`BoneIdsFitSkeleton`).',
   viewmodel_attachment: 'Reload magazine attachment name.',
-  viewmodel_attachment_mesh: 'Reload magazine mesh override.',
+  viewmodel_attachment_mesh: 'Mesh INDEX inside the attachment GLB (1 = inserted magazine); not a path.',
   viewmodel_attachment_offset: 'Reload magazine offset `(x, y, z)`.',
   viewmodel_attachment_scale: 'Reload magazine scale.',
   viewmodel_anim_fps: 'Keyframe-to-seconds conversion for the view-model clip (default 30).',
@@ -212,19 +215,45 @@ const STAT_DOCS = {
   is_static: 'Stops flicker phase advance; it does not bake anything.',
   inner_cone: 'Spot inner cone as a COSINE.',
   outer_cone: 'Spot outer cone as a COSINE.',
+  // equipment / armor
+  defense: 'Armor defense value. Summed across equipped armor by LightningEntityManager.',
+  equip_slot: 'Equipment slot (`weapon`, `armor`, `helmet`, `legs`, `boots`, `accessory1`, `accessory2`, `jewelry1`, `jewelry2`).',
+  // skill tree
+  cost: 'Skill-tree unlock cost in the `cost_type` resource (mana / psychic_energy).',
+  tier: 'Skill-tree tier/row (1-based; clamped to >= 1).',
+  col: 'Skill-tree column (0-based).',
+  row: 'Authored skill-tree row hint; SkillTree lays out by tier and col only.',
+  requires: 'Skill def name that must be unlocked before this node.',
+  max_health_bonus: 'Skill unlock bonus: flat max health.',
+  max_mana_bonus: 'Skill unlock bonus: flat max mana.',
+  max_psychic_energy_bonus: 'Skill unlock bonus: flat max psychic energy.',
+  move_speed_bonus: 'Skill unlock bonus: additive walk-speed multiplier.',
   // pickup
   item_id: 'Numeric pickup identity.',
   pickup_category: 'Pickup category string (`health`, `weapon`, ...).',
+  preview_color: 'Pickup preview tint `(r, g, b)` authored for UI previews (no current runtime reader).',
+  value: 'Pickup/consumable value metadata (amount / price; C++ pickups key off item_id and name).',
   respawn_time: 'Respawn seconds. OZONE also accepts a bare 4th positional number.',
   mesh_scale: 'World-pickup mesh scale.',
+  // GameUI (SlotBar)
+  slot_rects: 'Comma-separated source-texture rects `x,y,w,h` per hotbar cell (no spaces).',
+  hud_width_pct: 'Hotbar bar width as a fraction of screen width (`0..1`, default 0.42).',
+  hud_bottom_margin: 'Gap in px between the hotbar bar and the screen bottom (default 18).',
+  icon_inset: 'Inset in source-texture pixels applied to each cell rect before fitting the icon.',
+  show_slot_numbers: '1 = draw the 1..8 slot number in each cell corner.',
+  show_slot_name: '1 = draw the selected item name under the bar.',
   // game hierarchy
   modes: 'Comma-separated game-mode list for a `: game` def. No spaces.',
   start_sector: 'Starting sector id.',
   save_enabled: '1/0 save policy.',
+  game: 'Owning game id on a `: campaign` def.',
+  coop_max_players: 'Authored game-def pacing knob (cooperative player cap); no runtime reader yet.',
+  checkpoint_policy: 'Authored game-def checkpoint policy (`mission`); no runtime reader yet.',
   sectors: 'Comma-separated sector list.',
   numerology: 'Sector flavour code.',
   theme: 'Sector theme id.',
   role: 'Sector/objective role.',
+  skybox: 'Sector skybox texture path (authored metadata on `: sector`).',
   missions: 'Comma-separated mission list.',
   sector: 'Owning sector id.',
   world: 'World directory name.',
@@ -234,6 +263,9 @@ const STAT_DOCS = {
   type: 'Objective type (`kill`, `collect`, ...).',
   target: 'Optional target filter — NPC def name or pickup name.',
   count: 'Required count.',
+  topic: 'Trigger topic string (`trigger.enter`); scaffold metadata.',
+  once: 'Authored trigger latch flag; OZONE also accepts `once` positionally.',
+  team: 'Authored trigger team filter; scaffold metadata.',
   kill_score: 'Score per kill.',
   suicide_penalty: 'Score penalty for suicide.',
   flag_capture_score: 'Score per flag capture.',
@@ -283,7 +315,8 @@ const HOOK_DOCS = {
   on_player_hurt: 'Player damaged.',
   on_player_death: 'Player died.',
   on_mission_start: 'Mission start event.',
-  on_mission_complete: 'Mission complete event.'
+  on_mission_complete: 'Mission complete event.',
+  on_emit: 'Action on a `: event` def (Script Manager event template).'
 };
 
 const OPCODE_DOCS = {
@@ -360,6 +393,82 @@ const CFG_KEY_DOCS = {
   Order: 'Roster display order, comma-separated character ids.'
 };
 
+/* ------------------------------------------------------- stat key prefixes */
+// Fallback documentation when a stat key has no exact STAT_DOCS entry: hover
+// explains the family the key belongs to, while still noting that the parser
+// accepts every stat key.
+const STAT_PREFIXES = {
+  viewmodel_: 'First-person view-model stats (mesh/texture/offset/rot/scale/fov/depth/skeletal/attachment_*).',
+  projectile_: 'Projectile stats (speed/lifetime/count/spread/mesh/submesh/scale/texture/color/yaw).',
+  fire_: 'Ranged shot stats/audio (fire_rate, fire_sound, fire_volume, fire_pitch).',
+  swing_: 'Melee swing stats/audio (swing_speed, swing_sound, swing_volume, swing_pitch).',
+  hit_: 'Melee/spell hit audio (hit_sound, hit_volume, hit_pitch).',
+  reload_: 'Reload timing/audio (reload_time, reload_sound, reload_volume).',
+  equip_: 'Equipment/equip audio (equip_slot, equip_sound, equip_volume).',
+  cast_: 'Spell cast stats/audio (cast_time, cast_sound, cast_volume, cast_pitch).',
+  jump_: 'Player jump audio (jump_sound, jump_volume).',
+  land_: 'Player landing audio (land_sound, land_volume).',
+  walk_: 'Player walk-loop audio (walk_sound, walk_volume).',
+  run_: 'Player run-loop audio (run_sound, run_volume).',
+  hurt_: 'Player hurt audio (hurt_sound, hurt_volume).',
+  death_: 'Player death audio (death_sound, death_volume).',
+  hud_: 'GameUI hotbar layout (hud_width_pct, hud_bottom_margin, ...).',
+  max_: 'Capacities or skill-tree bonuses (max_health, max_mana_bonus, ...).'
+};
+
+/* ------------------------------------------------------------- .ozmat data */
+// Authoritative reference: Source/Material/OzMaterial.{hpp,cpp} and
+// Source/Material/MaterialRegistry.cpp.
+
+const OZMAT_DIRECTIVES = new Set([
+  'ozmat', 'material', 'node', 'output', 'bake', 'pos', 'hash', 'baked'
+]);
+
+const OZMAT_NODE_TYPES = new Set(['texture', 'constant', 'multiply', 'normal']);
+
+const OZMAT_GATES = new Set(['diffuse', 'alpha', 'normal', 'emissive']);
+
+const OZMAT_CHANNELS = new Set(['r', 'g', 'b', 'a', 'l']);
+
+const OZMAT_DIRECTIVE_DOCS = {
+  ozmat: '**`ozmat <version>`** — file header. Must be the first non-comment line; version must be an integer >= 1. Without it `OzMaterial::Parse` rejects the file.',
+  material: '**`material "<Name>"`** — graph name. Runtime binding is by NAME (`material=<Name>` / `surfMaterial=` / `face<name>_material=` in OZONE), not by file path. Missing name falls back to the file stem.',
+  node: '**`node <id> <type> ...`** — adds one DAG node. `<id>` must be unique. Types: `texture`, `constant`, `multiply`, `normal`.',
+  output: '**`output <gate> <node>[.r|.g|.b|.a|.l]`** — wires a node (optionally one channel or luminance) into an output gate. Use `output <gate> -` (or `none`) to leave a gate deliberately unset.',
+  bake: '**`bake <width> <height>`** — baked PNG size in pixels (default 256x256, clamped 1..4096). Part of the graph hash, so changing it marks the bake stale.',
+  pos: '**`pos <node-id> <x> <y>`** — editor layout hint only. Not part of the hash and a stale/unknown id is ignored.',
+  hash: '**`hash <fnv1a>`** — FNV-1a hash of the graph (nodes + outputs + bake size). A missing or mismatched hash makes MaterialRegistry mark the material stale.',
+  baked: '**`baked <albedo> <normal> <emissive>`** — baked PNG paths (or `-` for an unset map). `GameData/`-rooted paths resolve verbatim; relative paths resolve beside the `.ozmat`. All three unset = MaterialRegistry rejects the material.'
+};
+
+const OZMAT_NODE_TYPE_DOCS = {
+  texture: '**`texture "<path>"`** — decodes an image and resamples it to the bake size. Quoted paths keep spaces; a ` //` (space-slash-slash) inside a quoted path is still stripped as a trailing comment before tokenizing.',
+  constant: '**`constant r g b a`** — flat RGBA colour in 0..1. Needs exactly four float components after the type.',
+  multiply: '**`multiply <nodeA> <nodeB>`** — per-channel product of two nodes (`a.rgba * b.rgba`). Both ids must exist; cycles are parse errors.',
+  normal: '**`normal <source> [strength]`** — height-to-tangent-space normal map from the source node\'s luminance. `strength` defaults to 1.0; a value <= 0 falls back to 1.0.'
+};
+
+const OZMAT_GATE_DOCS = {
+  diffuse: '**`diffuse`** gate — base colour RGB + opacity A. Diffuse multiplies its alpha by the resolved `alpha` gate, if any. An optional `.r/.g/.b/.a/.l` suffix applies a channel selector to the source.',
+  alpha: '**`alpha`** gate — opacity only, layered over the diffuse alpha. Defaults to luminance (`.l`) when no channel suffix is given.',
+  normal: '**`normal`** gate — tangent-space normal map. Expects a `normal` node (height -> normal) or an image already in tangent space (copied through); alpha is forced to 1.',
+  emissive: '**`emissive`** gate — self-illumination added after lighting. Alpha is forced to 1.'
+};
+
+const OZMAT_CHANNEL_DOCS = {
+  r: '`.r` — red channel selector. In an `output` source, `node.r` feeds that channel.',
+  g: '`.g` — green channel selector.',
+  b: '`.b` — blue channel selector.',
+  a: '`.a` — alpha channel selector.',
+  l: '`.l` — luminance channel selector (`0.2126 R + 0.7152 G + 0.0722 B`); the default for the `alpha` gate.'
+};
+
+const OZMAT_LANGUAGE_DOCS = {
+  channel: 'Channel suffix: `.r` red, `.g` green, `.b` blue, `.a` alpha, `.l` luminance. Normalized to lowercase by `SplitChannel`; anything else stays part of the node id.',
+  unset: '`-` / `none` — a deliberately unset output gate (or unset baked map path). A gate left unset is skipped by `Evaluate`.',
+  cycle: 'Graph references are resolved after parsing and cycles are rejected as parse errors.'
+};
+
 module.exports = {
   ENTITY_TYPES,
   TOP_KEYS,
@@ -375,5 +484,15 @@ module.exports = {
   STAT_DOCS,
   HOOK_DOCS,
   OPCODE_DOCS,
-  CFG_KEY_DOCS
+  CFG_KEY_DOCS,
+  STAT_PREFIXES,
+  OZMAT_DIRECTIVES,
+  OZMAT_NODE_TYPES,
+  OZMAT_GATES,
+  OZMAT_CHANNELS,
+  OZMAT_DIRECTIVE_DOCS,
+  OZMAT_NODE_TYPE_DOCS,
+  OZMAT_GATE_DOCS,
+  OZMAT_CHANNEL_DOCS,
+  OZMAT_LANGUAGE_DOCS
 };

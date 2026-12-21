@@ -2,11 +2,11 @@
   "LightningScript entity": {
     "prefix": "entity",
     "body": [
-      "entity \"${1:Name}\" : ${2|weapon,armor,consumable,upgrade,pickup,projectile,skyzone,pawn,skill,spell,light,GameUI,game,campaign,sector,mission,objective,trigger,event|} {",
+      "entity \"${1:Name}\" : ${2|weapon,armor,consumable,upgrade,pickup,projectile,skyzone,pawn,Mesh.Static,Mesh.Skeletal,ParticleEmitter,WindZone,skill,GameUI,light,gametype,spell,game,campaign,sector,mission,objective,trigger,event|} {",
       "\t$0",
       "}"
     ],
-    "description": "Entity header — the name is a QUOTED string before the colon"
+    "description": "Entity header - the name is a QUOTED string before the colon"
   },
   "Weapon definition": {
     "prefix": "ozls-weapon",
@@ -31,6 +31,8 @@
       "\t\tviewmodel_offset = (${19:0.15}, ${20:-0.10}, ${21:0.67})",
       "\t\tviewmodel_rot = (0, 100, 0)",
       "\t\tviewmodel_scale = ${22:0.62}",
+      "\t\tviewmodel_fov = ${27:65}",
+      "\t\tviewmodel_depth = ${28:0.5}",
       "\t\tfire_sound = ${23:GameData/Audio/Sounds/Guns/machgf3b.wav}",
       "\t\tfire_volume = ${24:0.9}",
       "\t}",
@@ -53,18 +55,19 @@
       "\tfog_color = (${2:179}, ${3:179}, ${4:204})",
       "\tfog_density = ${5:0.005}",
       "\tambient_light = (${6:0.1}, ${7:0.1}, ${8:0.1})",
-      "\tmusic = ${9:GameData/Audio/Music/track}",
+      "\tskybox = \"${9:GameData/Tex/Global/Sky/sky_day.png}\"",
+      "\tmusic = ${10:GameData/Audio/Music/track}",
       "\tactions {",
       "\t\ton_enter {",
-      "\t\t\tsay \"${10:Entered the zone}\"",
+      "\t\t\tsay \"${11:Entered the zone}\"",
       "\t\t}",
       "\t\ton_exit {",
-      "\t\t\tsay \"${11:Left the zone}\"",
+      "\t\t\tsay \"${12:Left the zone}\"",
       "\t\t}",
       "\t}",
       "}"
     ],
-    "description": "Sky zone def — keyed by a zone's `name=` in World.ozone"
+    "description": "Sky zone def - keyed by a zone's `name=` in World.ozone"
   },
   "Pawn hook carrier": {
     "prefix": "ozls-pawn",
@@ -80,7 +83,7 @@
       "\t}",
       "}"
     ],
-    "description": "Pawn def hook carrier — stats live in GameData/Pawn/PawnDefs/*.cfg"
+    "description": "Pawn def hook carrier - stats live in GameData/Pawn/PawnDefs/*.cfg"
   },
   "Pickup definition": {
     "prefix": "ozls-pickup",
@@ -90,17 +93,54 @@
       "\tstats {",
       "\t\titem_id = ${3:1}",
       "\t\tpickup_category = ${4:health}",
-      "\t\trespawn_time = ${5:30}",
-      "\t\tmesh_scale = ${6:1}",
+      "\t\tpreview_color = (${5:1.0}, ${6:0.0}, ${7:0.0})",
+      "\t\tvalue = ${8:25}",
+      "\t\trespawn_time = ${9:30}",
+      "\t\tmesh_scale = ${10:1}",
       "\t}",
       "\tactions {",
       "\t\ton_collect {",
-      "\t\t\theal ${7:25}",
+      "\t\t\theal ${11:25}",
       "\t\t}",
       "\t}",
       "}"
     ],
     "description": "Pickup def with collect hook"
+  },
+  "Consumable definition": {
+    "prefix": "ozls-consumable",
+    "body": [
+      "entity \"${1:Medkit}\" : consumable {",
+      "\ticon = \"${2:GameData/Tex/Global/Items/MedkitIcon.png}\"",
+      "\tstats {",
+      "\t\tvalue = ${3:50}",
+      "\t\tpickup_category = ${4:consumable}",
+      "\t}",
+      "\tactions {",
+      "\t\ton_use {",
+      "\t\t\theal ${3:50}",
+      "\t\t\tconsume",
+      "\t\t}",
+      "\t}",
+      "}"
+    ],
+    "description": "Consumable def with on_use/consume"
+  },
+  "Armor definition": {
+    "prefix": "ozls-armor",
+    "body": [
+      "entity \"${1:Armory1}\" : armor {",
+      "\tmesh = \"${2:GameData/Tex/Global/Models/Armory1.obj}\"",
+      "\ttexture = \"${3:GameData/Tex/Global/Models/Armory1Texture.png}\"",
+      "\ticon = \"${4:GameData/Tex/Global/Models/Armory1Icon.png}\"",
+      "\tstats {",
+      "\t\titem_id = ${5:201}",
+      "\t\tdefense = ${6:15}",
+      "\t\tequip_slot = \"${7|armor,helmet,legs,boots,accessory1,accessory2,jewelry1,jewelry2,weapon|}\"",
+      "\t}",
+      "}"
+    ],
+    "description": "Armor/equipment def with defense and equip_slot"
   },
   "Spell definition": {
     "prefix": "ozls-spell",
@@ -114,15 +154,39 @@
       "\t\tprojectile_speed = ${6:30}",
       "\t\tprojectile_lifetime = ${7:3}",
       "\t\tprojectile_count = ${8:1}",
+      "\t\telement = ${9:fire}",
+      "\t\tcast_sound = ${10:GameData/Audio/Sounds/Skills/fire.wav}",
       "\t}",
       "\tactions {",
       "\t\ton_cast {",
-      "\t\t\tplay_sound \"${9:GameData/Audio/Sounds/Skills/fire.wav}\"",
+      "\t\t\tplay_sound \"${11:GameData/Audio/Sounds/Skills/fire.wav}\"",
       "\t\t}",
       "\t}",
       "}"
     ],
     "description": "Spell def with a projectile stat block"
+  },
+  "Skill definition": {
+    "prefix": "ozls-skill",
+    "body": [
+      "entity \"${1:angelic_might}\" : skill {",
+      "\tstats {",
+      "\t\tcost = ${2:25}",
+      "\t\tcost_type = ${3|mana,psychic_energy|}",
+      "\t\ttier = ${4:1}",
+      "\t\tcol = ${5:0}",
+      "\t\trow = ${6:0}",
+      "\t\trequires = ${7:}",
+      "\t\tmax_health_bonus = ${8:25}",
+      "\t}",
+      "\tactions {",
+      "\t\ton_unlock {",
+      "\t\t\tmsg \"${9:Skill unlocked}\"",
+      "\t\t}",
+      "\t}",
+      "}"
+    ],
+    "description": "Skill-tree node with layout, prerequisite and unlock bonus"
   },
   "Light defaults layer": {
     "prefix": "ozls-light",
@@ -139,6 +203,65 @@
     ],
     "description": "Light defaults layer, resolved by a light's `name=` kwarg. intensity/radius/colour are line-owned."
   },
+  "GameUI definition": {
+    "prefix": "ozls-gameui",
+    "body": [
+      "entity \"${1:GameUI}\" : GameUI {",
+      "\ttexture = \"${2:GameData/Tex/Engine/ObjectBar_Redesigned_8_Slot.png}\"",
+      "\tstats {",
+      "\t\tslot_rects = \"${3:114,126,681,494}\"",
+      "\t\thud_width_pct = ${4:0.42}",
+      "\t\thud_bottom_margin = ${5:18}",
+      "\t\ticon_inset = ${6:64}",
+      "\t\tshow_slot_numbers = ${7:1}",
+      "\t\tshow_slot_name = ${8:1}",
+      "\t}",
+      "}"
+    ],
+    "description": "Declarative HUD/GameUI def (hotbar atlas and cell layout)"
+  },
+  "Game definition": {
+    "prefix": "ozls-game",
+    "body": [
+      "entity \"${1:Angels95}\" : game {",
+      "\tstats {",
+      "\t\tmodes = ${2:campaign,cooperative}",
+      "\t\tstart_sector = ${3:Sefirah_1_TerranPrime}",
+      "\t\tsave_enabled = ${4:1}",
+      "\t\tcoop_max_players = ${5:8}",
+      "\t\tcheckpoint_policy = ${6:mission}",
+      "\t}",
+      "}"
+    ],
+    "description": "Top-level game def (global)"
+  },
+  "Campaign definition": {
+    "prefix": "ozls-campaign",
+    "body": [
+      "entity \"${1:Angels95Campaign}\" : campaign {",
+      "\tstats {",
+      "\t\tgame = ${2:Angels95}",
+      "\t\tsectors = ${3:Sefirah_1_TerranPrime,Sefirah_2_HydrosisPrime}",
+      "\t}",
+      "}"
+    ],
+    "description": "Campaign def (global) listing sectors in order"
+  },
+  "Sector definition": {
+    "prefix": "ozls-sector",
+    "body": [
+      "entity \"${1:Sefirah_1_TerranPrime}\" : sector {",
+      "\tstats {",
+      "\t\tnumerology = ${2:1}",
+      "\t\ttheme = ${3:terran_prime}",
+      "\t\trole = ${4:frontier}",
+      "\t\tskybox = ${5:GameData/Tex/Global/Sky/sky_day.png}",
+      "\t\tmissions = ${6:Sektor_01_SilentPines,Sektor_02_MegacityGrid}",
+      "\t}",
+      "}"
+    ],
+    "description": "Sector def (global) listing missions"
+  },
   "Mission definition": {
     "prefix": "ozls-mission",
     "body": [
@@ -153,6 +276,9 @@
       "\tactions {",
       "\t\ton_start {",
       "\t\t\tmsg \"${7:Objective updated}\"",
+      "\t\t}",
+      "\t\ton_complete {",
+      "\t\t\tmsg \"${8:Mission complete}\"",
       "\t\t}",
       "\t}",
       "}"
@@ -170,7 +296,62 @@
       "\t}",
       "}"
     ],
-    "description": "Objective def — type/target/count are the consumed keys"
+    "description": "Objective def - type/target/count are the consumed keys"
+  },
+  "Trigger definition": {
+    "prefix": "ozls-trigger",
+    "body": [
+      "entity \"${1:Trigger_EnterVolume}\" : trigger {",
+      "\tstats {",
+      "\t\ttopic = ${2:trigger.enter}",
+      "\t\tonce = ${3:1}",
+      "\t\tteam = ${4:0}",
+      "\t}",
+      "\tactions {",
+      "\t\ton_enter {",
+      "\t\t\tmsg \"${5:You feel a shift in the signal...}\"",
+      "\t\t}",
+      "\t}",
+      "}"
+    ],
+    "description": "Trigger def referenced by an OZONE trigger volume"
+  },
+  "Event definition": {
+    "prefix": "ozls-event",
+    "body": [
+      "entity \"${1:Event_ShowMessage}\" : event {",
+      "\tactions {",
+      "\t\ton_emit {",
+      "\t\t\tmsg \"${2:The veil thins.}\"",
+      "\t\t}",
+      "\t}",
+      "}"
+    ],
+    "description": "Custom event def (actions only)"
+  },
+  "Player definition": {
+    "prefix": "ozls-player",
+    "body": [
+      "entity \"Player\" : upgrade {",
+      "\tmesh = \"${1:GameData/Pawn/Player/Plague_Arcanist.glb}\"",
+      "\tmesh_type = \"static\"",
+      "\tmovement_speed = ${2:1.4}",
+      "\tstats {",
+      "\t\tmodel_height = ${3:3.0}",
+      "\t\tstarting_weapon = ${4:pistol_01}",
+      "\t\thealth = 100",
+      "\t\tmax_health = 100",
+      "\t\tmana = 0",
+      "\t\tmax_mana = 100",
+      "\t\tpsychic_energy = 0",
+      "\t\tmax_psychic_energy = 100",
+      "\t\tlevel = 1",
+      "\t\txp = 0",
+      "\t\txp_to_next = 100",
+      "\t}",
+      "}"
+    ],
+    "description": "Player def (`: upgrade`) with starting weapon, player stats and sounds"
   },
   "Action hook": {
     "prefix": "hook",
@@ -179,7 +360,7 @@
       "\t$0",
       "}"
     ],
-    "description": "An action block. Valid hook names: on_fire, on_hit, on_reload, on_enter, on_exit, on_tick, on_death …"
+    "description": "An action block. Valid hook names: on_fire, on_hit, on_reload, on_enter, on_exit, on_tick, on_death, on_emit, ..."
   },
   "Stats block": {
     "prefix": "stats",
@@ -189,7 +370,78 @@
       "\t$0",
       "}"
     ],
-    "description": "stats { } — flat `key = value` assignments. No `vec3` prefix; write `colour = (r, g, b)`."
+    "description": "stats { } - flat `key = value` assignments. No `vec3` prefix; write `colour = (r, g, b)`."
+  },
+  "Viewmodel stats": {
+    "prefix": "stat-viewmodel",
+    "body": [
+      "viewmodel_mesh = ${1:GameData/Tex/Global/Gun/Model.glb}",
+      "viewmodel_texture = ${2:}",
+      "viewmodel_offset = (${3:0.30}, ${4:-0.24}, ${5:0.72})",
+      "viewmodel_rot = (0, ${6:110}, 0)",
+      "viewmodel_scale = ${7:1.0}",
+      "viewmodel_fov = ${8:65}",
+      "viewmodel_depth = ${9:0.5}",
+      "viewmodel_skeletal = ${10:1}",
+      "viewmodel_attachment = \"${11:magazine}\"",
+      "viewmodel_attachment_mesh = ${12:1}",
+      "viewmodel_attachment_offset = (${13:0}, ${14:0}, ${15:0})",
+      "viewmodel_attachment_scale = ${16:1}",
+      "viewmodel_anim_fps = ${17:30}"
+    ],
+    "description": "First-person view-model stat block (including fov/depth/attachment)"
+  },
+  "Projectile stats": {
+    "prefix": "stat-projectile",
+    "body": [
+      "projectile_speed = ${1:55.0}",
+      "projectile_lifetime = ${2:2.0}",
+      "projectile_count = ${3:1}",
+      "projectile_submesh = ${4:2}",
+      "projectile_scale = ${5:9.0}",
+      "projectile_mesh = ${6:GameData/Tex/Global/Gun/Projectiles/FbxFile/Projectiles.glb}",
+      "projectile_texture = ${7:}",
+      "projectile_color = (${8:1.0}, ${9:0.85}, ${10:0.35})",
+      "projectile_yaw = ${11:0}"
+    ],
+    "description": "Projectile visual/travel stat block"
+  },
+  "Skill tree stats": {
+    "prefix": "stat-skill",
+    "body": [
+      "cost = ${1:25}",
+      "cost_type = ${2|mana,psychic_energy|}",
+      "tier = ${3:1}",
+      "col = ${4:0}",
+      "row = ${5:0}",
+      "requires = ${6:}",
+      "max_health_bonus = ${7:25}",
+      "max_mana_bonus = ${8:0}",
+      "max_psychic_energy_bonus = ${9:0}",
+      "move_speed_bonus = ${10:0}"
+    ],
+    "description": "Skill-tree layout/cost/bonus stats"
+  },
+  "HUD stats": {
+    "prefix": "stat-hud",
+    "body": [
+      "slot_rects = \"${1:114,126,681,494}\"",
+      "hud_width_pct = ${2:0.42}",
+      "hud_bottom_margin = ${3:18}",
+      "icon_inset = ${4:64}",
+      "show_slot_numbers = ${5:1}",
+      "show_slot_name = ${6:1}"
+    ],
+    "description": "GameUI hotbar stats"
+  },
+  "Sound stats": {
+    "prefix": "stat-sound",
+    "body": [
+      "${1:fire}_sound = ${2:GameData/Audio/Sounds/Guns/machgf3b.wav}",
+      "${1:fire}_volume = ${3:1.0}",
+      "${1:fire}_pitch = ${4:1.0}"
+    ],
+    "description": "Sound/volume/pitch stat trio (replace the prefix: fire_/swing_/hit_/reload_/equip_/cast_)"
   },
   "If block": {
     "prefix": "if",
@@ -212,7 +464,7 @@
     "body": [
       "objective ${1:id} ${2|+=,-=,=|} ${3:1}"
     ],
-    "description": "objective <id> <op> <value> — `+=` is the default"
+    "description": "objective <id> <op> <value> - `+=` is the default"
   },
   "Area damage": {
     "prefix": "area-damage",

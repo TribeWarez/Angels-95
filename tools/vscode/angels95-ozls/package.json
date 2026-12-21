@@ -1,8 +1,8 @@
 {
   "name": "angels95-ozls",
-  "displayName": "Angels95 LightningScript & Pawn Defs",
-  "description": "LightningScript (.ozls) and pawn definition (.cfg) support for Angels95 / OmegaTech: syntax highlighting, Outline/Symbols tree and a structure tree view.",
-  "version": "1.0.0",
+  "displayName": "Angels95 LightningScript, Pawn Defs & Materials",
+  "description": "LightningScript (.ozls), pawn definition (.cfg) and material graph (.ozmat) support for Angels95 / OmegaTech: syntax highlighting, Outline/Symbols tree and a structure tree view.",
+  "version": "1.1.0",
   "publisher": "TribeWarez",
   "license": "MIT",
   "engines": {
@@ -16,16 +16,19 @@
   ],
   "keywords": [
     "ozls",
+    "ozmat",
     "lightningscript",
     "angels95",
     "omegatech",
     "pawn",
     "entity",
+    "material",
     "outline"
   ],
   "activationEvents": [
     "onLanguage:ozls",
     "onLanguage:ozpawn",
+    "onLanguage:ozmat",
     "onView:angels95OzdStructure"
   ],
   "main": "./src/extension.js",
@@ -53,6 +56,18 @@
           "**/Pawn/Player/characters.cfg"
         ],
         "configuration": "./pawn-language-configuration.json"
+      },
+      {
+        "id": "ozmat",
+        "aliases": [
+          "Material Graph",
+          "OZMAT",
+          "ozmat"
+        ],
+        "extensions": [
+          ".ozmat"
+        ],
+        "configuration": "./ozmat-language-configuration.json"
       }
     ],
     "grammars": [
@@ -65,6 +80,11 @@
         "language": "ozpawn",
         "scopeName": "source.ozpawn",
         "path": "./syntaxes/ozpawn.tmLanguage.json"
+      },
+      {
+        "language": "ozmat",
+        "scopeName": "source.ozmat",
+        "path": "./syntaxes/ozmat.tmLanguage.json"
       }
     ],
     "snippets": [
@@ -75,14 +95,18 @@
       {
         "language": "ozpawn",
         "path": "./snippets/ozpawn.json"
+      },
+      {
+        "language": "ozmat",
+        "path": "./snippets/ozmat.json"
       }
     ],
     "views": {
       "explorer": [
         {
           "id": "angels95OzdStructure",
-          "name": "LightningScript",
-          "when": "editorLangId == ozls || editorLangId == ozpawn"
+          "name": "Angels95 Defs & Materials",
+          "when": "editorLangId == ozls || editorLangId == ozpawn || editorLangId == ozmat"
         }
       ]
     },

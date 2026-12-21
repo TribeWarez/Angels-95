@@ -88,6 +88,84 @@ function buildOzlsSymbols(model, document) {
   return [root];
 }
 
+/* --------------------------------------------------------------------- .ozmat */
+
+function ozmatNodeDetail(n) {
+  switch (n.type) {
+    case 'texture': return `texture "${n.path || ''}"`;
+    case 'constant': return `constant ${(n.color || [1, 1, 1, 1]).join(' ')}`;
+    case 'multiply': return `multiply ${n.a || ''} ${n.b || ''}`;
+    case 'normal': return `normal ${n.source || ''} ${n.strength === undefined ? 1 : n.strength}`;
+    default: return String(n.type || '?');
+  }
+}
+
+function ozmatChannelSuffix(ch) {
+  return ch ? `.${ch}` : '';
+}
+
+function buildOzmatSymbols(model, document) {
+  const lastLine = Math.max(0, document.lineCount - 1);
+  const children = [];
+  const materialLine = model.material ? model.material.line : (model.headerLine === null ? 0 : model.headerLine);
+
+  const addGroup = (name, items, kind) => {
+    if (!items.length) return;
+    const start = Math.min(...items.map((it) => it.range.start.line));
+    const end = Math.max(...items.map((it) => it.range.end.line));
+    const group = symbol(name, `${items.length}`, kind || vscode.SymbolKind.Object, start, items, end);
+    children.push(group);
+  };
+
+  if (model.nodes.length) {
+    addGroup('Nodes', model.nodes.map((n) =>
+      symbol(n.id, truncate(ozmatNodeDetail(n), 70), vscode.SymbolKind.Field, n.line)));
+  }
+
+  if (model.outputLines.length) {
+    addGroup('Outputs', model.outputLines.map((o) => {
+      const target = o.unset ? '(unset)' : `${o.source}${ozmatChannelSuffix(o.channel)}`;
+      return symbol(o.gate, truncate(target, 70), vscode.SymbolKind.Field, o.line);
+    }));
+  }
+
+  const bakeItems = [];
+  if (model.bake && model.bake.line !== null) {
+    bakeItems.push(symbol(`bake ${model.bake.width}x${model.bake.height}`, 'bake size',
+      vscode.SymbolKind.Constant, model.bake.line));
+  }
+  if (model.hash) {
+    bakeItems.push(symbol('hash', truncate(model.hash, 40), vscode.SymbolKind.Constant,
+      model.hashLine === null ? materialLine : model.hashLine));
+  }
+  if (model.baked && model.baked.line !== null) {
+    const b = model.baked;
+    const detail = [b.diffuse || '-', b.normal || '-', b.emissive || '-'].join(' | ');
+    bakeItems.push(symbol('baked', truncate(detail, 70), vscode.SymbolKind.Field, b.line));
+  }
+  if (bakeItems.length) addGroup('Bake', bakeItems);
+
+  if (model.problems.length) {
+    const items = model.problems.map((p) =>
+      symbol(truncate(p.message, 100), p.severity, vscode.SymbolKind.Event, p.line));
+    const start = Math.min(...items.map((it) => it.range.start.line));
+    const end = Math.max(...items.map((it) => it.range.end.line));
+    children.push(symbol('Problems', `${items.length}`, vscode.SymbolKind.Object, start, items, end));
+  }
+
+  const rootName = model.material ? `"${model.material.name}"` : '(unnamed material)';
+  const rootDetail = `ozmat ${model.version}`;
+  const root = new vscode.DocumentSymbol(
+    rootName,
+    rootDetail,
+    vscode.SymbolKind.Class,
+    new vscode.Range(0, 0, lastLine, 0),
+    rangeFor(materialLine)
+  );
+  if (children.length) root.children = children;
+  return [root];
+}
+
 /* ---------------------------------------------------------------------- .cfg */
 
 function buildPawnSymbols(model) {
@@ -115,7 +193,9 @@ function buildPawnSymbols(model) {
 
 function buildSymbols(model, document) {
   if (!model) return [];
-  return model.kind === 'ozpawn' ? buildPawnSymbols(model) : buildOzlsSymbols(model, document);
+  if (model.kind === 'ozpawn') return buildPawnSymbols(model);
+  if (model.kind === 'ozmat') return buildOzmatSymbols(model, document);
+  return buildOzlsSymbols(model, document);
 }
 
 module.exports = { buildSymbols };

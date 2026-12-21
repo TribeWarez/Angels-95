@@ -5,6 +5,7 @@ const { getModel } = require('./cache');
 const D = require('./data');
 
 const WORD_RE = /[$@A-Za-z_][$\w.]*/;
+const OZMAT_WORD_RE = /[A-Za-z_][A-Za-z0-9_.-]*/;
 
 function hoverResult(blocks, range) {
   const text = blocks.filter(Boolean).join('\n\n');
@@ -12,8 +13,8 @@ function hoverResult(blocks, range) {
   return new vscode.Hover(new vscode.MarkdownString(text), range);
 }
 
-function wordAt(document, position) {
-  const range = document.getWordRangeAtPosition(position, WORD_RE);
+function wordAt(document, position, pattern) {
+  const range = document.getWordRangeAtPosition(position, pattern || WORD_RE);
   if (!range) return null;
   return { word: document.getText(range), range };
 }
@@ -88,7 +89,17 @@ function ozlsHover(document, position, hit) {
   // A stat key.
   const stat = model.stats && model.stats.entries.find((e) => e.line === position.line);
   if (stat && word === stat.key) {
-    blocks.push(`**${stat.key}** — ${D.STAT_DOCS[stat.key] || 'The parser accepts any stat key; this one has no editor schema entry.'}`);
+    const exact = D.STAT_DOCS[stat.key];
+    if (exact) {
+      blocks.push(`**${stat.key}** — ${exact}`);
+    } else {
+      const prefix = Object.keys(D.STAT_PREFIXES).find((p) => stat.key.startsWith(p));
+      if (prefix) {
+        blocks.push(`**${stat.key}** — no exact schema entry; prefix \`${prefix}\`: ${D.STAT_PREFIXES[prefix]}`);
+      } else {
+        blocks.push(`**${stat.key}** — The parser accepts any stat key; this one has no editor schema entry.`);
+      }
+    }
     blocks.push(`Value: \`${stat.value || '(empty → float 0)'}\`  (${stat.valueKind})`);
   }
 
@@ -151,12 +162,130 @@ function ozlsHover(document, position, hit) {
   return blocks.length ? hoverResult(blocks, hit.range) : null;
 }
 
+/* --------------------------------------------------------------------- .ozmat */
+
+const OZMAT_CHANNEL_NAMES = {
+  r: 'red', g: 'green', b: 'blue', a: 'alpha', l: 'luminance'
+};
+
+function ozmatChannelDoc(ch) {
+  const name = OZMAT_CHANNEL_NAMES[ch] || '?';
+  return '**' + ch + '** — ' + name + ' channel selector. An `output` source `node.' +
+    ch + '` extracts that channel (`.l` = luminance; anything else stays part of the node id).';
+}
+
+function insideOzmatQuote(line, character) {
+  let open = -1;
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] !== '"') continue;
+    if (open < 0) open = i;
+    else {
+      if (character >= open && character <= i) return true;
+      open = -1;
+    }
+  }
+  return open >= 0 && character >= open;
+}
+
+function ozmatHover(document, position, hit, model) {
+  const lineText = document.lineAt(position.line).text;
+  const trimmed = lineText.trim();
+  if (!trimmed || /^(\/\/|;|#)/.test(trimmed)) return null;
+
+  const word = hit.word;
+  const blocks = [];
+  const first = /^([A-Za-z_][A-Za-z0-9_]*)/.exec(trimmed);
+  const directive = first ? first[1] : '';
+  const node = model.nodes.find((n) => n.line === position.line);
+  const outLine = model.outputLines.find((o) => o.line === position.line);
+  const inQuote = insideOzmatQuote(lineText, position.character);
+
+  if (directive && word === directive && D.OZMAT_DIRECTIVE_DOCS[directive]) {
+    blocks.push(D.OZMAT_DIRECTIVE_DOCS[directive]);
+  }
+
+  if (inQuote) {
+    if (directive === 'material' && model.material) {
+      blocks.push(`**"${model.material.name}"** — graph name. Bound from OZONE via \`material=<Name>\`, \`surfMaterial=<Name>\` or \`face<name>_material=<Name>\`.`);
+    } else if (node && node.type === 'texture') {
+      blocks.push(`**Texture path** — ${D.OZMAT_NODE_TYPE_DOCS.texture}`);
+      blocks.push(`Current value: \`${node.path || ''}\``);
+    } else if (model.baked && model.baked.line === position.line) {
+      blocks.push('**Baked map path** — written by the editor bake. `-` leaves the map unset. `GameData/`-rooted paths resolve verbatim; a relative path resolves beside the `.ozmat`.');
+    } else {
+      blocks.push('**Quoted token** — double quotes keep spaces in asset names. There are no escapes; the token ends at the next `"`.');
+    }
+  }
+
+  if (node) {
+    if (word === node.id) {
+      blocks.push(`**node \`${node.id}\`** — ${node.type} node defined on line ${node.line + 1}.`);
+    } else if (word === node.type && D.OZMAT_NODE_TYPE_DOCS[node.type]) {
+      blocks.push(D.OZMAT_NODE_TYPE_DOCS[node.type]);
+    } else if (node.unknown && word === node.type) {
+      blocks.push(`**${node.type}** — unknown node type. Valid types: texture, constant, multiply, normal.`);
+    } else if (node.type === 'normal' && word === 'strength') {
+      blocks.push('Normal `strength` — height scale (default 1.0; <= 0 falls back to 1.0).');
+    }
+  }
+
+  if (outLine) {
+    if (word === outLine.gate && D.OZMAT_GATE_DOCS[outLine.gate]) {
+      blocks.push(D.OZMAT_GATE_DOCS[outLine.gate]);
+    }
+    const channelWord = outLine.channel ? `${outLine.source}.${outLine.channel}` : '';
+    if (outLine.channel && (word === channelWord || word.endsWith(`.${outLine.channel}`))) {
+      blocks.push(ozmatChannelDoc(outLine.channel));
+    }
+    if (!outLine.unset && (word === outLine.source || word === channelWord)) {
+      const target = model.nodes.find((n) => n.id === outLine.source);
+      if (target) {
+        blocks.push(`**node \`${target.id}\`** — ${D.OZMAT_NODE_TYPE_DOCS[target.type] || target.type}`);
+      }
+    }
+  }
+
+  if (word === 'none') {
+    blocks.push(D.OZMAT_LANGUAGE_DOCS.unset);
+  }
+  if (word.endsWith('.a') || word.endsWith('.r') || word.endsWith('.g') ||
+      word.endsWith('.b') || word.endsWith('.l')) {
+    const ch = word[word.length - 1];
+    if (D.OZMAT_CHANNELS.has(ch)) blocks.push(ozmatChannelDoc(ch));
+  }
+
+  // A bare `-` is not a word for getWordRangeAtPosition; inspect the character.
+  if (!blocks.length && lineText[position.character] === '-') {
+    const before = position.character > 0 ? lineText[position.character - 1] : ' ';
+    const after = position.character + 1 < lineText.length ? lineText[position.character + 1] : ' ';
+    if (/\s/.test(before) && (/\s/.test(after) || after === undefined)) {
+      blocks.push(D.OZMAT_LANGUAGE_DOCS.unset);
+    }
+  }
+
+  // Reference to another node's id anywhere in the file.
+  if (!blocks.length) {
+    const ref = model.nodes.find((n) => n.id === word && n.line !== position.line);
+    if (ref) {
+      blocks.push(`**node \`${ref.id}\`** — referenced node (${ref.type}, defined on line ${ref.line + 1}).`);
+    } else if (D.OZMAT_NODE_TYPE_DOCS[word]) {
+      blocks.push(D.OZMAT_NODE_TYPE_DOCS[word]);
+    } else if (D.OZMAT_GATE_DOCS[word]) {
+      blocks.push(D.OZMAT_GATE_DOCS[word]);
+    } else if (D.OZMAT_DIRECTIVE_DOCS[word]) {
+      blocks.push(D.OZMAT_DIRECTIVE_DOCS[word]);
+    }
+  }
+
+  return blocks.length ? hoverResult(blocks, hit.range) : null;
+}
+
 function provideHover(document, position) {
-  const hit = wordAt(document, position);
+  const hit = wordAt(document, position, document.languageId === 'ozmat' ? OZMAT_WORD_RE : WORD_RE);
   if (!hit) return null;
-  return document.languageId === 'ozpawn'
-    ? pawnHover(document, position, hit)
-    : ozlsHover(document, position, hit);
+  if (document.languageId === 'ozpawn') return pawnHover(document, position, hit);
+  if (document.languageId === 'ozmat') return ozmatHover(document, position, hit, getModel(document));
+  return ozlsHover(document, position, hit);
 }
 
 function provideCodeLenses(document) {
@@ -173,6 +302,30 @@ function provideCodeLenses(document) {
       command: 'angels95Ozd.reveal',
       arguments: [document.uri, name.line]
     })];
+  }
+
+  if (model.kind === 'ozmat') {
+    const uri = document.uri;
+    const out = [];
+    const add = (line, title, targetLine, tooltip) => {
+      out.push(new vscode.CodeLens(new vscode.Range(line, 0, line, 0), {
+        title,
+        tooltip,
+        command: 'angels95Ozd.reveal',
+        arguments: [uri, targetLine === undefined ? line : targetLine]
+      }));
+    };
+    const anchor = model.material ? model.material.line : (model.headerLine === null ? 0 : model.headerLine);
+    add(anchor, plural(model.nodes.length, 'node'), anchor, 'Reveal the material graph');
+    if (model.outputLines.length) {
+      add(model.outputLines[0].line, plural(model.outputLines.length, 'output'), model.outputLines[0].line,
+        'Reveal the output gates');
+    }
+    if (model.bake && model.bake.line !== null) {
+      add(model.bake.line, `${model.bake.width}x${model.bake.height} bake`, model.bake.line,
+        'Reveal the bake size');
+    }
+    return out;
   }
 
   if (!model.entity) return [];

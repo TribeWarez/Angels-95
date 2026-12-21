@@ -1,0 +1,323 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vscode-json-schemas/main/schemas/textmate-grammar.json",
+  "name": "OZMAT Material Graph",
+  "scopeName": "source.ozmat",
+  "fileTypes": [
+    "ozmat"
+  ],
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#header"
+    },
+    {
+      "include": "#directive-material"
+    },
+    {
+      "include": "#directive-node-texture"
+    },
+    {
+      "include": "#directive-node-constant"
+    },
+    {
+      "include": "#directive-node-multiply"
+    },
+    {
+      "include": "#directive-node-normal"
+    },
+    {
+      "include": "#directive-node-unknown-type"
+    },
+    {
+      "include": "#directive-node-malformed"
+    },
+    {
+      "include": "#directive-output"
+    },
+    {
+      "include": "#directive-bake"
+    },
+    {
+      "include": "#directive-pos"
+    },
+    {
+      "include": "#directive-hash"
+    },
+    {
+      "include": "#directive-baked"
+    },
+    {
+      "include": "#directive-unknown"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#channel"
+    },
+    {
+      "include": "#unset"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#node-references"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "comment": "Only a //, ; or # at the first non-space character is a whole-line comment. Trailing // after whitespace is stripped before tokenizing (even inside quotes).",
+          "match": "^\\s*(//|;|#).*$",
+          "name": "comment.line.material.ozmat"
+        },
+        {
+          "match": "(\\s)(//.*)$",
+          "captures": {
+            "1": {
+              "name": "meta.whitespace.comment.leading.ozmat"
+            },
+            "2": {
+              "name": "comment.line.material.ozmat"
+            }
+          }
+        }
+      ]
+    },
+    "header": {
+      "comment": "ozmat <version> must be the first non-comment line; version is an integer >= 1.",
+      "match": "^(\\s*)(ozmat)(\\s+)(-?\\d+)?\\b",
+      "captures": {
+        "2": {
+          "name": "keyword.other.header.ozmat"
+        },
+        "4": {
+          "name": "constant.numeric.version.ozmat"
+        }
+      }
+    },
+    "directive-material": {
+      "match": "^(\\s*)(material)\\b(?:\\s+(\"[^\"]*\"|\\S+))?",
+      "captures": {
+        "2": {
+          "name": "keyword.other.directive.ozmat"
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#strings"
+            }
+          ]
+        }
+      }
+    },
+    "directive-node-texture": {
+      "match": "^(\\s*)(node)(\\s+)([A-Za-z_][A-Za-z0-9_.-]*)(\\s+)(texture)\\b(?:\\s+(\"[^\"]*\"|\\S*))?",
+      "captures": {
+        "2": {
+          "name": "keyword.other.directive.ozmat"
+        },
+        "4": {
+          "name": "entity.name.function.node-id.ozmat"
+        },
+        "6": {
+          "name": "support.class.node-type.ozmat"
+        },
+        "7": {
+          "patterns": [
+            {
+              "include": "#strings"
+            }
+          ]
+        }
+      }
+    },
+    "directive-node-constant": {
+      "match": "^(\\s*)(node)(\\s+)([A-Za-z_][A-Za-z0-9_.-]*)(\\s+)(constant)\\b((?:\\s+\\S+){0,4})",
+      "captures": {
+        "2": {
+          "name": "keyword.other.directive.ozmat"
+        },
+        "4": {
+          "name": "entity.name.function.node-id.ozmat"
+        },
+        "6": {
+          "name": "support.class.node-type.ozmat"
+        },
+        "7": {
+          "patterns": [
+            {
+              "include": "#numbers"
+            }
+          ]
+        }
+      }
+    },
+    "directive-node-multiply": {
+      "match": "^(\\s*)(node)(\\s+)([A-Za-z_][A-Za-z0-9_.-]*)(\\s+)(multiply)\\b(?:\\s+([A-Za-z_][A-Za-z0-9_.-]*))?(?:\\s+([A-Za-z_][A-Za-z0-9_.-]*))?",
+      "captures": {
+        "2": {
+          "name": "keyword.other.directive.ozmat"
+        },
+        "4": {
+          "name": "entity.name.function.node-id.ozmat"
+        },
+        "6": {
+          "name": "support.class.node-type.ozmat"
+        },
+        "7": {
+          "name": "variable.other.node-ref.ozmat"
+        },
+        "8": {
+          "name": "variable.other.node-ref.ozmat"
+        }
+      }
+    },
+    "directive-node-normal": {
+      "match": "^(\\s*)(node)(\\s+)([A-Za-z_][A-Za-z0-9_.-]*)(\\s+)(normal)\\b(?:\\s+([A-Za-z_][A-Za-z0-9_.-]*))?(?:\\s+(-?\\d+(?:\\.\\d+)?))?",
+      "captures": {
+        "2": {
+          "name": "keyword.other.directive.ozmat"
+        },
+        "4": {
+          "name": "entity.name.function.node-id.ozmat"
+        },
+        "6": {
+          "name": "support.class.node-type.ozmat"
+        },
+        "7": {
+          "name": "variable.other.node-ref.ozmat"
+        },
+        "8": {
+          "name": "constant.numeric.strength.ozmat"
+        }
+      }
+    },
+    "directive-node-unknown-type": {
+      "comment": "Any other node type is a parse error: unknown node type.",
+      "match": "^(\\s*)(node)(\\s+)([A-Za-z_][A-Za-z0-9_.-]*)(\\s+)([A-Za-z_][A-Za-z0-9_]*)\\b",
+      "captures": {
+        "2": {
+          "name": "keyword.other.directive.ozmat"
+        },
+        "4": {
+          "name": "entity.name.function.node-id.ozmat"
+        },
+        "6": {
+          "name": "invalid.illegal.node-type.ozmat"
+        }
+      }
+    },
+    "directive-node-malformed": {
+      "match": "^(\\s*)(node)\\b",
+      "captures": {
+        "2": {
+          "name": "keyword.other.directive.ozmat"
+        }
+      }
+    },
+    "directive-output": {
+      "match": "^(\\s*)(output)(\\s+)(diffuse|alpha|normal|emissive)\\b|^(\\s*)(output)\\b(?:\\s+(\\S+))?",
+      "captures": {
+        "2": {
+          "name": "keyword.other.directive.ozmat"
+        },
+        "4": {
+          "name": "support.constant.gate.ozmat"
+        },
+        "6": {
+          "name": "keyword.other.directive.ozmat"
+        },
+        "7": {
+          "name": "invalid.illegal.gate.ozmat"
+        }
+      }
+    },
+    "directive-bake": {
+      "match": "^(\\s*)(bake)\\b(?:\\s+(-?\\d+))?(?:\\s+(-?\\d+))?",
+      "captures": {
+        "2": {
+          "name": "keyword.other.directive.ozmat"
+        },
+        "3": {
+          "name": "constant.numeric.bake-size.ozmat"
+        },
+        "4": {
+          "name": "constant.numeric.bake-size.ozmat"
+        }
+      }
+    },
+    "directive-pos": {
+      "match": "^(\\s*)(pos)\\b(?:\\s+([A-Za-z_][A-Za-z0-9_.-]*))?(?:\\s+(-?\\d+))?(?:\\s+(-?\\d+))?",
+      "captures": {
+        "2": {
+          "name": "keyword.other.directive.ozmat"
+        },
+        "3": {
+          "name": "variable.other.node-ref.ozmat"
+        },
+        "4": {
+          "name": "constant.numeric.pos.ozmat"
+        },
+        "5": {
+          "name": "constant.numeric.pos.ozmat"
+        }
+      }
+    },
+    "directive-hash": {
+      "match": "^(\\s*)(hash)\\b(?:\\s+([0-9A-Fa-f]+))?",
+      "captures": {
+        "2": {
+          "name": "keyword.other.directive.ozmat"
+        },
+        "3": {
+          "name": "constant.numeric.hex.ozmat"
+        }
+      }
+    },
+    "directive-baked": {
+      "match": "^(\\s*)(baked)\\b",
+      "captures": {
+        "2": {
+          "name": "keyword.other.directive.ozmat"
+        }
+      }
+    },
+    "directive-unknown": {
+      "comment": "OzMaterial::Parse rejects any unknown directive.",
+      "match": "^(\\s*)([A-Za-z_][A-Za-z0-9_]*)\\b",
+      "captures": {
+        "2": {
+          "name": "invalid.illegal.directive.ozmat"
+        }
+      }
+    },
+    "strings": {
+      "comment": "Double-quoted tokens keep spaces; there are no escape sequences.",
+      "match": "\"[^\"]*\"",
+      "name": "string.quoted.double.ozmat"
+    },
+    "channel": {
+      "comment": "Output source channel selector: node.r / .g / .b / .a / .l (case-insensitive in SplitChannel).",
+      "match": "\\.[rgbalRGBAL]\\b",
+      "name": "constant.language.channel.ozmat"
+    },
+    "unset": {
+      "comment": "output <gate> - / none leaves a gate unset; baked accepts - for an unset map.",
+      "match": "(?<!\\S)-(?=\\s|$)|\\bnone\\b",
+      "name": "constant.language.unset.ozmat"
+    },
+    "numbers": {
+      "match": "(?<![\\w.])-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?",
+      "name": "constant.numeric.ozmat"
+    },
+    "node-references": {
+      "match": "\\b[A-Za-z_][A-Za-z0-9_.-]*\\b",
+      "name": "variable.other.node-ref.ozmat"
+    }
+  }
+}

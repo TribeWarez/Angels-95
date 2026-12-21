@@ -7,7 +7,7 @@ const { collect } = require('./diagnostics');
 const { StructureProvider } = require('./tree');
 const { provideHover, provideCodeLenses } = require('./assist');
 
-const LANGS = ['ozls', 'ozpawn'];
+const LANGS = ['ozls', 'ozpawn', 'ozmat'];
 const VALIDATE_DELAY = 150;
 
 let diagnostics;
@@ -82,12 +82,25 @@ function activate(context) {
       },
       { label: 'Pawn Def' }
     ),
+    vscode.languages.registerDocumentSymbolProvider(
+      { language: 'ozmat' },
+      {
+        provideDocumentSymbols(document) {
+          return buildSymbols(getModel(document), document);
+        }
+      },
+      { label: 'Material Graph' }
+    ),
     vscode.languages.registerHoverProvider(
       { language: 'ozls' },
       { provideHover }
     ),
     vscode.languages.registerHoverProvider(
       { language: 'ozpawn' },
+      { provideHover }
+    ),
+    vscode.languages.registerHoverProvider(
+      { language: 'ozmat' },
       { provideHover }
     ),
     vscode.languages.registerCodeLensProvider(
@@ -96,6 +109,10 @@ function activate(context) {
     ),
     vscode.languages.registerCodeLensProvider(
       { language: 'ozpawn' },
+      { provideCodeLenses }
+    ),
+    vscode.languages.registerCodeLensProvider(
+      { language: 'ozmat' },
       { provideCodeLenses }
     )
   );
@@ -114,9 +131,11 @@ function activate(context) {
 
   const watcher = vscode.workspace.createFileSystemWatcher('**/*.ozls');
   const pawnWatcher = vscode.workspace.createFileSystemWatcher('**/PawnDefs/*.cfg');
+  const materialWatcher = vscode.workspace.createFileSystemWatcher('**/*.ozmat');
   context.subscriptions.push(
     watcher,
     pawnWatcher,
+    materialWatcher,
     watcher.onDidCreate(() => {
       provider.invalidateWorkspaceIndex();
       provider.refresh();
@@ -138,6 +157,18 @@ function activate(context) {
       provider.refresh();
     }),
     pawnWatcher.onDidChange(() => {
+      provider.invalidateWorkspaceIndex();
+      provider.refresh();
+    }),
+    materialWatcher.onDidCreate(() => {
+      provider.invalidateWorkspaceIndex();
+      provider.refresh();
+    }),
+    materialWatcher.onDidDelete(() => {
+      provider.invalidateWorkspaceIndex();
+      provider.refresh();
+    }),
+    materialWatcher.onDidChange(() => {
       provider.invalidateWorkspaceIndex();
       provider.refresh();
     })

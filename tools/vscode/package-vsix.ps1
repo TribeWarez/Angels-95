@@ -78,7 +78,7 @@ function New-Vsix {
     <Identity Language="en-US" Id="$($pkg.name)" Version="$($pkg.version)" Publisher="$($pkg.publisher)" />
     <DisplayName>$display</DisplayName>
     <Description xml:space="preserve">$desc</Description>
-    <Tags>angels95,omegatech,ozone,ozls,lightningscript,syntax</Tags>
+    <Tags>angels95,omegatech,ozone,ozls,ozmat,lightningscript,material,syntax</Tags>
     <Categories>Programming Languages</Categories>
     <GalleryFlags>Public</GalleryFlags>
     <Properties>
