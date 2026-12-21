@@ -1,0 +1,28 @@
+// Moonlit_Hill - world sky zone (name=moonlit_hill_sky in World.ozone).
+// The entity name must match the OZONE zone's name= exactly: the registry scopes world defs by
+// name and zone.enter is dispatched on that key.
+//
+// NIGHT, violet. Mirrored in World.ozone: the moon directional (0.42, cool blue), the cold
+// fill (0.11) and the sky texture in `levelinfo`. Fog is a deep indigo haze at 0.0038 (about 17%
+// at 50 units, 32% at 100) so the pine ridge dissolves into the cloud bank; ambient is a dim
+// blue-violet so the grass reads as moonlit rather than lit. Keep ambient below ~0.15: higher and the
+// meadow washes out into a pale dusk.
+entity "moonlit_hill_sky" : skyzone {
+    fog_color = (0.055, 0.055, 0.15)
+    fog_density = 0.0038
+    ambient_light = (0.095, 0.105, 0.23)
+    skybox = "GameData/Worlds/Moonlit_Hill/oztex/sky_moonlit_clouds.png"
+    actions {
+        on_enter {
+            set_fog 0.055 0.055 0.15 0.0038
+            set_ambient 0.095 0.105 0.23
+            set_skybox "GameData/Worlds/Moonlit_Hill/oztex/sky_moonlit_clouds.png"
+            say "Moonlit Hill - something stands watch on the summit"
+        }
+        on_exit {
+            restore_fog
+            restore_skybox
+            say "You leave the hill behind"
+        }
+    }
+}

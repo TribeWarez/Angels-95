@@ -90,6 +90,7 @@ struct WorldEntry {
 // ---------------------------------------------------------------------------
 struct TitleMenuTextures {
     Texture2D titleBg{0};
+    Texture2D titleArt{0};   // optional full-screen key art (Title_Moonlit.png); drawn cover-fit when present
     Texture2D heading{0};
     Texture2D fTL{0}, fT{0}, fTR{0};
     Texture2D fL{0}, fArea{0}, fR{0};
@@ -103,6 +104,8 @@ struct TitleMenuTextures {
         if (loaded) return;
         auto t = [](const char* p) { return LoadTextureWithFallback(p); };
         titleBg  = t("GameData/Tex/Title/Title.png");
+        titleArt = t("GameData/Tex/Title/Title_Moonlit.png");
+        if (titleArt.id) SetTextureFilter(titleArt, TEXTURE_FILTER_BILINEAR);
         heading  = t("GameData/Tex/Title/menu_heading.png");
         fTL = t("GameData/Tex/Menu/BlueMenuTL.png");
         fT  = t("GameData/Tex/Menu/BlueMenuT.png");
@@ -128,7 +131,7 @@ struct TitleMenuTextures {
     void Unload() {
         if (!loaded) return;
         auto u = [](Texture2D& t) { if (t.id) UnloadTexture(t); t = Texture2D{0}; };
-        u(titleBg); u(heading); u(fTL); u(fT); u(fTR); u(fL); u(fArea); u(fR); u(fBL); u(fB); u(fBR);
+        u(titleBg); u(titleArt); u(heading); u(fTL); u(fT); u(fTR); u(fL); u(fArea); u(fR); u(fBL); u(fB); u(fBR);
         u(barL); u(barTile); u(barWin); u(barMax);
         u(menuLine); u(clientArea); u(btnNormal); u(btnHover); u(btnClicked);
         loaded = false;
@@ -1032,6 +1035,14 @@ private:
             }
         } else if (vid.ok) {
             ray_video_update(&vid, GetFrameTime());
+        } else if (tex.titleArt.id) {
+            // Cover-fit the key art: scale to fill, centre, crop the overflow.
+            const float aw = (float)tex.titleArt.width, ah = (float)tex.titleArt.height;
+            const float s = std::max((float)GetScreenWidth() / aw, (float)GetScreenHeight() / ah);
+            const float dw = aw * s, dh = ah * s;
+            DrawTexturePro(tex.titleArt, {0, 0, aw, ah},
+                           {(GetScreenWidth() - dw) * 0.5f, (GetScreenHeight() - dh) * 0.5f, dw, dh},
+                           {0, 0}, 0.0f, WHITE);
         } else if (tex.titleBg.id) {
             for (int x = 0; x < GetScreenWidth(); x += tex.titleBg.width)
                 for (int y = 0; y < GetScreenHeight(); y += tex.titleBg.height)
@@ -1042,7 +1053,7 @@ private:
         }
         // Darken the video so text is readable, and tint the whole screen a
         // little toward the menu navy.
-        DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), (Color){2, 6, 18, 110});
+        DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), (Color){2, 6, 18, (unsigned char)(tex.titleArt.id ? 64 : 110)});
     }
 
     void DrawFrameEdges() {
