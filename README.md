@@ -44,6 +44,18 @@ and raylib linked in, so a clean Windows install needs no Visual C++
 Redistributable, no MinGW/MSYS2 and no extra DLLs — the only dependencies are
 Windows' own system DLLs.
 
+**Launcher / Patcher.** The installer and both bundles ship
+`System/Angels95Patcher.exe` (`System/Angels95Patcher` on Linux) — the slim
+MMO-style launcher from the [`AngelPatcher/`](AngelPatcher/) submodule
+([TribeWarez/angels95-patcher](https://github.com/TribeWarez/angels95-patcher)).
+It checks for the newest release from `angels95.tribewarez.com` / GitHub
+Releases, shows **patch notes** and **AetherNet forum news**, downloads and
+sha256-verifies the official bundle, overlays it while preserving settings and
+saves (`System/*.ini`, `GameData/Saves/`, `System/Data/imported_*`), and
+launches the game. It is also attached to each release as a standalone
+`Angels95Patcher-<tag>-*.{exe,linux-x86_64}` asset and can install the game on
+a fresh machine. `--cli --check|--update|--play` works in terminals/scripts.
+
 ---
 
 ## Community — Forum
@@ -375,6 +387,7 @@ compiled-but-never-linked editor object fails the build rather than shipping.
   (`Source/Master/`), script, pawn, physics, package, audio, video (`plmpeg`).
 - `AngelEd/` — Win32 level editor.
 - `setup/` — NSIS installer submodule (builds `Angels95-Setup-<tag>.exe`).
+- `AngelPatcher/` — slim launcher/patcher submodule (updates, patch notes, news; builds `Angels95Patcher`).
 - `GameData/` — worlds, pawn defs, items, guns, textures, sounds.
 - `tests/` — standalone test executables.
 - `Wiki/` — full engine documentation (see Quick Links above).
@@ -384,6 +397,40 @@ compiled-but-never-linked editor object fails the build rather than shipping.
 ## Changelog
 
 ### Unreleased
+- **Slim MMO-style launcher/patcher (`AngelPatcher/` submodule).** A new
+  standalone repository, [TribeWarez/angels95-patcher](https://github.com/TribeWarez/angels95-patcher),
+  is added as the `AngelPatcher/` submodule and built by CI into `System/` and
+  attached to releases as `Angels95Patcher-<tag>-*.{exe,linux-x86_64}`.
+  - **Windows GUI** (native Win32, statically linked): Installed/Latest version,
+    big `PLAY` / `UPDATE NOW` / `INSTALL GAME` / `RETRY` button, progress bar,
+    **Patch Notes** tab (release history + rendered notes) and **News** tab
+    (manifest news + AetherNet forum threads). Auto-checks on startup and
+    auto-patches when an update is available; becomes `PLAY` when up to date.
+  - **Sources**: optional website manifest at
+    `https://angels95.tribewarez.com/patcher/manifest.json` (takes priority when
+    present; see `AngelPatcher/manifest.example.json`) with automatic fallback to
+    the **GitHub Releases API** (`/repos/TribeWarez/Angels-95/releases`). Patch
+    notes come from the manifest `notes` or the GitHub release body; news from
+    the manifest `news` array plus `https://angels95.tribewarez.com/api/threads`.
+  - **Update engine**: downloads the official full bundle (`System-<tag>.zip` on
+    Windows, `System-<tag>-linux-x86_64.tar.gz` on Linux), verifies **SHA-256**
+    from the manifest / GitHub asset `digest`, extracts through miniz (ZIP) or
+    system `tar` with path-traversal/symlink guards, then transactionally
+    overlays `System/` while preserving `System/Angels95.ini`, `AngelEd.ini`,
+    `OzServer.ini`, `GameData/Saves/` and `System/Data/imported_*`; prunes stale
+    non-imported `.oz*` packages; writes `System/BUILD_VERSION`; rolls back on
+    failure; self-updates the running patcher exe (rename `.old` + replace,
+    staged `.new` fallback). Works for a **fresh install** (defaults to
+    `%LOCALAPPDATA%\Angels95`) as well as updates.
+  - **CLI** (`--cli`, default on Linux): `--check [--json]`, `--update`,
+    `--play`, `--dir`, `--manifest`, `--github-api`, `--forum-api`,
+    `--no-auto-update`, `-- <game args>`; exit codes for scripting.
+  - **Integration**: `build-linux-bundle.sh` copies the patcher and writes
+    `System/BUILD_VERSION`; the Windows CI assembles `System/Angels95Patcher.exe`
+    + `BUILD_VERSION`; per-binary release assets and release notes mention it;
+    the NSIS installer's Start Menu/Desktop `Angels95` shortcut now launches the
+    patcher (a direct-game shortcut is kept). Tests: `make -C AngelPatcher test`
+    (155 unit checks + local-HTTP end-to-end manifest/GitHub/checksum scenarios).
 - **The community forum is now linked from the README.** `angels95.tribewarez.com`
   (AETHERNET) is where the community discusses the game, reports bugs and shares
   maps; it is linked from the download line, its own **Community — Forum**
@@ -661,6 +708,7 @@ See also [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md),
 |---|---|
 | [TribeWarez/Angels-95](https://github.com/TribeWarez/Angels-95) | **This repository** — the game, the AngelTech engine, the AngelEd editor, `AngelServ` and `AngelMaster`. |
 | [TribeWarez/angels95-master-server](https://github.com/TribeWarez/angels95-master-server) | The hosted master server: heartbeat intake and the public server list behind `angels95.tribewarez.com`. The in-repo `AngelMaster` is the same protocol; the hosted deployment lives there. |
+| [TribeWarez/angels95-patcher](https://github.com/TribeWarez/angels95-patcher) | The slim launcher/patcher (`AngelPatcher/` submodule): update checks from the website/GitHub, patch notes and AetherNet news, bundle download/verify/apply and game launch. |
 | [paganswrath/OmegaTech](https://github.com/paganswrath/OmegaTech) | The engine Angels95 was originally built on top of. |
 | [paganswrath/OTEditor](https://github.com/paganswrath/OTEditor) | The original OmegaTech level editor. |
 

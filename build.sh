@@ -110,6 +110,16 @@ make -j"$(nproc)" MODE="$MODE" AngelServ
 echo "==> Building AngelMaster..."
 make -j"$(nproc)" MODE="$MODE" AngelMaster
 
+# --- Patcher (launcher/updater) ---
+# Lives in the AngelPatcher git submodule (TribeWarez/angels95-patcher); its own Makefile
+# produces ./AngelPatcher/Angels95Patcher (console build on Linux, needs curl + tar at runtime).
+echo "==> Building Angels95Patcher..."
+if [ ! -f AngelPatcher/Makefile ]; then
+    echo "==> AngelPatcher submodule missing - fetching it..."
+    git submodule update --init AngelPatcher
+fi
+make -C AngelPatcher -j"$(nproc)"
+
 echo ""
-echo "Done. Run ./Angels95 to launch, ./AngelServ to start the server, or ./AngelMaster to host the master server."
+echo "Done. Run ./Angels95 to launch, ./AngelServ to start the server, ./AngelMaster to host the master server, or ./AngelPatcher/Angels95Patcher to launch/update."
 echo "Note: the editor (AngelEd) is Windows-only - its panels are Win32 native dialogs."

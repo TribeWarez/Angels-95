@@ -88,6 +88,17 @@ Write-Step "Building AngelMaster..."
 & mingw32-make @MakeMode AngelMaster 2>&1
 if ($LASTEXITCODE -ne 0) { Fail "AngelMaster build failed" }
 Write-Step "AngelMaster.exe built."
+
+# --- 3c. Build AngelPatcher (launcher/updater; git submodule) ---
+Write-Step "Building AngelPatcher..."
+if (-not (Test-Path "$PSScriptRoot\AngelPatcher\Makefile")) {
+    Write-Step "AngelPatcher submodule missing - fetching it..."
+    & git -C "$PSScriptRoot" submodule update --init AngelPatcher
+    if ($LASTEXITCODE -ne 0) { Fail "Could not fetch the AngelPatcher submodule" }
+}
+& mingw32-make -C "$PSScriptRoot\AngelPatcher" 2>&1
+if ($LASTEXITCODE -ne 0) { Fail "AngelPatcher build failed" }
+Write-Step "Angels95Patcher.exe built."
 Pop-Location
 
 # --- 4. Build AngelEd (level editor) via Makefile ---
@@ -126,6 +137,7 @@ if (Test-Path "$PSScriptRoot\Angels95.exe")  { Move-Item -Force "$PSScriptRoot\A
 if (Test-Path "$PSScriptRoot\AngelServ.exe") { Move-Item -Force "$PSScriptRoot\AngelServ.exe" "$OUT_DIR\AngelServ.exe" } else { Fail "AngelServ.exe not found" }
 if (Test-Path "$PSScriptRoot\OzPack.exe")    { Move-Item -Force "$PSScriptRoot\OzPack.exe"    "$OUT_DIR\OzPack.exe" }    else { Fail "OzPack.exe not found" }
 if (Test-Path "$PSScriptRoot\AngelMaster.exe") { Move-Item -Force "$PSScriptRoot\AngelMaster.exe" "$OUT_DIR\AngelMaster.exe" } else { Fail "AngelMaster.exe not found" }
+if (Test-Path "$PSScriptRoot\AngelPatcher\Angels95Patcher.exe") { Move-Item -Force "$PSScriptRoot\AngelPatcher\Angels95Patcher.exe" "$OUT_DIR\Angels95Patcher.exe" } else { Fail "Angels95Patcher.exe not found" }
 if (Test-Path "$PSScriptRoot\AngelEd\AngelEd.exe") { Move-Item -Force "$PSScriptRoot\AngelEd\AngelEd.exe" "$OUT_DIR\AngelEd.exe" } else { Fail "AngelEd.exe not found" }
 
 # Copy raylib DLL if present
@@ -236,7 +248,7 @@ if (Test-Path "$PSScriptRoot\GameData\Shaders") {
 # --- 7. Verify outputs ---
 Write-Step "Verifying outputs..."
 $missing = @()
-foreach ($exe in @("Angels95.exe", "AngelServ.exe", "AngelEd.exe", "OzPack.exe", "AngelMaster.exe")) {
+foreach ($exe in @("Angels95.exe", "AngelServ.exe", "AngelEd.exe", "OzPack.exe", "AngelMaster.exe", "Angels95Patcher.exe")) {
     if (-not (Test-Path "$OUT_DIR\$exe")) { $missing += $exe }
 }
 if ($missing.Count -gt 0) {
@@ -255,6 +267,7 @@ Write-Host "  AngelServ.exe - Dedicated server" -ForegroundColor Green
 Write-Host "  AngelMaster.exe - Master server (internet discovery)" -ForegroundColor Green
 Write-Host "  AngelEd.exe - Level editor" -ForegroundColor Green
 Write-Host "  OzPack.exe    - Asset packer" -ForegroundColor Green
+Write-Host "  Angels95Patcher.exe - Launcher / updater" -ForegroundColor Green
 Write-Host "  libraylib.dll - Raylib runtime (if available)" -ForegroundColor Green
 Write-Host "  Data/*.oz*    - Packaged assets ($($dataFiles.Count) files)" -ForegroundColor Green
 Write-Host "  Cache/        - Temporary runtime cache" -ForegroundColor Green

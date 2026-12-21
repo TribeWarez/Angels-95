@@ -120,6 +120,25 @@ if errorlevel 1 (
 )
 echo AngelMaster.exe built.
 
+REM --- 3c. Build AngelPatcher (launcher/updater; git submodule) ---
+echo.
+echo === Building AngelPatcher ===
+cd /d "%ROOT%"
+if not exist "%ROOT%AngelPatcher\Makefile" (
+    echo AngelPatcher submodule missing - fetching it...
+    git submodule update --init AngelPatcher
+    if errorlevel 1 (
+        echo ERROR: could not fetch the AngelPatcher submodule
+        exit /b 1
+    )
+)
+mingw32-make -C "%ROOT%AngelPatcher"
+if errorlevel 1 (
+    echo ERROR: AngelPatcher build failed
+    exit /b 1
+)
+echo Angels95Patcher.exe built.
+
 REM --- 4. Build AngelEd (level editor) via Makefile ---
 echo.
 echo === Building AngelEd ===
@@ -161,11 +180,13 @@ if not exist "%ROOT%AngelServ.exe" echo ERROR: AngelServ.exe missing & exit /b 1
 if not exist "%ROOT%OzPack.exe"    echo ERROR: OzPack.exe missing & exit /b 1
 if not exist "%ROOT%AngelMaster.exe" echo ERROR: AngelMaster.exe missing & exit /b 1
 if not exist "%ROOT%AngelEd\AngelEd.exe" echo ERROR: AngelEd.exe missing & exit /b 1
+if not exist "%ROOT%AngelPatcher\Angels95Patcher.exe" echo ERROR: Angels95Patcher.exe missing & exit /b 1
 move /y "%ROOT%Angels95.exe"  "%OUT_DIR%\Angels95.exe"  >nul
 move /y "%ROOT%AngelServ.exe" "%OUT_DIR%\AngelServ.exe" >nul
 move /y "%ROOT%OzPack.exe"    "%OUT_DIR%\OzPack.exe"    >nul
 move /y "%ROOT%AngelMaster.exe" "%OUT_DIR%\AngelMaster.exe" >nul
 move /y "%ROOT%AngelEd\AngelEd.exe" "%OUT_DIR%\AngelEd.exe" >nul
+move /y "%ROOT%AngelPatcher\Angels95Patcher.exe" "%OUT_DIR%\Angels95Patcher.exe" >nul
 
 REM Copy raylib DLL
 if exist "%RAYLIB_LIB%\libraylib.dll" (
@@ -261,11 +282,12 @@ if not exist "%OUT_DIR%\AngelServ.exe" set MISSING=%MISSING% AngelServ.exe
 if not exist "%OUT_DIR%\AngelEd.exe"   set MISSING=%MISSING% AngelEd.exe
 if not exist "%OUT_DIR%\OzPack.exe"    set MISSING=%MISSING% OzPack.exe
 if not exist "%OUT_DIR%\AngelMaster.exe" set MISSING=%MISSING% AngelMaster.exe
+if not exist "%OUT_DIR%\Angels95Patcher.exe" set MISSING=%MISSING% Angels95Patcher.exe
 
 if defined MISSING (
     echo WARNING: Missing EXEs:%MISSING%
 ) else (
-    echo All 5 executables present.
+    echo All 6 executables present.
 )
 
 dir /b "%OUT_DIR%\Data\*.oz*" 2>nul | findstr /r "." >nul
@@ -285,6 +307,7 @@ echo   AngelServ.exe  - Dedicated server
 echo   AngelMaster.exe - Master server (internet discovery)
 echo   AngelEd.exe    - Level editor
 echo   OzPack.exe     - Asset packer
+echo   Angels95Patcher.exe - Launcher / updater
 echo   Data/*.oz*     - Packaged assets
 echo   Cache/         - Temporary runtime cache
 

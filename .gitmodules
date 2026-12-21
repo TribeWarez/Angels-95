@@ -1,3 +1,6 @@
 [submodule "setup"]
 	path = setup
 	url = https://github.com/TribeWarez/angels95-setup.git
+[submodule "AngelPatcher"]
+	path = AngelPatcher
+	url = https://github.com/TribeWarez/angels95-patcher.git

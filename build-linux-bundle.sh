@@ -20,6 +20,9 @@ OUTDIR="$ROOT/release"
 "$ROOT/build-data.sh"
 
 # 2. Lay out the bundle. The binaries must already be built (`make`).
+# The patcher lives in its own submodule (AngelPatcher/) and is built with
+# `make -C AngelPatcher`; System/BUILD_VERSION is what it reads as the
+# installed build tag.
 mkdir -p "$STAGE"
 for b in Angels95 AngelServ AngelMaster OzPack; do
     if [ ! -f "$ROOT/$b" ]; then
@@ -29,6 +32,13 @@ for b in Angels95 AngelServ AngelMaster OzPack; do
     cp "$ROOT/$b" "$STAGE/$b"
     chmod +x "$STAGE/$b"
 done
+if [ ! -f "$ROOT/AngelPatcher/Angels95Patcher" ]; then
+    echo "ERROR: AngelPatcher/Angels95Patcher not built (run 'make -C AngelPatcher' first)" >&2
+    exit 1
+fi
+cp "$ROOT/AngelPatcher/Angels95Patcher" "$STAGE/Angels95Patcher"
+chmod +x "$STAGE/Angels95Patcher"
+printf '%s\n' "$TAG" > "$STAGE/BUILD_VERSION"
 
 # Client settings template - same content as the Windows bundle's Angels95.ini.
 # The client fills in any key it does not find here and rewrites this on exit.

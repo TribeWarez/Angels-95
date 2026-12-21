@@ -23,6 +23,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          # AngelPatcher/ submodule is built and bundled into System/.
+          submodules: recursive
 
       - name: Install dependencies
         run: |
@@ -133,6 +136,9 @@ jobs:
       - name: Build master server (AngelMaster)
         run: make AngelMaster
 
+      - name: Build patcher (AngelPatcher)
+        run: make -C AngelPatcher
+
       - name: Check glibc compatibility (ubuntu:24.04 image)
         run: |
           # The release binaries run inside the ubuntu:24.04 Docker images
@@ -180,6 +186,12 @@ jobs:
           name: AngelMaster-linux
           path: AngelMaster
 
+      - name: Upload patcher binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: Angels95Patcher-linux
+          path: AngelPatcher/Angels95Patcher
+
       # --- Tagged release: attach each Linux binary as a directly downloadable asset ---
       - name: Stage release assets (Linux)
         if: startsWith(github.ref, 'refs/tags/b')
@@ -190,6 +202,7 @@ jobs:
           cp AngelMaster "release/AngelMaster-${tag}-linux-x86_64"
           cp Angels95    "release/Angels95-${tag}-linux-x86_64"
           cp OzPack      "release/OzPack-${tag}-linux-x86_64"
+          cp AngelPatcher/Angels95Patcher "release/Angels95Patcher-${tag}-linux-x86_64"
           chmod +x release/*
           ls -la release
 
@@ -220,6 +233,12 @@ jobs:
             - `System-<tag>-linux-x86_64.tar.gz` - the client, the servers and the
               packaged game data (`System/Data`). Extract and run `System/run.sh`;
               no loose `GameData/` checkout is required.
+
+            **Launcher / Patcher (also bundled in the installer and both bundles as `System/Angels95Patcher[.exe]`):**
+            - `Angels95Patcher-<tag>-windows-x86_64.exe` - slim MMO-style launcher/updater;
+              checks for updates, shows patch notes and AetherNet forum news, installs and
+              launches the game. `--cli --check|--update|--play` for terminal/script use.
+            - `Angels95Patcher-<tag>-linux-x86_64` - console launcher/updater for the Linux bundle.
 
             **Runs directly (binary only; AngelServ additionally needs a game-data checkout to serve):**
             - `AngelServ-<tag>-<platform>` - dedicated game server (self-contained; point `--dir` at a `GameData/` with `Worlds/<Name>/World.ozone`)
@@ -254,7 +273,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # The setup/ submodule holds the NSIS installer (TribeWarez/angels95-setup).
+          # The setup/ submodule holds the NSIS installer (TribeWarez/angels95-setup);
+          # AngelPatcher/ is the slim launcher/updater submodule.
           submodules: recursive
 
       - uses: msys2/setup-msys2@v2
@@ -292,6 +312,9 @@ jobs:
 
       - name: Build master server (AngelMaster)
         run: make AngelMaster SERVER_CXX=g++
+
+      - name: Build patcher (AngelPatcher)
+        run: make -C AngelPatcher
 
       # The Windows job used to BUILD but never TEST, so a suite that only breaks
       # under MinGW - a header glibc forgives, a path separator, a Windows-only
@@ -406,6 +429,10 @@ jobs:
           Move-Item -Force OzPack.exe System\
           Move-Item -Force AngelMaster.exe System\
           Move-Item -Force AngelEd\AngelEd.exe System\
+          Move-Item -Force AngelPatcher\Angels95Patcher.exe System\
+
+          # Version marker read/written by System/Angels95Patcher.exe.
+          Set-Content -Path System\BUILD_VERSION -Value "${{ github.ref_name }}" -Encoding ASCII
           
           # Copy DLLs
           Copy-Item /mingw64/bin/libraylib*.dll System\ -ErrorAction SilentlyContinue
@@ -488,7 +515,7 @@ jobs:
           Write-Host "=== System/ contents ==="
           Get-ChildItem System -Recurse | Select-Object FullName, Length
           
-          $required = @("Angels95.exe", "AngelServ.exe", "AngelEd.exe", "OzPack.exe", "AngelMaster.exe")
+          $required = @("Angels95.exe", "AngelServ.exe", "AngelEd.exe", "OzPack.exe", "AngelMaster.exe", "Angels95Patcher.exe")
           $missing = @()
           foreach ($exe in $required) {
             if (-not (Test-Path "System\$exe")) { $missing += $exe }
@@ -568,6 +595,7 @@ jobs:
           Copy-Item "System\AngelMaster.exe"  "release\AngelMaster-$tag-windows-x86_64.exe"
           Copy-Item "System\AngelEd.exe"      "release\AngelEd-$tag-windows-x86_64.exe"
           Copy-Item "System\OzPack.exe"       "release\OzPack-$tag-windows-x86_64.exe"
+          Copy-Item "System\Angels95Patcher.exe" "release\Angels95Patcher-$tag-windows-x86_64.exe"
           Get-ChildItem release | Select-Object Name, Length
 
       - name: Create GitHub Release
