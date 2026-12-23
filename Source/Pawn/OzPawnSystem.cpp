@@ -2229,7 +2229,16 @@ void PawnSystem::DrawEntities(Camera3D& camera, Shader litShader, Shader windSha
         Vector3 rotAxis = {0, 1, 0};
         float rotAngle = 0.0f;
         Vector3 scale = {size.x, size.y, 1.0f};
-        if (size.z <= size.x && size.z <= size.y) {
+        const float thin = std::min(size.x, size.z), wide = std::max(size.x, size.z);
+        if (wide < thin * 2.0f && size.y > thin) {
+            // Upright volume with a square-ish footprint (e.g. an arch set at an angle on a ring:
+            // its axis-aligned box no longer says which way the door faces). An axis-aligned quad
+            // pokes out of the arch at the wrong angle, so turn the sigil towards the viewer about
+            // the vertical axis and keep the texture square instead of stretching it to the box.
+            rotAngle = atan2f(camera.position.x - center.x, camera.position.z - center.z) * RAD2DEG;
+            const float side = std::min(thin, size.y);
+            scale = {side, side, 1.0f};
+        } else if (size.z <= size.x && size.z <= size.y) {
             // Door in XY plane, faces +/-Z: no rotation
         } else if (size.x <= size.y) {
             // Door in ZY plane, faces +/-X: yaw the quad 90 degrees
@@ -2251,7 +2260,9 @@ void PawnSystem::DrawEntities(Camera3D& camera, Shader litShader, Shader windSha
             rlEnableDepthMask();
             EndBlendMode();
         }
-        EngineBillboard::Draw(camera, "Portal", center, 1.2f, litShader);
+        // The "Portal" sprite is the editor's entity icon (GameData/Tex/Editor/Portal.png), an
+        // authoring gizmo like the zone icons above: it floated over every portal in normal play.
+        if (gizmos) EngineBillboard::Draw(camera, "Portal", center, 1.2f, litShader);
     }
 
     // GameEngine.ParticleEmitter � particles live in (and are drawn by) the

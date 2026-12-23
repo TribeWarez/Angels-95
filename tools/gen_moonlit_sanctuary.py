@@ -196,8 +196,10 @@ def tex_veil(col, n=128, seed=2108):
     sw = 0.5 + 0.5 * np.sin(ang * 3 + r * 20 + 3 * M.fbm_at(X, Y, 4, 4, 2, seed))
     t = 0.2 + 0.6 * sw + 0.2 * (_n(n, 14, 2, seed + 1) - 0.5)
     c = np.array(col) / 255.0
-    rgb = c[None, None, :] * (0.25 + 0.75 * t)[..., None] + (t ** 4)[..., None] * 0.6
-    a = np.full((n, n), 225, np.uint8)
+    rgb = c[None, None, :] * (0.35 + 0.65 * t)[..., None] + (t ** 4)[..., None] * 0.6
+    # Alpha follows the swirl: bright bands stay nearly solid, the troughs between them let the world
+    # behind show through. A flat 225 made the veil read as a solid cloudy board, not an energy field.
+    a = np.clip(40.0 + 215.0 * np.clip((t - 0.15) / 0.75, 0.0, 1.0) ** 1.4, 0, 255).astype(np.uint8)
     return np.dstack([_u8(rgb), a])
 
 def tex_ember(n=64, seed=2109):
