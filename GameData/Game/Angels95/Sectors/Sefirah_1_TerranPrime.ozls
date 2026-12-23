@@ -11,7 +11,7 @@ entity "Sefirah_1_TerranPrime" : sector {
         numerology = 1
         theme = terran_prime
         role = frontier
-        skybox = GameData/Tex/Global/Sky/sky_day.png
+        skybox = GameData/Global/Sky/sky_day.png
         missions = Sektor_01_SilentPines,Sektor_02_MegacityGrid,Sektor_03_AegisBaseAlpha
     }
 }

@@ -1,0 +1,9 @@
+// Non-wearable level items (vials, plants, cores, keys).
+entity "CarriedItem" : item extends "InventoryItem" {
+    abstract = true
+    stats {
+        tier = 0
+        usable = 0
+        max_stack = 20
+    }
+}

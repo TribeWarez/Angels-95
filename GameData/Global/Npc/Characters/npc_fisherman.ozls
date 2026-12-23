@@ -1,0 +1,16 @@
+entity "npc_fisherman" : character extends "NpcBase" {
+    title = "Dunn"
+    description = "Fisherman"
+    stats {
+        role = transport
+        world = Sektor_01_SilentPines
+        pos = (25.0, 52.6, 0.35)
+        yaw = 270
+        dialogue = d_fisherman_root
+        greeting = "Shh."
+        model = GameData/Global/Models/Npc/merchant.glb
+        height = 2.85
+        routes = route_oakhaven
+        tint = (200, 215, 200)
+    }
+}

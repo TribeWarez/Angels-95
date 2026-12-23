@@ -484,7 +484,7 @@ const StatSpec* StatSchemaFor(EntityType type, int* outCount) {
     switch (type) {
         case EntityType::WEAPON: return set(kWeaponStats, (int)(sizeof(kWeaponStats)/sizeof(StatSpec)));
         case EntityType::PAWN:   return set(kPawnStats,   (int)(sizeof(kPawnStats)/sizeof(StatSpec)));
-        // Player.ozls is declared `: upgrade` (see GameData/Tex/Global/Models),
+        // Player.ozls is declared `: upgrade` (see GameData/Global/Models),
         // so match on the def NAME as well - there is no dedicated player type.
         case EntityType::UPGRADE: return set(kPlayerStats, (int)(sizeof(kPlayerStats)/sizeof(StatSpec)));
         case EntityType::LIGHT:   return set(kLightStats,  (int)(sizeof(kLightStats)/sizeof(StatSpec)));
@@ -1918,6 +1918,31 @@ static void FillDefBlock(const std::string& defName, const std::string& fallback
             schema = kPlayerStats;
             schemaCount = (int)(sizeof(kPlayerStats) / sizeof(StatSpec));
         }
+        // Data defs (items, gear, HUD ...) and any def that extends another have no
+        // fixed stat list: offer a row for every stat they have or inherit.
+        std::vector<std::string> ownKeys;      // storage for the specs' char*
+        std::vector<StatSpec> ownSpecs;
+        const bool dataDef = def->type == EntityType::ITEM || def->type == EntityType::GEARSET ||
+                             def->type == EntityType::GEARRULES || def->type == EntityType::EQUIPSLOT ||
+                             def->type == EntityType::HUDELEMENT || def->type == EntityType::GEARFIT ||
+                             def->type == EntityType::CHARACTER || def->type == EntityType::DIALOGUE ||
+                             def->type == EntityType::QUEST || def->type == EntityType::CATALOG ||
+                             def->type == EntityType::LOOT || def->type == EntityType::ROUTE ||
+                             def->type == EntityType::HUB || def->type == EntityType::GATHER;
+        if (!schema && (dataDef || !def->parent.empty())) {
+            for (const auto& kv : def->stats.floats)  ownKeys.push_back(kv.first);
+            for (const auto& kv : def->stats.strings) ownKeys.push_back(kv.first);
+            for (const auto& kv : def->stats.vec3s)   ownKeys.push_back(kv.first);
+            std::sort(ownKeys.begin(), ownKeys.end());
+            for (const auto& key : ownKeys) {
+                const int kind = key == "sound" ? 3 : def->stats.floats.count(key) ? 0 : 1;
+                ownSpecs.push_back({key.c_str(), kind, nullptr, ownSpecs.empty() ? "Values" : ""});
+            }
+            if (!ownSpecs.empty()) {
+                schema = ownSpecs.data();
+                schemaCount = (int)ownSpecs.size();
+            }
+        }
         // Fill the rows whenever there IS a schema, regardless of writability. It used to
         // be gated on `&& P.propDefWritable`, which meant a packaged def left
         // propDefEditable empty — and since the panel draws its Edit section from
@@ -2110,7 +2135,7 @@ if (!z.name.empty()) FillDefBlock(z.name, "");
         } else if (g_editorPanels.propsTargetType == sel::SPAWN) {
             // `playerstart x y z yaw` carries no name, so the def is resolved by
             // a fixed name instead of a world lookup - the player a spawn points
-            // at is always the "Player" def (GameData/Tex/Global/Models/
+            // at is always the "Player" def (GameData/Global/Models/
             // Player.ozls). This branch did not exist, so a PlayerStart showed
             // no def section at all and its .ozls stats (health, mana,
             // jump_sound, ...) were unreachable from the editor.

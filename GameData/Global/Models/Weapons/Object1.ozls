@@ -1,0 +1,13 @@
+entity "Object1" : weapon {
+    mesh = "GameData/Global/Models/Object1.obj"
+    texture = "GameData/Global/Models/Object1Texture.png"
+    icon = "GameData/Global/Models/Object1Icon.png"
+    stats {
+        item_id = 101
+        damage = 10
+        fire_rate = 1.0
+        projectile_speed = 20.0
+        projectile_lifetime = 2.0
+        equip_slot = "weapon"
+    }
+}

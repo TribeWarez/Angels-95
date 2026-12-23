@@ -6,7 +6,7 @@
 [![SourceForge downloads](https://img.shields.io/sourceforge/dt/angels-95.svg)](https://sourceforge.net/projects/angels-95/files/latest/download)
 [![Build](https://github.com/TribeWarez/Angels-95/actions/workflows/ci.yml/badge.svg)](https://github.com/TribeWarez/Angels-95/actions/workflows/ci.yml)
 
-![Angels95 — Northwind Refinery at night, snow falling](GameData/Screenshots/Northwind_Refinery_Night.png)
+![Angels95 — Northwind Refinery at night: the furnace court, brick stack and cooling tower in falling snow](GameData/Screenshots/Northwind_Refinery_Night.png)
 
 
 Angels95 is a **multiplayer game world** built on **AngelTech** — the engine that
@@ -55,6 +55,18 @@ saves (`System/*.ini`, `GameData/Saves/`, `System/Data/imported_*`), and
 launches the game. It is also attached to each release as a standalone
 `Angels95Patcher-<tag>-*.{exe,linux-x86_64}` asset and can install the game on
 a fresh machine. `--cli --check|--update|--play` works in terminals/scripts.
+The window background is a slideshow of the Silent Pines, Northwind Refinery
+and Moonlit Hill previews that crossfades every few seconds. See
+[Wiki/Launcher.md](Wiki/Launcher.md).
+
+<img src="GameData/Screenshots/Launcher_b161.png" width="100%" alt="The b161 launcher: release history and the b161 patch notes over the Silent Pines slide" />
+<img src="GameData/Screenshots/Launcher_b161_slideshow.jpg" width="100%" alt="The launcher's three background slides: Silent Pines, Northwind Refinery and Moonlit Hill" />
+
+**VS Code extension.** Each release from b161 on also carries
+`angels95-vscode-<version>.vsix` (OZONE, LightningScript `.ozls`, pawn `.cfg`
+and OZMAT highlighting, Outline, hovers and diagnostics, plus Build & Run
+actions). Install it with `code --install-extension angels95-vscode-<version>.vsix`;
+see [Wiki/VSCode-Extension.md](Wiki/VSCode-Extension.md).
 
 ---
 
@@ -80,10 +92,61 @@ works for filing a bug in the open; the forum is where the community gathers.
 
 ## Showcase
 
-All shots captured in-engine via `--shot` mode (PS1-style, HUD-free). The six
-curated showcase worlds come first, then the campaign arc added in b101 and
-rebuilt in b111 — two frames each, taken at the spawn and at the landmark the
-level is built around.
+All map shots are captured in-engine via `--shot` mode (PS1-style, HUD-free); the
+feature shots keep the HUD (`--shot-hud`) or come from the title menu
+(`--menu-shot`). A world's `GameData/Screenshots/<World>_1.png` is also its preview
+in the Play menu. New features and the reworked maps come first, then the curated
+showcase worlds and the campaign arc added in b101 and rebuilt in b111.
+
+### New HUD, player models and multiplayer
+
+<img src="GameData/Screenshots/Showcase_HUD_Multiplayer.png" width="49%" alt="Two clients on one dedicated AngelServ in Northwind Refinery: the new HUD and another player's model" />
+<img src="GameData/Screenshots/Showcase_PlayerModels.png" width="49%" alt="Character page: the six playable player models" />
+
+*Left:* two clients on one dedicated `AngelServ` (Northwind Refinery). The shot shows the winged HP / MP / PE / XP bars, the
+heading-up minimap with its zone plate, the hotbar, the quick backpack and the weapon panel. The other player's model stands
+on the spawn pad the server picked for them. *Right:* the Character page with the six playable models: Plague Arcanist,
+Killer, Seraph, Dissociate, Reincarnate and Sentinel. Your choice is visible to other players online.
+
+### Baked lightmaps: static shadows
+
+<img src="GameData/Screenshots/Showcase_Lightmap_SilentPines.png" width="98%" alt="Silent Pines without and with the baked ground lightmap" />
+
+Ground lightmaps baked by `Angels95 --bake-lightmap` or AngelEd's *Tools > Build Lightmap* give static sun (or moon)
+shadows and sky occlusion under trees, walls and props. The shot shows Silent Pines without the lightmap (left) and with it
+(right). Silent Pines, Northwind Refinery and Moonlit Hill DM are among the worlds that ship with one.
+
+### Northwind Refinery — Deathmatch ('98 pass)
+
+<img src="GameData/Screenshots/Northwind_Refinery_1.png" width="49%" alt="Northwind Refinery — the tank farm from the north door" />
+<img src="GameData/Screenshots/Northwind_Refinery_2.png" width="49%" alt="Northwind Refinery — the furnace court, stack and cooling tower" />
+<img src="GameData/Screenshots/Northwind_Refinery_3.png" width="49%" alt="Northwind Refinery — the central hall from the catwalk ring" />
+<img src="GameData/Screenshots/Northwind_Refinery_4.png" width="49%" alt="Northwind Refinery — the processing yard" />
+
+The refinery DM map, with the same layout and collision as before and rebuilt with the Silent Pines treatment. It now uses
+painted 256 px textures and textured models: corrugated cladding, white tanks with ladders, a brick stack, grating catwalks
+with rails, pipes, barriers, drums and crates. It also gains glowing yard signs, icicles, drifts and a baked moon lightmap.
+Estimated draw calls fall from about 1,710 to about 68. Before and after:
+
+<img src="GameData/Screenshots/Northwind_Refinery_before_after.jpg" width="98%" alt="Northwind Refinery before and after the '98 pass" />
+
+### Moonlit Hill DM — Deathmatch
+
+<img src="GameData/Screenshots/Moonlit_Hill_DM_1.png" width="49%" alt="Moonlit Hill DM — the hill and the moon from the spawn meadow" />
+<img src="GameData/Screenshots/Moonlit_Hill_DM_2.png" width="49%" alt="Moonlit Hill DM — the manor from the plateau" />
+<img src="GameData/Screenshots/Moonlit_Hill_DM_3.png" width="49%" alt="Moonlit Hill DM — the standing-stone circle" />
+<img src="GameData/Screenshots/Moonlit_Hill_DM_4.png" width="49%" alt="Moonlit Hill DM — the walled arena from above" />
+
+The deathmatch cut of Moonlit Hill. It is a walled 186 x 192 arena around the hill, the manor, the labyrinth, the
+graveyard, the stone circle and the windmill. It has 16 spawn pads, one weapon per area and the Powerup in the maze centre.
+The temples are gone, and the trees have solid trunks. Load it with `--world Moonlit_Hill_DM`.
+
+### Moonlit Sanctuary — campaign hub
+
+<img src="GameData/Screenshots/Moonlit_Hill_1.png" width="49%" alt="Moonlit Sanctuary — the crystal spire on the plateau" />
+<img src="GameData/Screenshots/Moonlit_Hill_2.png" width="49%" alt="Moonlit Sanctuary — the island, ley lines and the moon" />
+<img src="GameData/Screenshots/Moonlit_Hill_3.png" width="49%" alt="Moonlit Sanctuary — a portal ring, one arch per campaign world" />
+<img src="GameData/Screenshots/Moonlit_Hill_4.png" width="49%" alt="Moonlit Sanctuary — the Valendor market" />
 
 
 ### Editor 
@@ -219,6 +282,10 @@ level is built around.
 | LightningScript scripting reference | [LightningScript](Wiki/LightningScript.md) |
 | OZONE world format | [World Format](Wiki/World-Format-OZONE.md) |
 | Build instructions, prerequisites, CI | [Building](Wiki/Building.md) |
+| Launcher / patcher, slideshow, release order | [Launcher](Wiki/Launcher.md) |
+| VS Code extension | [VS Code extension](Wiki/VSCode-Extension.md) |
+| Northwind Refinery '98 and Moonlit Hill DM | [Deathmatch maps](Wiki/Deathmatch-Maps.md) |
+| Baked lightmaps (static shadows) | [Lightmaps](Wiki/Lightmaps.md) |
 | Gap analysis and priorities | [Engine Roadmap](Wiki/Engine-Roadmap.md) |
 | Master server protocol, HTTPS uplink, browser | [Master Server](Wiki/Master-Server.md) |
 
@@ -396,7 +463,22 @@ compiled-but-never-linked editor object fails the build rather than shipping.
 
 ## Changelog
 
-### Unreleased
+### b161 — 2026-12-24 — Christmas special
+Full notes: [`releases/b161.md`](releases/b161.md) (also the release body and the launcher's Patch Notes).
+- **New launcher:** the Angels95 Patcher (Win95-style UI, install-path setting, a crossfading slideshow of the Silent
+  Pines, Northwind Refinery and Moonlit Hill previews) ships in every bundle and as standalone assets.
+- **VS Code extension:** `angels95-vscode-2.1.2.vsix` is attached to the release (built in CI by
+  `tools/vscode/package_vsix.py`).
+- **Maps:** Northwind Refinery is rebuilt in the '98 style (same layout; draw calls ~1,710 -> ~68; time limit on; three
+  new weapons). **Moonlit Hill DM** is a new walled deathmatch arena. Moonlit_Hill is now the **Moonlit Sanctuary** hub
+  with portal rings that unlock as the campaign progresses. Silent Pines gets its regional zone and Pandora Grove.
+- **Engine and client:** baked ground lightmaps (`--bake-lightmap`, AngelEd *Tools > Build Lightmap*), the new HUD
+  (winged bars, minimap, world map **M**), four new angel player models, gear levels 1-4, NPCs with quests and trade,
+  per-area ambience, distance LOD and `maxdist=`, `oz_glow` / cut-out / shared-texture GLB materials.
+- **Fixes:** a client joining a dedicated server now spawns on the server's pad, and the server no longer drops its first
+  updates. `TF.sav` restores the hotbar and gear. Heightmap sampling is centred.
+
+### Rolling notes since b111 (up to b161)
 - **Slim MMO-style launcher/patcher (`AngelPatcher/` submodule).** A new
   standalone repository, [TribeWarez/angels95-patcher](https://github.com/TribeWarez/angels95-patcher),
   is added as the `AngelPatcher/` submodule and built by CI into `System/` and

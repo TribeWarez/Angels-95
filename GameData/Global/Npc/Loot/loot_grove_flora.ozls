@@ -1,0 +1,11 @@
+entity "loot_grove_flora" : loot {
+    stats {
+        source = Floater
+        item = FloraParts
+        chance = 85
+        min = 1
+        max = 2
+        world = Sektor_01_SilentPines
+        area = "-790 -320 110"
+    }
+}

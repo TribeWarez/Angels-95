@@ -1,0 +1,14 @@
+entity "gather_grovecaps" : gather {
+    stats {
+        item = GroveCaps
+        world = Sektor_01_SilentPines
+        respawn = 240
+        min = 1
+        max = 2
+        spot1 = "-776 -306 36"
+        spot2 = "-806 -312 36"
+        spot3 = "-802 -338 36"
+        spot4 = "-774 -332 36"
+        spot5 = "-790 -294 36"
+    }
+}

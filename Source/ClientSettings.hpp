@@ -1,4 +1,5 @@
 #pragma once
+#include "UI/HudLayout.hpp"
 
 // Client settings persistence. Reads the REAL config file
 // System/Angels95.ini at startup (before window creation so window size,
@@ -120,6 +121,11 @@ static inline void LoadClientSettings() {
 
     const char* H = kHud;
     UiScale            = CfgClampF(Float(cfg, H, "ui_scale", UiScale), 0.75f, 2.0f);
+    for (int i = 0; i < angelhud::EL_COUNT; i++)
+        angelhud::g_layout.scale[i] = CfgClampF(Float(cfg, H, angelhud::kElementKeys[i], 1.0f),
+                                                angelhud::kScaleMin, angelhud::kScaleMax);
+    angelhud::g_layout.showGroup = Bool(cfg, H, "show_group", angelhud::g_layout.showGroup);
+    angelhud::g_layout.showChat  = Bool(cfg, H, "show_chat",  angelhud::g_layout.showChat);
     CrosshairStyleSel  = CfgClampI(Int(cfg, H, "crosshair_style", CrosshairStyleSel),
                                    0, CROSSHAIR_STYLE_COUNT - 1);
     CrosshairVisible   = Bool(cfg, H, "crosshair_visible", CrosshairVisible);
@@ -217,6 +223,10 @@ static inline void SaveClientSettings() {
 
     const char* H = kHud;
     cfg.SetFloat(H, "ui_scale",            UiScale);
+    for (int i = 0; i < angelhud::EL_COUNT; i++)
+        cfg.SetFloat(H, angelhud::kElementKeys[i], angelhud::g_layout.scale[i]);
+    cfg.SetBool(H, "show_group", angelhud::g_layout.showGroup);
+    cfg.SetBool(H, "show_chat",  angelhud::g_layout.showChat);
     cfg.SetInt(H,   "crosshair_style",     CrosshairStyleSel);
     cfg.SetBool(H,  "crosshair_visible",   CrosshairVisible);
     cfg.SetInt(H,   "crosshair_size",      CrosshairSize);

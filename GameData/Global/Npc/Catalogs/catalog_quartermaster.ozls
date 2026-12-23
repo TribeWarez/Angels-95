@@ -1,0 +1,11 @@
+entity "catalog_quartermaster" : catalog {
+    // itemN = "<InventoryItem def> price=<copper> [stock=<n> restock=<seconds>] [level=<n>]"
+    title = "Quartermaster's Stores"
+    stats {
+        sell_rate = 0.25
+        item1 = "HealthVial price=120"
+        item2 = "ManaVial price=120"
+        item3 = "Ammo price=80 stock=20 restock=240"
+        item4 = "Powerup price=900 stock=2 restock=600 level=3"
+    }
+}

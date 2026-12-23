@@ -1,4 +1,4 @@
-# convert_gibs.ps1 - convert the gore decal art in GameData/Tex/Global/Gibs
+# convert_gibs.ps1 - convert the gore decal art in GameData/Global/Gibs
 # from JPG to PNG.
 #
 # raylib's stb_image decoder rejects the shipped Gibs JPEGs (LoadImage returns
@@ -11,7 +11,7 @@
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 $root = Split-Path -Parent $PSScriptRoot
-$dir = Join-Path $root 'GameData\Tex\Global\Gibs'
+$dir = Join-Path $root 'GameData\Global\Gibs'
 
 if (-not (Test-Path $dir)) {
     Write-Host "No Gibs folder at $dir - nothing to do."

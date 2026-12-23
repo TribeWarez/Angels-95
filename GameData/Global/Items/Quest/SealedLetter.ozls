@@ -1,0 +1,14 @@
+entity "SealedLetter" : item extends "InventoryItem" {
+    title = "Sealed Letter"
+    description = "For the Captain's eyes only."
+    icon = "GameData/Global/Items/Quest/SealedLetter.png"
+    stats {
+        item_id = 812
+        item_category = material
+        max_stack = 20
+        item_icon = GameData/Global/Items/Quest/SealedLetter.png
+        value = 0
+        quest_item = 1
+        preview_color = (0.85, 0.75, 0.5)
+    }
+}

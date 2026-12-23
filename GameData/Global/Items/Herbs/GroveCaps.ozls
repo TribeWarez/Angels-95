@@ -1,0 +1,14 @@
+entity "GroveCaps" : item extends "InventoryItem" {
+    title = "Grove Caps"
+    description = "Teal glowcaps from under the Pandora Grove canopy."
+    icon = "GameData/Global/Items/Herbs/GroveCaps.png"
+    stats {
+        item_id = 831
+        item_category = material
+        max_stack = 20
+        item_icon = GameData/Global/Items/Herbs/GroveCaps.png
+        value = 8
+        sell_price = 55
+        preview_color = (0.25, 0.8, 0.75)
+    }
+}

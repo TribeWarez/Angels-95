@@ -1,0 +1,9 @@
+entity "d_fenmerchant_root" : dialogue {
+    stats {
+        text = "Herbs, vials, the odd crystal. What the outpost has, I sell."
+        choice1 = "Let me see."
+        next1 = d_fenmerchant_root
+        do1 = "shop:catalog_fenwares"
+        choice2 = "Farewell."
+    }
+}

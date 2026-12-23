@@ -99,7 +99,7 @@ add box 31.5 -6 -1.05 1 2.1 16 0 3
 add box 24 -13.5 -1.05 16 2.1 1 0 3
 add box 24 1.5 -1.05 16 2.1 1 0 3
 # Water sheet: UNLIT | TWO_SIDED | TRANSLUCENT | PAN_U | NO_BSP_CUTS.
-add box 24 -6 -0.045 14 0.09 14 0 4 flags=268700800 texPath=GameData/Tex/Global/EFX/water_pool.png texScaleU=5 texScaleV=5 panU=0.03 surfAlpha=0.78 surfGlow=(0.05,0.12,0.18) surfGlowScale=0.2
+add box 24 -6 -0.045 14 0.09 14 0 4 flags=268700800 texPath=GameData/Global/EFX/water_pool.png texScaleU=5 texScaleV=5 panU=0.03 surfAlpha=0.78 surfGlow=(0.05,0.12,0.18) surfGlowScale=0.2
 # Kerbed rim: 0.3 proud, so the edge reads and is a step, not a trip.
 add box 15.6 -6 0.15 0.8 0.3 17.6 0 2
 add box 32.4 -6 0.15 0.8 0.3 17.6 0 2
@@ -254,7 +254,7 @@ add box 40 34 1.215 3.62 2.43 2.46 0 flags=16
 # ============================================================================
 # Entities
 # ============================================================================
-levelinfo 0 8 5 0 10 50 0 GameData/Tex/Global/Sky/sky_noon.png GameData/Tex/Global/Sky/sky_noon.png
+levelinfo 0 8 5 0 10 50 0 GameData/Global/Sky/sky_noon.png GameData/Global/Sky/sky_noon.png
 Mesh.Static GameData/Environment/Props/Rock_Medium_A.glb -56 30 0 25 scale=0.7 tex=GameData/Environment/Props/Rock_Diffuse.png
 Mesh.Static GameData/Environment/Props/Rock_Medium_B.glb 54 -52 0 160 scale=0.6 tex=GameData/Environment/Props/Rock_Diffuse.png
 Mesh.Static GameData/Environment/Props/Rock_Small_A.glb 40 34 0 80 scale=0.9 tex=GameData/Environment/Props/Rock_Diffuse.png

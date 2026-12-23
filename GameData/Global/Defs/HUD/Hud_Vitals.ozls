@@ -1,0 +1,7 @@
+entity "Hud_Vitals" : hudelement extends "HudElement" {
+    stats {
+        left = 8
+        top = 6
+        width = 370
+    }
+}

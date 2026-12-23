@@ -59,8 +59,8 @@ echo "=== Packaging Shared Assets ==="
 [ -d "$GAMEDATA/Audio/Music" ]    && run_ozpack "OZMX" "$GAMEDATA/Audio/Music"    "$OUT_MUS/library.ozmux"
 
 # --- Weapons (one package per weapon) ---
-if [ -d "$GAMEDATA/Tex/Global/Gun" ]; then
-    for sub in "$GAMEDATA"/Tex/Global/Gun/*/; do
+if [ -d "$GAMEDATA/Global/Gun" ]; then
+    for sub in "$GAMEDATA"/Global/Gun/*/; do
         [ -d "$sub" ] || continue
         name="$(basename "$sub")"
         if has_files "$sub"; then
@@ -72,15 +72,17 @@ if [ -d "$GAMEDATA/Tex/Global/Gun" ]; then
 fi
 
 # --- Gear / objects ---
-[ -d "$GAMEDATA/Tex/Global/Models" ] && run_ozpack "OZPK" "$GAMEDATA/Tex/Global/Models" "$OUT/models.ozpak"
+[ -d "$GAMEDATA/Global/Models" ] && run_ozpack "OZPK" "$GAMEDATA/Global/Models" "$OUT/models.ozpak"
+# --- NPCs, dialogue, quests, shops, loot, routes, safe hubs ---
+[ -d "$GAMEDATA/Global/Npc" ]    && run_ozpack "OZPK" "$GAMEDATA/Global/Npc"    "$OUT/npc.ozpak"
 # --- Items ---
-[ -d "$GAMEDATA/Tex/Global/Items" ]  && run_ozpack "OZTX" "$GAMEDATA/Tex/Global/Items"  "$OUT_TEX/items.oztex"
+[ -d "$GAMEDATA/Global/Items" ]  && run_ozpack "OZTX" "$GAMEDATA/Global/Items"  "$OUT_TEX/items.oztex"
 # --- Skybox library ---
-[ -d "$GAMEDATA/Tex/Global/Sky" ]    && run_ozpack "OZTX" "$GAMEDATA/Tex/Global/Sky"    "$OUT_TEX/sky.oztex"
+[ -d "$GAMEDATA/Global/Sky" ]    && run_ozpack "OZTX" "$GAMEDATA/Global/Sky"    "$OUT_TEX/sky.oztex"
 # --- Portal/effect textures ---
-[ -d "$GAMEDATA/Tex/Global/EFX" ]    && run_ozpack "OZTX" "$GAMEDATA/Tex/Global/EFX"    "$OUT_TEX/efx.oztex"
+[ -d "$GAMEDATA/Global/EFX" ]    && run_ozpack "OZTX" "$GAMEDATA/Global/EFX"    "$OUT_TEX/efx.oztex"
 # --- Gore ---
-[ -d "$GAMEDATA/Tex/Global/Gibs" ]   && run_ozpack "OZTX" "$GAMEDATA/Tex/Global/Gibs"   "$OUT_TEX/gibs.oztex"
+[ -d "$GAMEDATA/Global/Gibs" ]   && run_ozpack "OZTX" "$GAMEDATA/Global/Gibs"   "$OUT_TEX/gibs.oztex"
 # --- Title art ---
 [ -d "$GAMEDATA/Tex/Title" ]         && run_ozpack "OZTX" "$GAMEDATA/Tex/Title"         "$OUT_TEX/title.oztex"
 # --- Menu widget skin ---
@@ -126,7 +128,7 @@ fi
 # --- Skill / spell icons (referenced by `icon =` in Pawn/Skills/*.ozls) ---
 # The Windows script used to omit this too; keeping the two in step is the whole
 # point of this file. Without it a packaged build ships defs with no icons.
-[ -d "$GAMEDATA/Tex/Global/Skills" ] && run_ozpack "OZTX" "$GAMEDATA/Tex/Global/Skills" "$OUT_TEX/skill_icons.oztex"
+[ -d "$GAMEDATA/Global/Skills" ] && run_ozpack "OZTX" "$GAMEDATA/Global/Skills" "$OUT_TEX/skill_icons.oztex"
 # --- Light defaults ---
 [ -d "$GAMEDATA/Pawn/Lights" ]       && run_ozpack "OZPK" "$GAMEDATA/Pawn/Lights"       "$OUT/lights.ozpak"
 

@@ -181,7 +181,8 @@ public:
     // sprint/crouch, and move the camera horizontally. Y is owned by the
     // caller's jump/gravity code. When `inputBlocked` (inventory/skill/pause/
     // console) look and move are skipped, but the stance still settles.
-    void UpdateLookAndMove(Camera3D& cam, float dt, float speedScalar, bool inputBlocked) {
+    void UpdateLookAndMove(Camera3D& cam, float dt, float speedScalar, bool inputBlocked,
+                           bool freezeLook = false) {
         if (dt <= 0.0f) dt = 1.0f / 60.0f;
 
         if (!inputBlocked) {
@@ -216,6 +217,7 @@ public:
         }
 
         Vector2 md = GetMouseDelta();
+        if (freezeLook) md = {0.0f, 0.0f};   // pointer is on the UI; keep moving, stop turning
         Yaw -= md.x * MouseSensitivity * g_mouseSensitivity;
         Pitch -= md.y * MouseSensitivity * g_mouseSensitivity * (g_invertY ? -1.0f : 1.0f);
 

@@ -1,0 +1,8 @@
+entity "Item_EnergyCrystal_999" : item extends "EnergyCrystalItem" {
+    title = "Energy Crystal (999)"
+    description = "Grants 999 Psychic Energy"
+    stats {
+        item_id = 11
+        value = 999
+    }
+}

@@ -1,0 +1,8 @@
+entity "Utility_Stats" : hudelement extends "UtilityButton" {
+    title = "STATS"
+    icon = "GameData/Tex/Engine/UI/ui_utility_stats.png"
+    stats {
+        order = 4
+        action = "stats"
+    }
+}

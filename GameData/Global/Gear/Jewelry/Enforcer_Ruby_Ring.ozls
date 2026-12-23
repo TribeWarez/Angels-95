@@ -1,0 +1,14 @@
+entity "Enforcer_Ruby_Ring" : armor extends "Gear_Enforcer" {
+    title = "Enforcer Ruby Ring"
+    mesh = "GameData/Global/Gear/Enforcer_Ruby_Ring.obj"
+    texture = "GameData/Global/Gear/gear_t3.png"
+    icon = "GameData/Global/Gear/Enforcer_Ruby_Ring.png"
+    stats {
+        bonus_pierce = 10
+        bonus_crit_dmg = 8
+        bonus_attack_speed = 4
+        gear_id = 637
+        equip_slot = "jewelry2"
+        respawn_time = 60.0
+    }
+}

@@ -48,6 +48,15 @@ struct ZonePortal {
     Vector3 targetSpawn{0, 20, 0}; // player position on arrival in targetWorld
     bool bidirectional = true;
     bool enabled = true;
+    // Hub gating (OZONE kwargs). requires: world that must be reached first
+    // (GameManager::IsWorldReached). mode: 0 any, 1 single-player only, 2 co-op
+    // only. label: player-facing destination name used in the sealed message.
+    std::string requiresWorld;
+    int mode = 0;
+    std::string label;
+    // `spawn=start`: ignore targetSpawn and arrive at the target world's own
+    // player start (hub portals into worlds whose layout the hub cannot know).
+    bool useWorldStart = false;
 };
 
 // PointRegion — per-entity zone tracking with stacking support
@@ -84,6 +93,9 @@ public:
     std::vector<ZoneVolumeNode>& GetZones() { return m_zones; }
     const std::vector<ZoneVolumeNode>& GetZones() const { return m_zones; }
     ZoneVolumeNode* GetZone(int id);
+    // The ZONE_GAMEPLAY_SOUND volume that should drive audio for `region`
+    // (smallest active one), or nullptr. Independent of the primary zone.
+    const ZoneVolumeNode* FindActiveSoundZone(const PointRegion& region);
     // First zone whose volume contains the point (or bounds, as a fallback).
     ZoneVolumeNode* CheckZoneCollision(Vector3 pos, BoundingBox bounds);
 

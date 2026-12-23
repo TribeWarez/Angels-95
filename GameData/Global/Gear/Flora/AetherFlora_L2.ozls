@@ -1,0 +1,13 @@
+entity "AetherFlora_L2" : pickup extends "CarriedItem" {
+    title = "Potted Aether Flora II"
+    description = "Camp planter plant (no camp yet)"
+    mesh = "GameData/Global/Gear/AetherFlora_L2.obj"
+    texture = "GameData/Global/Gear/gear_t2.png"
+    icon = "GameData/Global/Gear/AetherFlora_L2.png"
+    stats {
+        tier = 2
+        value = 2
+        item_id = 712
+        respawn_time = 60.0
+    }
+}

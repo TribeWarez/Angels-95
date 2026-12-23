@@ -331,7 +331,10 @@ void SoundManager::EnterSoundZone(const ZoneVolumeNode& zone) {
 
     if (sp.HasEnterMusic()) {
         // Capture the world track before crossfading so exit can restore it.
-        if (m_prevSoundZone.empty() && m_sounds.MusicFound)
+        // Keyed on "nothing captured yet" rather than "came from outside every
+        // sound zone": zone A -> zone B restores A's override first (see
+        // UpdateSoundZones), so the capture must be allowed again.
+        if (m_defaultWorldMusic.ctxData == nullptr && m_sounds.MusicFound)
             m_defaultWorldMusic = m_sounds.BackgroundMusic;
 
         StopMusicStream(m_sounds.BackgroundMusic);
@@ -351,16 +354,28 @@ void SoundManager::EnterSoundZone(const ZoneVolumeNode& zone) {
     }
 
     if (sp.HasAmbience()) {
-        if (m_ambienceZoneName != zone.name) {
+        // Two neighbouring zones that share one loop keep it running instead
+        // of restarting it at the border.
+        if (m_ambiencePath != sp.ambience_loop) {
             StopAmbience();
             m_ambienceHandle = LoadSoundWithFallback(sp.ambience_loop.c_str());
-            if (m_ambienceHandle.frameCount > 0)
-                PlaySfxAt(m_ambienceHandle);
-            m_ambienceZoneName = zone.name;
+            if (m_ambienceHandle.frameCount > 0) {
+                m_ambiencePath = sp.ambience_loop;
+            } else {
+                OZ_WARN("Sound zone '%s': ambience '%s' not found",
+                        zone.name.c_str(), sp.ambience_loop.c_str());
+            }
         }
-        // Keep-alive: raylib stops a sound when its stream drains.
-        if (m_ambienceHandle.frameCount > 0 && !IsSoundPlaying(m_ambienceHandle))
-            PlaySfxAt(m_ambienceHandle);
+        m_ambienceVolume = sp.volume_mult;
+        if (m_ambienceHandle.frameCount > 0) {
+            if (IsSoundPlaying(m_ambienceHandle))
+                SetSoundVolume(m_ambienceHandle, m_ambienceVolume * m_sfxGain);
+            else
+                PlaySfxAt(m_ambienceHandle, m_ambienceVolume);
+        }
+        m_ambienceZoneName = zone.name;
+    } else {
+        StopAmbience();
     }
 
     if (sp.HasEnterSfx()) {
@@ -384,45 +399,51 @@ void SoundManager::StopAmbience() {
     }
     m_ambienceHandle = Sound{0};
     m_ambienceZoneName.clear();
+    m_ambiencePath.clear();
+    m_ambienceVolume = 1.0f;
+}
+
+void SoundManager::RestoreWorldMusic() {
+    if (m_defaultWorldMusic.ctxData == nullptr) return;
+    StopMusicStream(m_sounds.BackgroundMusic);
+    m_sounds.BackgroundMusic = m_defaultWorldMusic;
+    m_sounds.MusicFound = true;
+    PlayMusicStream(m_sounds.BackgroundMusic);
+    ApplyMusicGain();
+    m_defaultWorldMusic = Music{0};
 }
 
 void SoundManager::ExitSoundZone() {
     StopAmbience();
-
-    if (m_defaultWorldMusic.ctxData != nullptr) {
-        StopMusicStream(m_sounds.BackgroundMusic);
-        m_sounds.BackgroundMusic = m_defaultWorldMusic;
-        m_sounds.MusicFound = true;
-        PlayMusicStream(m_sounds.BackgroundMusic);
-        ApplyMusicGain();
-        m_defaultWorldMusic = Music{0};
-    }
+    RestoreWorldMusic();
     m_prevSoundZone.clear();
 }
 
 void SoundManager::UpdateSoundZones(const PointRegion& region) {
-    const ZoneVolumeNode* soundZone = nullptr;
-    if (region.primaryZoneId >= 0) {
-        const ZoneVolumeNode* z = ZoneManager::Instance().GetZone(region.primaryZoneId);
-        if (z && z->zoneType == ZoneType::ZONE_GAMEPLAY_SOUND)
-            soundZone = z;
-    }
+    // The sound zone is looked up on its own instead of read from the primary
+    // zone. Sound zones sit inside the world sky zone (and reverb rooms), and
+    // whichever of those was primary used to hide the sound zone completely.
+    // The exit check had the same blind spot: it only fired once the player
+    // was outside EVERY zone, so ambience kept playing after leaving a sound
+    // zone for the surrounding sky zone.
+    const ZoneVolumeNode* soundZone = ZoneManager::Instance().FindActiveSoundZone(region);
 
     if (soundZone) {
-        // Already inside this zone: only the ambience keep-alive is needed.
         if (m_prevSoundZone == soundZone->name) {
-            if (soundZone->soundProfile.HasAmbience() &&
-                m_ambienceHandle.frameCount > 0 &&
-                !IsSoundPlaying(m_ambienceHandle)) {
-                PlaySfxAt(m_ambienceHandle);
-            }
+            // Keep-alive: raylib stops a sound when its buffer drains.
+            if (m_ambienceHandle.frameCount > 0 && !IsSoundPlaying(m_ambienceHandle))
+                PlaySfxAt(m_ambienceHandle, m_ambienceVolume);
             return;
         }
+        // Zone -> zone: undo the previous zone's music override, but leave the
+        // ambience to EnterSoundZone so a shared loop is not restarted.
+        if (!m_prevSoundZone.empty())
+            RestoreWorldMusic();
         EnterSoundZone(*soundZone);
         return;
     }
 
-    if (region.primaryZoneId < 0 && !m_prevSoundZone.empty())
+    if (!m_prevSoundZone.empty())
         ExitSoundZone();
 }
 
@@ -523,10 +544,38 @@ bool SoundManager::PlayStatSound(const std::string& path, float volume, float pi
     //
     // The authored volume is scaled by the player's SFX gain here, at play time,
     // because the handle is shared and re-used.
-    SetSoundVolume(*handle, volume * m_sfxGain);
-    SetSoundPitch(*handle, pitch);
+    // PlaySound() on a busy handle restarts it, which chopped every shot off
+    // at the next one. Overlap on an alias voice instead.
+    Sound* out = handle;
+    if (IsSoundPlaying(*handle)) {
+        std::vector<Voice3D>& voices = m_voices3D[path];
+        Voice3D* voice = nullptr;
+        for (auto& v : voices)
+            if (!IsSoundPlaying(v.sound)) { voice = &v; break; }
+        if (!voice && (int)voices.size() < kVoices3DPerPath) {
+            Voice3D v;
+            v.sound = LoadSoundAlias(*handle);
+            if (v.sound.frameCount > 0) {
+                voices.push_back(v);
+                voice = &voices.back();
+            }
+        }
+        if (!voice && !voices.empty()) voice = &voices.front();
+        if (voice) {
+            voice->idle = 0.0f;
+            out = &voice->sound;
+            // The voice may last have played a panned remote shot.
+#if RAYLIB_VERSION_MAJOR >= 6
+            SetSoundPan(*out, 0.0f);
+#else
+            SetSoundPan(*out, 0.5f);
+#endif
+        }
+    }
+    SetSoundVolume(*out, volume * m_sfxGain);
+    SetSoundPitch(*out, pitch);
 
-    PlaySound(*handle);
+    PlaySound(*out);
     return true;
 }
 

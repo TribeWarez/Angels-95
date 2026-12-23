@@ -1,0 +1,10 @@
+entity "loot_walker_silk" : loot {
+    stats {
+        source = Walker
+        item = ShadowsilkGland
+        chance = 65
+        min = 1
+        max = 1
+        quest = q_shadowsilk
+    }
+}

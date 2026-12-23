@@ -1,0 +1,14 @@
+entity "q_fen_letter" : quest {
+    title = "Word for the Outpost"
+    description = "The Herbalist Sage of Shadowfen wants a letter carried back to the Captain."
+    stats {
+        giver = npc_herbalist
+        turnin = npc_ranger_captain
+        level = 1
+        goal1 = "talk npc_ranger_captain 1"
+        goal1_text = "Deliver word to the Captain"
+        reward_xp = 90
+        reward_money = 300
+        reward_rep = 40
+    }
+}

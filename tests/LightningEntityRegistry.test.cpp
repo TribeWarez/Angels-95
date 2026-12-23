@@ -3,6 +3,7 @@
 
 #include "../Source/Script/LightningEntityRegistry.hpp"
 #include "../Source/Script/LightningScriptParser.hpp"
+#include <algorithm>
 #include <cstdio>
 #include <cassert>
 #include <cstdlib>
@@ -261,6 +262,56 @@ static int test_reload_file_edits_in_place() {
     PASS(); return 0; END_TEST();
 }
 
+static int test_extends_merges_and_reloads() {
+    TEST("extends: child inherits, overrides, and follows a reloaded base");
+    auto& reg = LightningEntityRegistry::Instance();
+    const fs::path dir = fs::temp_directory_path() / "oz_extends_probe";
+    std::error_code ec; fs::create_directories(dir, ec);
+    const fs::path base = dir / "base.ozls", child = dir / "child.ozls";
+    std::ofstream(base) << "entity \"ExtBase\" : armor {\n abstract = true\n mesh = \"a.obj\"\n"
+                           " title = \"Base Plate\"\n stats {\n power = 5\n slot = body\n }\n}\n";
+    std::ofstream(child) << "entity \"ExtChild\" : armor extends \"ExtBase\" {\n stats {\n power = 9\n }\n}\n";
+    CHECK(reg.ReloadFile(child.string()).ok);   // child first: order must not matter
+    CHECK(reg.ReloadFile(base.string()).ok);
+    const EntityDef* c = reg.Find("ExtChild");
+    CHECK_PTR(c);
+    CHECK(c->mesh == "a.obj");
+    CHECK(c->title == "Base Plate");
+    CHECK(!c->isAbstract);
+    CHECK(c->stats.floats.at("power") == 9.0f);
+    CHECK(c->stats.strings.at("slot") == "body");
+    CHECK(reg.IsA(*c, "ExtBase"));
+    std::vector<const EntityDef*> kids;
+    reg.FindDerived("ExtBase", kids);
+    CHECK_EQ(kids.size(), 1);
+    std::vector<const EntityDef*> armor;
+    reg.FindByType(EntityType::ARMOR, armor);
+    for (const EntityDef* d : armor) CHECK(d->name != "ExtBase");
+
+    std::ofstream(base) << "entity \"ExtBase\" : armor {\n abstract = true\n mesh = \"b.obj\"\n}\n";
+    auto r = reg.ReloadFile(base.string());
+    CHECK(r.ok);
+    CHECK(std::find(r.changed.begin(), r.changed.end(), "ExtChild") != r.changed.end());
+    CHECK(reg.Find("ExtChild") == c);           // same node, new values
+    CHECK(c->mesh == "b.obj");
+    CHECK(c->stats.strings.count("slot") == 0);
+    fs::remove_all(dir, ec);
+    PASS(); return 0; END_TEST();
+}
+
+static int test_extends_cycle_and_missing_base() {
+    TEST("extends: a cycle or unknown base does not hang or drop the def");
+    auto& reg = LightningEntityRegistry::Instance();
+    EntityDef a = LightningScriptParser().Parse("entity \"CycA\" : armor extends \"CycB\" { }", "a.ozls");
+    EntityDef b = LightningScriptParser().Parse("entity \"CycB\" : armor extends \"CycA\" { }", "b.ozls");
+    EntityDef m = LightningScriptParser().Parse("entity \"Orphan\" : armor extends \"Nobody\" { }", "m.ozls");
+    reg.Register(a); reg.Register(b); reg.Register(m);
+    CHECK_PTR(reg.Find("CycA"));
+    CHECK_PTR(reg.Find("Orphan"));
+    CHECK(!reg.IsA(*reg.Find("Orphan"), "ExtBase"));
+    PASS(); return 0; END_TEST();
+}
+
 int main() {
     fprintf(stdout, "LightningEntityRegistry Tests:\n");
     fprintf(stdout, "==============================\n");
@@ -276,6 +327,8 @@ int main() {
     failures += test_load_world_overrides_trigger_is_global();
     failures += test_load_world_overrides_restores_dropped_name();
     failures += test_reload_file_edits_in_place();
+    failures += test_extends_merges_and_reloads();
+    failures += test_extends_cycle_and_missing_base();
     fprintf(stdout, "==============================\n");
     fprintf(stdout, "%d/%d passed, %d failed\n",
             tests_passed, tests_total, tests_total - tests_passed);

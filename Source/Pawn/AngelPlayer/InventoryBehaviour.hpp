@@ -33,13 +33,16 @@ public:
 
     // Consume one backpack item and apply its effect. Returns true if used.
     bool UseBackpackItem(int slot);
+    bool EquipFromBackpack(int slot);
+    bool UnequipToBackpack(int slot);
 
     // Always-visible stat bars (draw inside the 2D pass).
     void DrawHud(const Camera3D& cam, int ticker, bool isCrouching, bool isSprinting);
 
     // Diablo-style inventory overlay (draw when the inventory is open). The
     // camera is needed to place a dropped item in front of the player.
-    void DrawOverlay(const Camera3D& cam);
+    // Returns true when the panel's close button was clicked.
+    bool DrawOverlay(const Camera3D& cam);
 
     // Drop actions (the overlay's Q key). Backpack items are removed and
     // respawned as a world pickup; hotbar/equipment entities are despawned and

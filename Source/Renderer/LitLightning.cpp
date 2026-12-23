@@ -8,7 +8,9 @@
 
 // Transient effect lights. Static storage: effect lights must outlive any single
 // call site and must not be reallocated per frame.
-static std::vector<LightNode> g_transientLights;
+// Sized up front: CombatFX only reuses inactive slots and never grows the pool,
+// so an empty vector silently drops every muzzle flash, spark and spell light.
+static std::vector<LightNode> g_transientLights(MAX_TRANSIENT_LIGHTS);
 
 // ---------------------------------------------------------------------------
 // Advance a dynamic light's animation clock
@@ -436,9 +438,20 @@ int LitLightning_Update(std::vector<LightNode>& lights, Shader shader, Camera3D 
         submitOne(node);
     }
 
+    // Every submitted light costs a loop iteration in EVERY lit fragment, and a
+    // world can hold dozens (Silent Pines: ~40, i.e. "lights 120" across the three
+    // lit programs). A point/spot light whose pool ends more than kLightReach
+    // beyond the camera cannot touch anything the player sees nearby, and what it
+    // lights farther out is under fog - leave it out. Suns are always kept.
+    constexpr float kLightReach = 160.0f;
     for (auto& node : lights) {
         if (!node.active) continue;
         if (submitted >= MAX_LIGHTS) break;
+        if (node.type != LitLightType::DIRECTIONAL && node.radius > 0.0f &&
+            Vector3Distance(node.position, camera.position) > node.radius + kLightReach) {
+            OZ_PROFILE_COUNT("light.culled");
+            continue;
+        }
         submitOne(node);
     }
 
@@ -554,23 +567,40 @@ void LitLightning_UpdateFrame(std::vector<LightNode>& lights, Shader shader,
     // this fill light, leaving a scene lit only by ambient (0.1/10 == 0.01, i.e.
     // near-black). The fill exists precisely to prevent that, so it must be asked
     // whether anything was submitted.
-    const bool anyActiveLight = (submittedCount > 0);
-    if (!anyActiveLight) {
+    // Effect lights do not count: a muzzle flash in an unlit world must not
+    // switch the fill light off and black out everything outside its radius.
+    int effectCount = 0;
+    for (const auto& n : g_transientLights)
+        if (n.active && effectCount < MAX_TRANSIENT_LIGHTS) ++effectCount;
+    ShaderLightLocs* fillEntry = LightLocsFor(shader);
+    if (fillEntry && submittedCount <= effectCount && submittedCount < MAX_LIGHTS) {
+        // The fill goes in the first free slot, after any effect lights.
+        const int* l = fillEntry->locs[submittedCount];
+        fallbackDirectional.enabledLoc   = l[0];
+        fallbackDirectional.typeLoc      = l[1];
+        fallbackDirectional.positionLoc  = l[2];
+        fallbackDirectional.targetLoc    = l[3];
+        fallbackDirectional.colorLoc     = l[4];
+        fallbackDirectional.intensityLoc = l[5];
+        fallbackDirectional.radiusLoc    = l[6];
+        fallbackDirectional.innerConeLoc = l[7];
+        fallbackDirectional.outerConeLoc = l[8];
+        fallbackDirectional.phaseLoc     = l[9];
+        fallbackDirectional.periodLoc    = l[10];
+        fallbackDirectional.effectLoc    = l[11];
         fallbackDirectional.position = camera.position;
         fallbackDirectional.target = { camera.target.x, camera.target.y - 5, camera.target.z };
         fallbackDirectional.type = LIGHT_DIRECTIONAL;
         fallbackDirectional.enabled = true;
         fallbackDirectional.intensity = 0.4f;
         UpdateLightValues(shader, fallbackDirectional);
-        // Slot 0 is now live for this frame; without this the loop bound would
-        // stay at the submitted count (0) and the fill light would be ignored.
-        SetShaderLightCount(shader, 1);
+        // Without this the loop bound stops before the fill light.
+        SetShaderLightCount(shader, submittedCount + 1);
         // Record it: this light is NOT in `lights`, so without the record a
         // later frame's world light whose fields matched the PREVIOUS record
         // would skip its upload while the uniform actually held the fill
         // light's values.
-        if (ShaderLightLocs* entry = LightLocsFor(shader))
-            RememberUploadedLight(fallbackDirectional, entry->uploaded[0]);
+        RememberUploadedLight(fallbackDirectional, fillEntry->uploaded[submittedCount]);
         OZ_PROFILE_ADD("uniform.upload", 13);   // 12 light fields + uLightCount
         OZ_PROFILE_ADD("light.uploads", 1);
     }

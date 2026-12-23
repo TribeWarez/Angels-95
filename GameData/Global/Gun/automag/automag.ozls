@@ -1,0 +1,48 @@
+entity "automag" : weapon {
+    mesh = "automag_lvl1.obj"
+    texture = "automag_lvl1_texture.png"
+    icon = "automag_icon.png"
+    stats {
+        damage = 15
+        fire_rate = 0.4
+        range = 50.0
+        magazine = 12
+        reload_time = 2.0
+        // The source OBJ is 2.7 units long (a 0.3-unit SMG scaled up); the
+        // world pickup draws it unfitted at 1.5x. 1.5 * 0.3 * 2.7 = 1.22 units.
+        mesh_scale = 0.3
+        // Sound stats: quote-free, space-free asset paths.
+        fire_sound = GameData/Audio/Sounds/Guns/automag_fire.wav
+        reload_sound = GameData/Audio/Sounds/Guns/automag_reload.wav
+        muzzle_size = 1.3
+        muzzle_sparks = 11
+        muzzle_smoke = 1.4
+        muzzle_shell = 1
+        fire_volume = 0.95
+        // The source OBJs are authored muzzle toward +Z (the grip and stock sit
+        // at -Z, the barrel tip at +Z). The view-model's forward is -Z, so the
+        // default rotation pointed the gun back at the camera. A 180 deg yaw is
+        // the whole difference; the offsets are the stock hand position.
+        // Same held-size convention as Pistol_01.ozls (this OBJ is pistol-class).
+        viewmodel_offset = (0.50, -0.22, 0.68)
+        viewmodel_rot = (0, 188, 0)
+        viewmodel_scale = 0.62
+    }
+    actions {
+        on_fire {
+            say "Bang! (15 damage)"
+            set_cooldown 0.4
+        }
+        on_reload {
+            say "Reloading..."
+        }
+    }
+    // Variants are resolved at Spawn by picking the highest tier whose "lvlN"
+// name does not exceed the player's level. lvl2 pointed at "automag_lvl2",
+// which does not exist - the shipped mesh is automag_lvl2_alt.obj.
+variants {
+        "lvl1" { mesh_override = "automag_lvl1.obj" }
+        "lvl2" { mesh_override = "automag_lvl2_alt.obj" }
+        "lvl3" { mesh_override = "automag_heavy_rifle_lvl3.obj" }
+    }
+}

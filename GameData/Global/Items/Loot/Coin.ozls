@@ -1,0 +1,16 @@
+entity "Coin" : pickup extends "InventoryItem" {
+    title = "Coin"
+    description = "Currency"
+    icon = "GameData/Global/Items/Coin.png"
+    stats {
+        sound = "coin"
+        item_category = coin
+        max_stack = 99
+        item_icon = GameData/Global/Items/Coin.png
+        item_id = 13
+        preview_color = (1.0, 1.0, 0.0)
+        value = 1
+        respawn_time = 0.0
+        pickup_category = "coin"
+    }
+}

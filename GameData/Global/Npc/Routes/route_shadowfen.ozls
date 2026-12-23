@@ -1,0 +1,11 @@
+entity "route_shadowfen" : route {
+    title = "Shadowfen Outpost"
+    stats {
+        kind = portal
+        world = Moonlit_Hill
+        pos = (-128.0, 100.0, 6.0)
+        price = 200
+        speed = 40
+        altitude = 30
+    }
+}

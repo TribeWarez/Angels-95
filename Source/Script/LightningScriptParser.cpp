@@ -217,9 +217,18 @@ EntityStatBlock LightningScriptParser::ParseStatBlock(ParseState& s) {
             // "pistol_01\r", which then matched nothing and the player spawned
             // with no weapon. Invisible in a LF checkout, always broken in the
             // packaged build (CI packs CRLF copies).
-            while (s.pos < s.content->size() &&
-                   !std::isspace((unsigned char)(*s.content)[s.pos]) &&
-                   (*s.content)[s.pos] != '}') s.pos++;
+            // A quoted value runs to its closing quote, spaces included (the
+            // quotes are kept: writers round-trip them and readers strip them).
+            size_t close = std::string::npos;
+            if (s.pos < s.content->size() && (*s.content)[s.pos] == '"') {
+                close = s.content->find_first_of("\"\n", s.pos + 1);
+                if (close != std::string::npos && (*s.content)[close] != '"') close = std::string::npos;
+            }
+            if (close != std::string::npos) s.pos = close + 1;
+            else
+                while (s.pos < s.content->size() &&
+                       !std::isspace((unsigned char)(*s.content)[s.pos]) &&
+                       (*s.content)[s.pos] != '}') s.pos++;
             valStr = s.content->substr(valStart, s.pos - valStart);
             // Try as float first
             char* end = nullptr;
@@ -318,7 +327,17 @@ EntityDef LightningScriptParser::Parse(const std::string& content, const std::st
     if (def.type == EntityType::UNKNOWN)
         fprintf(stderr, "[LightningParser] %s: unknown entity type '%s' — parsing body anyway\n", sourcePath.c_str(), typeName.c_str());
 
-    Expect(s, "{");
+    std::string open = ReadToken(s);
+    if (open == "extends") {
+        SkipWhitespace(s);
+        def.parent = ReadString(s);
+        if (def.parent.empty())
+            fprintf(stderr, "[LightningParser] %s: 'extends' needs a quoted def name\n", sourcePath.c_str());
+        open = ReadToken(s);
+    }
+    if (open != "{")
+        fprintf(stderr, "[LightningParser] %s:%d: expected '{', got '%s'\n",
+                sourcePath.c_str(), s.line, open.c_str());
 
     // Parse body
     while (s.pos < s.content->size()) {
@@ -326,7 +345,16 @@ EntityDef LightningScriptParser::Parse(const std::string& content, const std::st
         if (tok == "}") break;
         if (tok.empty()) break;
 
-        if (tok == "mesh") {
+        if (tok == "title") {
+            Expect(s, "=");
+            def.title = ReadToken(s);
+        } else if (tok == "description") {
+            Expect(s, "=");
+            def.description = ReadToken(s);
+        } else if (tok == "abstract") {
+            Expect(s, "=");
+            def.isAbstract = ReadToken(s) == "true";
+        } else if (tok == "mesh") {
             Expect(s, "=");
             def.mesh = ReadToken(s);
         } else if (tok == "texture") {
@@ -362,9 +390,11 @@ EntityDef LightningScriptParser::Parse(const std::string& content, const std::st
         } else if (tok == "anim_speed") {
             Expect(s, "=");
             def.animSpeed = ReadNumber(s);
+            def.hasAnimSpeed = true;
         } else if (tok == "movement_speed") {
             Expect(s, "=");
             def.movementSpeed = ReadNumber(s);
+            def.hasMovementSpeed = true;
         } else if (tok == "stats") {
             def.stats = ParseStatBlock(s);
         } else if (tok == "actions") {

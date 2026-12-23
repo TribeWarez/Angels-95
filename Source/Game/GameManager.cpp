@@ -215,7 +215,41 @@ std::string GameManager::SerializeState() const {
     // not understand instead of misreading it; mission= follows. v1 = this
     // two-line layout. A file with NO campaign= line is the legacy single-line
     // format (implicit v0) and still loads.
-    return "campaign=1\nmission=" + m_activeMission;
+    std::string out = "campaign=1\nmission=" + m_activeMission;
+    if (!m_reached.empty()) {
+        out += "\nreached=";
+        bool first = true;
+        for (const std::string& w : m_reached) {
+            if (!first) out += ',';
+            out += w;
+            first = false;
+        }
+    }
+    return out;
+}
+
+void GameManager::MarkWorldReached(const std::string& world) {
+    if (!world.empty()) m_reached.insert(world);
+}
+
+bool GameManager::IsWorldReached(const std::string& world) const {
+    if (world.empty()) return true;
+    if (m_reached.count(world)) return true;
+    return world == FirstMissionWorld();
+}
+
+void GameManager::MergeReached(const std::string& data) {
+    std::istringstream in(data);
+    std::string line;
+    const std::string rkey = "reached=";
+    while (std::getline(in, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.rfind(rkey, 0) != 0) continue;
+        std::istringstream list(line.substr(rkey.size()));
+        std::string w;
+        while (std::getline(list, w, ','))
+            if (!w.empty()) m_reached.insert(w);
+    }
 }
 
 bool GameManager::DeserializeState(const std::string& data) {
@@ -248,7 +282,22 @@ bool GameManager::DeserializeState(const std::string& data) {
                 "starting fresh", version);
         return false;
     }
-    return !SetActiveMission(mission).empty();
+    const bool hadReached = data.find("reached=") != std::string::npos;
+    MergeReached(data);
+    if (SetActiveMission(mission).empty()) return false;
+    // Older saves have no reached= line: everything up to the active mission
+    // along the campaign graph was played, so back-fill it.
+    if (!hadReached) {
+        const MissionDef* first = FindMissionByWorld(FirstMissionWorld());
+        int guard = 0;
+        for (const MissionDef* m = first; m && guard < 256; ++guard) {
+            MarkWorldReached(m->world);
+            if (m->name == m_activeMission || m->next.empty()) break;
+            m = FindMission(m->next);
+        }
+    }
+    MarkWorldReached(MissionWorld(m_activeMission));
+    return true;
 }
 
 } // namespace game

@@ -88,6 +88,8 @@ enum EditorMenuCmd {
     // nearest brush face along the view's right axis.
     IDM_SNAP_GROUND,
     IDM_SNAP_SIDE,
+    // Tools > Build Lightmap. Its own number, appended so no existing ID shifts.
+    IDM_BUILD_LIGHTMAP = 3001,
 };
 
 // Box budget for one "Append AutoConvex Collision" run. Past this the command

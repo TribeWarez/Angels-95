@@ -1,0 +1,12 @@
+entity "d_scout_root" : dialogue {
+    stats {
+        text = "Quiet. I am counting movement down there."
+        choice1 = "[?] The Captain sent me."
+        next1 = d_scout_first_report_done
+        if1 = "quest:q_first_report=ready"
+        do1 = "turnin:q_first_report"
+        choice2 = "Where should I look around?"
+        next2 = d_scout_hints
+        choice3 = "Farewell."
+    }
+}

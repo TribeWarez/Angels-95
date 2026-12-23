@@ -1,0 +1,15 @@
+entity "Sovereign_Belt" : armor extends "Gear_Sovereign" {
+    title = "Sovereign Belt"
+    mesh = "GameData/Global/Gear/Sovereign_Belt.obj"
+    texture = "GameData/Global/Gear/gear_t4.png"
+    icon = "GameData/Global/Gear/Sovereign_Belt.png"
+    stats {
+        bonus_armor = 85
+        bonus_loot = 18
+        bonus_move_speed = 5
+        bonus_pouch = 6
+        gear_id = 648
+        equip_slot = "accessory1"
+        respawn_time = 60.0
+    }
+}

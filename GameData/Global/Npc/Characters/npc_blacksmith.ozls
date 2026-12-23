@@ -1,0 +1,15 @@
+entity "npc_blacksmith" : character extends "NpcBase" {
+    title = "Bram"
+    description = "Blacksmith"
+    stats {
+        role = merchant
+        world = Sektor_01_SilentPines
+        pos = (-97.0, -12.0, 18.0)
+        yaw = 90
+        dialogue = d_blacksmith_root
+        greeting = "Mind the sparks."
+        model = GameData/Global/Models/Npc/blacksmith.glb
+        catalog = catalog_blacksmith
+        tint = (255, 255, 255)
+    }
+}

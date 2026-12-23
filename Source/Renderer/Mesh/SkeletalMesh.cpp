@@ -1,5 +1,9 @@
 #include "SkeletalMesh.hpp"
 #include "../../Log.hpp"
+#include "GltfArmature.hpp"
+#include "../ViewModelMotion.hpp"
+#include <cstring>
+#include <raymath.h>
 #include <cctype>
 #include <cmath>
 
@@ -7,8 +11,13 @@
 // so the engine builds against the pinned 5.5 (CI) and newer local toolchains.
 #if defined(RAYLIB_VERSION_MAJOR) && RAYLIB_VERSION_MAJOR >= 6
     #define OZ_ANIM_KEYFRAME_COUNT(a) ((a).keyframeCount)
+    #define OZ_ANIM_POSES(a) ((a).keyframePoses)
+    // 6.0 keeps bone names on the model's skeleton, not on each clip.
+    #define OZ_BONE_NAME(model, anim, b) ((model).skeleton.bones[b].name)
 #else
     #define OZ_ANIM_KEYFRAME_COUNT(a) ((a).frameCount)
+    #define OZ_ANIM_POSES(a) ((a).framePoses)
+    #define OZ_BONE_NAME(model, anim, b) ((anim).bones[b].name)
 #endif
 
 namespace oz {
@@ -55,6 +64,17 @@ bool SkeletalMesh::LoadSkeletal(const std::string& meshPath, const std::string& 
     int count = 0;
     m_anims = LoadModelAnimations(m_diskPath.c_str(), &count);
     m_animCount = (m_anims && count > 0) ? count : 0;
+#if defined(RAYLIB_VERSION_MAJOR) && RAYLIB_VERSION_MAJOR == 5 && RAYLIB_VERSION_MINOR == 5
+    // raylib 5.5 leaves the armature node out of animation frames (see
+    // GltfArmature.hpp). Put it back once, at load.
+    Transform armature;
+    if (m_animCount > 0 &&
+        gltfarm::ParentOfSkeleton(gltfarm::ReadGltfJson(m_diskPath), &armature)) {
+        for (int i = 0; i < m_animCount; i++)
+            ApplyArmature(armature, m_anims[i].framePoses, m_anims[i].frameCount,
+                          m_anims[i].boneCount);
+    }
+#endif
     if (m_animCount <= 0) {
         OZ_WARN("SkeletalMesh: no animation clips in '%s' (static fallback)", m_diskPath.c_str());
     } else {
@@ -137,6 +157,50 @@ void SkeletalMesh::ApplyPose(int clipIndex, float timeSeconds, float fps) const 
         posed.meshCount = (int)m_skinnedMeshes.size();
         UpdateModelAnimation(posed, anim, frame);
     }
+}
+
+void SkeletalMesh::BoostStroke(const char* bone, float factor) {
+    if (m_strokeBoosted || factor <= 0.0f) return;
+    m_strokeBoosted = true;
+    for (int c = 0; c < m_animCount; c++) {
+        ModelAnimation& a = m_anims[c];
+        const int frames = OZ_ANIM_KEYFRAME_COUNT(a);
+        int b = 0;
+        while (b < a.boneCount && b < OZ_MODEL_BONE_COUNT(m_model) &&
+               std::strcmp(OZ_BONE_NAME(m_model, a, b), bone) != 0) b++;
+        if (b >= a.boneCount || b >= OZ_MODEL_BONE_COUNT(m_model) || frames <= 1) continue;
+
+        const Vector3 rest = OZ_ANIM_POSES(a)[0][b].translation;
+        Vector3 peak{0, 0, 0};
+        float reach = 0.0f;
+        int first = -1, last = -1;
+        for (int f = 0; f < frames; f++) {
+            const Vector3 d = Vector3Subtract(OZ_ANIM_POSES(a)[f][b].translation, rest);
+            const float len = Vector3Length(d);
+            if (len < 0.002f) continue;
+            if (first < 0) first = f;
+            last = f;
+            if (len > reach) { reach = len; peak = d; }
+        }
+        if (first < 0) continue;
+
+        // Start a little early and return a little late: the longer stroke
+        // needs the time, or it reads as a twitch.
+        const Stroke s{c, (float)first - 6.0f, (float)last + 9.0f};
+        for (int f = 0; f < frames; f++) {
+            const float amount = StrokeCurve(((float)f - s.first) / (s.last - s.first));
+            OZ_ANIM_POSES(a)[f][b].translation =
+                Vector3Add(rest, Vector3Scale(peak, factor * amount));
+        }
+        m_strokes.push_back(s);
+    }
+}
+
+float SkeletalMesh::StrokeAmount(int clipIndex, float timeSeconds, float fps) const {
+    for (const Stroke& s : m_strokes)
+        if (s.clip == clipIndex)
+            return StrokeCurve((timeSeconds * fps - s.first) / (s.last - s.first));
+    return 0.0f;
 }
 
 bool SkeletalMesh::NeedsShaderSkinning() const {

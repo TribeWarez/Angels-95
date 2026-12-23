@@ -206,7 +206,7 @@ before `InitWindow`, saved on exit).
 | Gap | Detail | Evidence |
 |---|---|---|
 | **[4]** Multi-select / prefabs | Single-object ops only | `AngelEd/Source/Editor.hpp` |
-| **[4]** Lightmap baking | none | — |
+| ~~**[4]** Lightmap baking~~ | **b161:** one top-down ground lightmap per world (sun/moon shadow + sky occlusion); see [Baked lightmaps](Lightmaps) | `Source/World/LightmapBaker.hpp` |
 | **[4]** CI drift | CI builds editor with inline g++ commands, not the `AngelEd/Makefile` | `.github/workflows/ci.yml` |
 | **[2]** Hardcoded pickups | `EditorPickupType` still not fully registry-mapped (Weapons tree landed b58) | `AngelEd/Source/Editor.hpp` |
 

@@ -48,6 +48,21 @@ enum class EntityType : uint8_t {
     OBJECTIVE,
     TRIGGER,
     EVENT,
+    // --- Data-driven game content: inventory, gear and HUD ---
+    ITEM,           // a backpack item with no world pickup of its own
+    GEARSET,        // one set-bonus threshold
+    GEARRULES,      // balance caps
+    EQUIPSLOT,      // label and inventory row of an equipment slot
+    HUDELEMENT,     // one HUD element (art, size limits, layout numbers)
+    GEARFIT,        // how worn gear sits on one character model
+    CHARACTER,      // a friendly, talkable NPC
+    DIALOGUE,       // one dialogue node
+    QUEST,
+    CATALOG,        // merchant stock
+    LOOT,           // what a monster leaves behind
+    ROUTE,          // flight path or portal
+    HUB,            // safe area
+    GATHER,         // herbs and essences picked by hand
     UNKNOWN
 };
 
@@ -77,6 +92,20 @@ inline const char* EntityTypeName(EntityType t) {
         case EntityType::OBJECTIVE:      return "objective";
         case EntityType::TRIGGER:        return "trigger";
         case EntityType::EVENT:          return "event";
+        case EntityType::ITEM:           return "item";
+        case EntityType::GEARSET:        return "gearset";
+        case EntityType::GEARRULES:      return "gearrules";
+        case EntityType::EQUIPSLOT:      return "equipslot";
+        case EntityType::HUDELEMENT:     return "hudelement";
+        case EntityType::GEARFIT:        return "gearfit";
+        case EntityType::CHARACTER:      return "character";
+        case EntityType::DIALOGUE:       return "dialogue";
+        case EntityType::QUEST:          return "quest";
+        case EntityType::CATALOG:        return "catalog";
+        case EntityType::LOOT:           return "loot";
+        case EntityType::ROUTE:          return "route";
+        case EntityType::HUB:            return "hub";
+        case EntityType::GATHER:         return "gather";
         default:                          return "unknown";
     }
 }
@@ -106,6 +135,20 @@ inline EntityType EntityTypeFromName(const std::string& n) {
     if (n == "objective")      return EntityType::OBJECTIVE;
     if (n == "trigger")        return EntityType::TRIGGER;
     if (n == "event")          return EntityType::EVENT;
+    if (n == "item")           return EntityType::ITEM;
+    if (n == "gearset")        return EntityType::GEARSET;
+    if (n == "gearrules")      return EntityType::GEARRULES;
+    if (n == "equipslot")      return EntityType::EQUIPSLOT;
+    if (n == "hudelement")     return EntityType::HUDELEMENT;
+    if (n == "gearfit")        return EntityType::GEARFIT;
+    if (n == "character")      return EntityType::CHARACTER;
+    if (n == "dialogue")       return EntityType::DIALOGUE;
+    if (n == "quest")          return EntityType::QUEST;
+    if (n == "catalog")        return EntityType::CATALOG;
+    if (n == "loot")           return EntityType::LOOT;
+    if (n == "route")          return EntityType::ROUTE;
+    if (n == "hub")            return EntityType::HUB;
+    if (n == "gather")         return EntityType::GATHER;
     return EntityType::UNKNOWN;
 }
 
@@ -143,6 +186,16 @@ struct EntityDef {
     std::string skybox;
     std::string music;
     std::string sourcePath;  // where this was parsed from
+
+    // Inheritance: `entity "Child" : armor extends "Base" { ... }`. The registry
+    // fills every field the child did not author from its base, so consumers
+    // only ever see complete defs. `parent` is kept for the editor.
+    std::string parent;
+    bool isAbstract = false;          // `abstract = true`: a base only, never listed or spawned
+    bool hasAnimSpeed = false;        // authored here (numbers have no "empty" value)
+    bool hasMovementSpeed = false;
+    std::string title;                // display name, may contain spaces
+    std::string description;
 
     // Mesh taxonomy / animation (first-class body keys, GameEngine.Mesh.*)
     std::string meshType;    // "" | "static" | "skeletal"

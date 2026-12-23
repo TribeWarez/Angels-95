@@ -222,6 +222,8 @@ private:
         // the particle as a lit sphere instead of a camera-facing quad; the
         // emitter field was previously written by the loader and never read.
         bool billboard = true;
+        // From the emitter's `glow`: additive, unlit (see ParticleEmitterNode).
+        bool glow = false;
         bool active = false;
         // Claimed by the ambient-weather spawner rather than an OZONE emitter or a
         // Burst. Weather is retargeted (not merely stopped) when the world's
@@ -305,7 +307,7 @@ private:
     // context - never takes particles off screen.
     bool EnsureInstancedResources();
     void DrawInstanced(Camera3D& camera, const std::vector<const LightNode*>& lights,
-                       bool ambient);
+                       bool ambient, bool glowPass = false);
 
     // Modulate a particle colour by the light reaching it. Immediate-mode
     // DrawBillboard cannot carry a custom shader, so lighting is sampled on the

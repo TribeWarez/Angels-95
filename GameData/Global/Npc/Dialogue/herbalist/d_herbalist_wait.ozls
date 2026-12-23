@@ -1,0 +1,7 @@
+entity "d_herbalist_wait" : dialogue {
+    stats {
+        text = "Still short of glands. Only the spiders carry them."
+        choice1 = "I will keep at it."
+        next1 = d_herbalist_root
+    }
+}

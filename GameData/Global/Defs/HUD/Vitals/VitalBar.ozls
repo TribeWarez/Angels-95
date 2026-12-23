@@ -1,0 +1,13 @@
+# A framed bar in the top-left block. fill_* is the fill window in art pixels.
+entity "VitalBar" : hudelement extends "HudElement" {
+    abstract = true
+    stats {
+        width = 1
+        indent = 0
+        advance = 50
+        text_size = 13
+        text_centered = 0
+        tag_first = 0
+        level_badge = 0
+    }
+}

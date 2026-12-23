@@ -1,0 +1,13 @@
+entity "Ironbound_Cuirass" : armor extends "Gear_Ironbound" {
+    title = "Ironbound Cuirass"
+    mesh = "GameData/Global/Gear/Ironbound_Cuirass.obj"
+    texture = "GameData/Global/Gear/gear_t2.png"
+    icon = "GameData/Global/Gear/Ironbound_Cuirass.png"
+    stats {
+        bonus_armor = 70
+        bonus_max_hp = 60
+        gear_id = 622
+        equip_slot = "armor"
+        respawn_time = 60.0
+    }
+}

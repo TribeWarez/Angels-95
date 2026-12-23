@@ -135,7 +135,7 @@ add box 3.253 0.747 3.4 0.36 0.4 0.36 0 4 flags=16384 surfGlow=(1.0,0.65,0.25) s
 add box -7 41 4 2 8 2 0 3
 add box 7 41 4 2 8 2 0 3
 add box 0 41 8.5 16 1 2 0 3
-add box 0 40.8 4 12 6 0.4 0 4 flags=788480 texPath=GameData/Tex/Global/EFX/liquid_water.png panU=0.02 panV=0.07 surfAlpha=0.92
+add box 0 40.8 4 12 6 0.4 0 4 flags=788480 texPath=GameData/Global/EFX/liquid_water.png panU=0.02 panV=0.07 surfAlpha=0.92
 #
 #
 #
@@ -164,7 +164,7 @@ add box 0 40.8 4 12 6 0.4 0 4 flags=788480 texPath=GameData/Tex/Global/EFX/liqui
 # ============================================================================
 # Entities
 # ============================================================================
-levelinfo 0 8 5 0 10 50 0 GameData/Tex/Global/Sky/sky_darknight.png GameData/Tex/Global/Sky/sky_darknight.png
+levelinfo 0 8 5 0 10 50 0 GameData/Global/Sky/sky_darknight.png GameData/Global/Sky/sky_darknight.png
 zone sky -56 -56 -20 56 56 30 1 name=vaults_sky
 zone reverb -16 -14 0 16 44 9 1 name=vaults_nave
 zone reverb -12 -52 0 12 -14 8 1 name=vaults_antechamber

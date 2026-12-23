@@ -740,6 +740,26 @@ void OmegaClient::handle_message(const net::NetworkMessage& msg) {
             }
             break;
         }
+        case net::MessageType::NPC_REPLY: {
+            if (msg.size < sizeof(oz::rpg::WireReply) || !m_on_rpg) break;
+            oz::rpg::WireReply reply;
+            memcpy(&reply, msg.payload, sizeof(reply));
+            m_on_rpg(reply);
+            break;
+        }
+        case net::MessageType::GEAR_STATE: {
+            if (msg.size < sizeof(net::GearStateData)) break;
+            net::GearStateData gsd;
+            memcpy(&gsd, msg.payload, sizeof(gsd));
+            const std::lock_guard<std::mutex> lock(m_msg_mutex);
+            // Unknown players are skipped: the sender repeats this.
+            for (auto& rp : m_remote_players) {
+                if (rp.player_id != gsd.player_id) continue;
+                for (int i = 0; i < 8; i++) rp.gear[i] = gsd.ids[i];
+                break;
+            }
+            break;
+        }
         case net::MessageType::OBJECTIVE_STATE: {
             if (msg.size < sizeof(net::ObjectiveStateData)) break;
             const std::lock_guard<std::mutex> lock(m_msg_mutex);
@@ -982,4 +1002,30 @@ std::string OmegaClient::consume_pending_chat_message() {
     std::string msg = std::move(m_chat_msg);
     m_chat_msg.clear();
     return msg;
+}
+void OmegaClient::send_rpg(const oz::rpg::WireRequest& request) {
+    if (!m_client.is_connected()) return;
+    net::NetworkMessage msg;
+    msg.magic = net::MAGIC;
+    msg.type = static_cast<uint32_t>(net::MessageType::NPC_REQUEST);
+    msg.size = sizeof(request);
+    msg.sequence = 0;
+    msg.timestamp = static_cast<uint32_t>(time(nullptr));
+    std::memcpy(msg.payload, &request, sizeof(request));
+    m_client.send_message(msg);
+}
+
+void OmegaClient::send_gear(const int (&ids)[8], int vial_tier) {
+    if (!m_client.is_connected()) return;
+    net::GearStateData gsd{};
+    for (int i = 0; i < 8; i++) gsd.ids[i] = ids[i];
+    gsd.vial_tier = vial_tier;
+    net::NetworkMessage msg;
+    msg.magic = net::MAGIC;
+    msg.type = static_cast<uint32_t>(net::MessageType::GEAR_STATE);
+    msg.size = sizeof(gsd);
+    msg.sequence = 0;
+    msg.timestamp = static_cast<uint32_t>(time(nullptr));
+    std::memcpy(msg.payload, &gsd, sizeof(gsd));
+    m_client.send_message(msg);
 }

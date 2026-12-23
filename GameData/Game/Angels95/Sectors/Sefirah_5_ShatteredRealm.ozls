@@ -7,7 +7,7 @@ entity "Sefirah_5_ShatteredRealm" : sector {
         numerology = 5
         theme = dmt33
         role = raid
-        skybox = GameData/Tex/Global/Sky/sky_pilgrimage_01.png
+        skybox = GameData/Global/Sky/sky_pilgrimage_01.png
         missions = Citadel_AstralMind,NearDeath_Threshold,Esoteric_Altar_Chambers
     }
 }

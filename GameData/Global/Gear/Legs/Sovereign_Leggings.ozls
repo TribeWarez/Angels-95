@@ -1,0 +1,15 @@
+entity "Sovereign_Leggings" : armor extends "Gear_Sovereign" {
+    title = "Sovereign Leggings"
+    mesh = "GameData/Global/Gear/Sovereign_Leggings.obj"
+    texture = "GameData/Global/Gear/gear_t4.png"
+    icon = "GameData/Global/Gear/Sovereign_Leggings.png"
+    stats {
+        bonus_armor = 175
+        bonus_max_hp = 160
+        bonus_loot = 5
+        bonus_move_speed = 10
+        gear_id = 645
+        equip_slot = "legs"
+        respawn_time = 60.0
+    }
+}

@@ -1,0 +1,15 @@
+entity "Sovereign_Heavy_Plate" : armor extends "Gear_Sovereign" {
+    title = "Sovereign Heavy Plate"
+    mesh = "GameData/Global/Gear/Sovereign_Heavy_Plate.obj"
+    texture = "GameData/Global/Gear/gear_t4.png"
+    icon = "GameData/Global/Gear/Sovereign_Heavy_Plate.png"
+    stats {
+        bonus_armor = 260
+        bonus_xp = 8
+        bonus_pierce = 12
+        bonus_knockback = 28
+        gear_id = 641
+        equip_slot = "armor"
+        respawn_time = 60.0
+    }
+}

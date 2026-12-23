@@ -19,7 +19,7 @@
 #
 # Usage (from the repo root):
 #   powershell -ExecutionPolicy Bypass -File tools/convert_fbx.ps1
-#   powershell ... -File tools/convert_fbx.ps1 -Root "GameData/Tex/Global/Gun/Pistol_01"
+#   powershell ... -File tools/convert_fbx.ps1 -Root "GameData/Global/Gun/Pistol_01"
 #   powershell ... -File tools/convert_fbx.ps1 -NoFlatten
 #   powershell ... -File tools/convert_fbx.ps1 -Animated
 #
@@ -33,7 +33,7 @@
 # reload clips, so only use it for static-only art).
 
 param(
-    [string]$Root = "GameData/Tex/Global/Gun",
+    [string]$Root = "GameData/Global/Gun",
     [string]$Fbx2gltf = "",
     [switch]$NoFlatten,
     [switch]$Animated,     # accepted for older invocations; default is on

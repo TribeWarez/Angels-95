@@ -49,6 +49,12 @@ enum class GameAction : int {
     // Hold to show the scoreboard. F1 because Tab is the inventory and the
     // arena modes need the table reachable without leaving the fight.
     Scoreboard,
+    // World map window (UI/MapWindow.hpp): region map -> continent map -> closed.
+    WorldMap,
+    FreeCursor,     // hold: mouse pointer on the HUD, camera frozen
+    ToggleGroup,    // show / hide the group frames
+    Chat,
+    QuestLog,       // NPC quests (UI/RpgUi.hpp)
     Count
 };
 
@@ -95,6 +101,11 @@ inline const ActionDef kDefs[] = {
     {GameAction::Hotbar7,     "hotbar_7",     "Hotbar 7",      KEY_SEVEN},
     {GameAction::Hotbar8,     "hotbar_8",     "Hotbar 8",      KEY_EIGHT},
     {GameAction::Scoreboard,  "scoreboard",   "Scoreboard (hold)", KEY_F1},
+    {GameAction::WorldMap,    "world_map",    "World Map",     KEY_M},
+    {GameAction::FreeCursor,  "free_cursor",  "Free Cursor (hold)", KEY_LEFT_ALT},
+    {GameAction::ToggleGroup, "toggle_group", "Show/Hide Group", KEY_P},
+    {GameAction::Chat,        "chat",         "Chat",          KEY_T},
+    {GameAction::QuestLog,    "quest_log",    "Quest Log",     KEY_J},
 };
 inline constexpr int kActionCount = (int)(sizeof(kDefs) / sizeof(kDefs[0]));
 static_assert(kActionCount == (int)GameAction::Count,
@@ -102,6 +113,8 @@ static_assert(kActionCount == (int)GameAction::Count,
 
 inline int g_keys[kActionCount] = {};
 inline bool g_loaded = false;
+// Set while a text box has the keyboard: no action may fire from typed letters.
+inline bool g_suppressed = false;
 
 inline bool IsValidKey(int key) {
     if (key >= kMouseBase && key <= kMouseBase + 2) return true;   // L/M/R
@@ -126,12 +139,14 @@ inline int Key(GameAction a) {
 }
 
 inline bool Down(GameAction a) {
+    if (g_suppressed) return false;
     const int k = Key(a);
     if (k >= kMouseBase) return IsMouseButtonDown(k - kMouseBase);
     return k > 0 && IsKeyDown(k);
 }
 
 inline bool Pressed(GameAction a) {
+    if (g_suppressed) return false;
     const int k = Key(a);
     if (k >= kMouseBase) return IsMouseButtonPressed(k - kMouseBase);
     return k > 0 && IsKeyPressed(k);

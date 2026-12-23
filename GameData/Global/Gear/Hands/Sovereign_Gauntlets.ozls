@@ -1,0 +1,14 @@
+entity "Sovereign_Gauntlets" : armor extends "Gear_Sovereign" {
+    title = "Sovereign Gauntlets"
+    mesh = "GameData/Global/Gear/Sovereign_Gauntlets.obj"
+    texture = "GameData/Global/Gear/gear_t4.png"
+    icon = "GameData/Global/Gear/Sovereign_Gauntlets.png"
+    stats {
+        bonus_armor = 120
+        bonus_pierce = 16
+        bonus_attack_speed = 15
+        gear_id = 649
+        equip_slot = "accessory2"
+        respawn_time = 60.0
+    }
+}

@@ -5,12 +5,12 @@ entity "alshaddai_sky" : skyzone {
     fog_color = (0.84, 0.72, 0.55)
     fog_density = 0.005
     ambient_light = (0.60, 0.53, 0.44)
-    skybox = "GameData/Tex/Global/Sky/sky_noon.png"
+    skybox = "GameData/Global/Sky/sky_noon.png"
     actions {
         on_enter {
             set_fog 0.84 0.72 0.55 0.005
             set_ambient 0.60 0.53 0.44
-            set_skybox "GameData/Tex/Global/Sky/sky_noon.png"
+            set_skybox "GameData/Global/Sky/sky_noon.png"
             say "AlShaddai - the market is empty and the gate still opens"
         }
         on_exit {

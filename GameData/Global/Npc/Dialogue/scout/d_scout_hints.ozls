@@ -1,0 +1,7 @@
+entity "d_scout_hints" : dialogue {
+    stats {
+        text = "The old watchtower to the north-west still holds supplies. The cairn by the falls is worth the walk."
+        choice1 = "Thanks."
+        next1 = d_scout_root
+    }
+}

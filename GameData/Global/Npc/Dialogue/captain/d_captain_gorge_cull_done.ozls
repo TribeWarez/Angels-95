@@ -1,0 +1,7 @@
+entity "d_captain_gorge_cull_done" : dialogue {
+    stats {
+        text = "Good work. The stairs will hold for a while. Take these."
+        choice1 = "Thank you."
+        next1 = d_captain_root
+    }
+}

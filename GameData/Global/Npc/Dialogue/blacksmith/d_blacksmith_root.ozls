@@ -1,0 +1,9 @@
+entity "d_blacksmith_root" : dialogue {
+    stats {
+        text = "Good steel keeps you breathing. Look, but do not lean on the forge."
+        choice1 = "Show me your work."
+        next1 = d_blacksmith_root
+        do1 = "shop:catalog_blacksmith"
+        choice2 = "Farewell."
+    }
+}

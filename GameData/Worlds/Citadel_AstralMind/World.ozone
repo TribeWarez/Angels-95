@@ -150,7 +150,7 @@ add box 0 39 13.7 12 1.4 2 0 3
 # ============================================================================
 # Entities
 # ============================================================================
-levelinfo 0 8 5 0 10 50 0 GameData/Tex/Global/Sky/sky_pilgrimage_01.png GameData/Tex/Global/Sky/sky_pilgrimage_01.png
+levelinfo 0 8 5 0 10 50 0 GameData/Global/Sky/sky_pilgrimage_01.png GameData/Global/Sky/sky_pilgrimage_01.png
 zone sky -74 -74 -30 74 74 50 1 name=astral_sky
 zone reverb -17 -17 -3 17 17 14 1 name=astral_island
 zone sound -70 -70 -21 70 70 -18 1 name=astral_plain

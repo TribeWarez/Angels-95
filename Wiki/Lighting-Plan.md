@@ -1,6 +1,8 @@
 # Lighting Plan — dynamic shadows and "Compiling Lighting"
 
-Status: **design only. Nothing in this document is implemented.** Written after a
+Status: **design only. Nothing in this document is implemented**, with one exception: since b161 a world can carry
+one baked top-down ground lightmap for static sun/moon shadows (see [Baked lightmaps](Lightmaps)); the per-light
+shadow and "Compiling Lighting" work below is still open. Written after a
 full audit of `Source/Renderer/LitLightning.*`, `Source/Renderer/rlights/`,
 `GameData/Shaders/Lights/LitFog.fs`, `GameData/Shaders/Surface.fs`, and the client
 and editor render paths. This file exists so the next person does not have to

@@ -1,0 +1,8 @@
+entity "Utility_Inventory" : hudelement extends "UtilityButton" {
+    title = "INVENTORY"
+    icon = "GameData/Tex/Engine/UI/ui_utility_inventory.png"
+    stats {
+        order = 3
+        action = "inventory"
+    }
+}

@@ -1,0 +1,14 @@
+entity "Enforcer_Heavy_Plate" : armor extends "Gear_Enforcer" {
+    title = "Enforcer Heavy Plate"
+    mesh = "GameData/Global/Gear/Enforcer_Heavy_Plate.obj"
+    texture = "GameData/Global/Gear/gear_t3.png"
+    icon = "GameData/Global/Gear/Enforcer_Heavy_Plate.png"
+    stats {
+        bonus_armor = 145
+        bonus_loot = 4
+        bonus_knockback = 18
+        gear_id = 631
+        equip_slot = "armor"
+        respawn_time = 60.0
+    }
+}

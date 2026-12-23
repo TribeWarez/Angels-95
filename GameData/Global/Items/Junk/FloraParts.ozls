@@ -1,0 +1,14 @@
+entity "FloraParts" : item extends "InventoryItem" {
+    title = "Unidentified Flora Parts"
+    description = "A tied bundle of roots and clippings. Someone may know what it is."
+    icon = "GameData/Global/Items/Junk/FloraParts.png"
+    stats {
+        item_id = 806
+        item_category = material
+        max_stack = 20
+        item_icon = GameData/Global/Items/Junk/FloraParts.png
+        value = 5
+        sell_price = 32
+        preview_color = (0.5, 0.4, 0.25)
+    }
+}

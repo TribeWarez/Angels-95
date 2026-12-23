@@ -1,0 +1,16 @@
+entity "d_armorer_root" : dialogue {
+    stats {
+        text = "Valendor stands, under the moon as it always has."
+        choice1 = "[!] Do you need materials?"
+        next1 = d_armorer_citadel_hides_offer
+        if1 = "quest:q_citadel_hides=available"
+        choice2 = "[?] Here are your hides."
+        next2 = d_armorer_citadel_hides_done
+        if2 = "quest:q_citadel_hides=ready"
+        do2 = "turnin:q_citadel_hides"
+        choice3 = "Trade."
+        next3 = d_armorer_root
+        do3 = "shop:catalog_quartermaster"
+        choice4 = "Farewell."
+    }
+}

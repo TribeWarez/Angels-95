@@ -57,6 +57,13 @@ public:
     // See oz::Mesh: true only on a GPU-skinning raylib build.
     bool NeedsShaderSkinning() const override;
 
+    // Lengthen a sliding part's stroke (a shotgun pump) in every clip that moves
+    // `bone`: `factor` times the authored travel, eased instead of snapping.
+    // Idempotent - the mesh is shared through the cache.
+    void BoostStroke(const char* bone, float factor);
+    // 0..1: how far that part is pulled at this moment of a clip.
+    float StrokeAmount(int clipIndex, float timeSeconds, float fps = kSkeletalClipFps) const;
+
     // True when every vertex bone index fits the one skeleton raylib loaded.
     // Computed once at load (BoneIdsFitSkeleton) so a multi-skin asset can be
     // rejected before raylib indexes model.boneMatrices out of range.
@@ -66,6 +73,9 @@ private:
     ModelAnimation* m_anims = nullptr;
     int m_animCount = 0;
     bool m_skeletonFits = true;
+    bool m_strokeBoosted = false;
+    struct Stroke { int clip; float first, last; };   // frame window
+    std::vector<Stroke> m_strokes;
     // ApplyPose is const (apply-pose-then-draw from a shared asset), so the
     // "this clip can never play" warning is latched through a mutable flag.
     mutable bool m_invalidWarned = false;

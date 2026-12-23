@@ -1,0 +1,9 @@
+// An equipment slot's label and row in the inventory window. `index` is the
+// engine slot: 0 armor, 1 jewelry1, 2 jewelry2, 3 helmet, 4 boots, 5 legs, 6 accessory1, 7 accessory2
+entity "EquipSlot" : equipslot {
+    abstract = true
+    stats {
+        index = -1
+        row = 0
+    }
+}

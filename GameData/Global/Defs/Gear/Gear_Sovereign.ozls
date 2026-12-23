@@ -1,0 +1,7 @@
+entity "Gear_Sovereign" : armor extends "GearPiece" {
+    abstract = true
+    description = "Aether-Forged Sovereign set"
+    stats {
+        tier = 4
+    }
+}

@@ -228,6 +228,13 @@ struct MeshObjectNode {
     float scale = 1.0f;
     bool skeletal = false;
     bool windAffected = false;  // foliage: swayed by enclosing WindZones
+    float maxDrawDistance = 0.0f; // not drawn further than this from a perspective camera (0 = unlimited)
+    // Distance LOD: beyond lodDistance (near edge of the bounds, perspective
+    // cameras only) the static prop draws lodPath instead - e.g. a merged forest
+    // cell as crossed-card impostors, a cliff cell as its light variant.
+    std::string lodPath;
+    float lodDistance = 0.0f;
+    std::shared_ptr<oz::Mesh> lodMesh;
     std::string animClip;       // clip name (skeletal only)
     std::string animFile;       // external .ozanim vertex-keyframe clip (skeletal)
     float animSpeed = 1.0f;     // playback speed multiplier
@@ -322,6 +329,9 @@ struct ProjectileNode {
     // Element identity (halo shape, future status effect). Only meaningful when
     // `spell` is set; guns stay Arcane.
     SpellElement element = SpellElement::Arcane;
+    // Visual only: offset from the gameplay origin to the gun barrel, so the
+    // tracer leaves the muzzle and then joins the real path.
+    Vector3 visualOffset{0.0f, 0.0f, 0.0f};
 };
 
 // Pickup node - collectible items in the world
@@ -399,6 +409,10 @@ struct ParticleEmitterNode {
     float radius = 0.0f;            // spawn volume radius (0 = point)
     std::string texturePath;        // optional billboard texture (EFX)
     bool billboard = true;
+    // Self-lit: drawn additively and NOT multiplied by the scene lights, so
+    // fireflies, spores, embers and glowing haze read as light sources instead
+    // of grey specks. OZONE slot 21 / `glow=`; defaults on for `fly` and `wisp`.
+    bool glow = false;
     bool active = true;
 };
 
@@ -549,9 +563,18 @@ public:
     void RespawnPlayerAtStart(Camera3D& camera);
 
     // Projectile nodes
+    // Start the newest `count` projectiles visually at `muzzle`.
+    void AnchorNewProjectiles(Vector3 muzzle, int count) {
+        for (size_t i = m_projectiles.size(); i > 0 && count > 0; --i, --count) {
+            ProjectileNode& p = m_projectiles[i - 1];
+            p.visualOffset = {muzzle.x - p.position.x, muzzle.y - p.position.y,
+                              muzzle.z - p.position.z};
+        }
+    }
     int SpawnProjectile(const ProjectileNode& node);
     void UpdateProjectiles(float dt);
     void DrawProjectiles(Camera3D& camera, Shader litShader = {0});
+    void DrawBulletTracers(Vector3 eye) const;
     void ClearProjectiles();
     std::vector<ProjectileNode>& GetProjectiles() { return m_projectiles; }
     const std::vector<ProjectileNode>& GetProjectiles() const { return m_projectiles; }

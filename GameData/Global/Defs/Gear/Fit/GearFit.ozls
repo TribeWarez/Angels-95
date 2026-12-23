@@ -1,0 +1,10 @@
+# Where worn gear sits on a character. One child per roster character
+# (`character` = its id). *_at is the position and *_size the box, both as
+# fractions of the character's height: +z forward, -x the character's right.
+# *_tilt is a roll in degrees. foot_bare_* apply while leg armour is worn.
+entity "GearFit" : gearfit {
+    abstract = true
+    stats {
+        yaw_offset = 0
+    }
+}

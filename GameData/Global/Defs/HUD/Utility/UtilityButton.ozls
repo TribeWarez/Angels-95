@@ -1,0 +1,4 @@
+# A button of the bottom-left bar. action: quests, skills, inventory, stats, group, system.
+entity "UtilityButton" : hudelement extends "HudElement" {
+    abstract = true
+}

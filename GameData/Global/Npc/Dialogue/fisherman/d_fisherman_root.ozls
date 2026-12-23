@@ -1,0 +1,8 @@
+entity "d_fisherman_root" : dialogue {
+    stats {
+        text = "Shh. They bite better when nobody is shooting."
+        choice1 = "Take me back up to the outpost. (2s)"
+        do1 = "travel:route_oakhaven"
+        choice2 = "Farewell."
+    }
+}

@@ -1,0 +1,14 @@
+entity "Scarweed" : item extends "InventoryItem" {
+    title = "Scarweed"
+    description = "Glowing emerald thornweed from The Scar and the Silent Gorge."
+    icon = "GameData/Global/Items/Herbs/Scarweed.png"
+    stats {
+        item_id = 821
+        item_category = material
+        max_stack = 20
+        item_icon = GameData/Global/Items/Herbs/Scarweed.png
+        value = 4
+        sell_price = 28
+        preview_color = (0.3, 0.85, 0.35)
+    }
+}

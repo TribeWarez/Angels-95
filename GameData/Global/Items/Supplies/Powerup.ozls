@@ -1,0 +1,16 @@
+entity "Powerup" : pickup extends "InventoryItem" {
+    title = "Powerup"
+    description = "Mysterious power"
+    icon = "GameData/Global/Items/Powerup.png"
+    stats {
+        sound = "powerup"
+        item_category = powerup
+        max_stack = 5
+        item_icon = GameData/Global/Items/Powerup.png
+        item_id = 14
+        preview_color = (1.0, 0.0, 1.0)
+        value = 0
+        respawn_time = 60.0
+        pickup_category = "powerup"
+    }
+}

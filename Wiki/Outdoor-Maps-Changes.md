@@ -27,7 +27,7 @@ on a float comparison boundary.
 ```
 # Cascade sheet (0.2 thick), 0.1 clear of the solid face it hangs on
 add box <x> <y> <zmid> 0.2 <h> <d> 0 \
-  texPath=GameData/Tex/Global/EFX/waterfall_streaks.png texScaleU=1.5 texScaleV=1 \
+  texPath=GameData/Global/EFX/waterfall_streaks.png texScaleU=1.5 texScaleV=1 \
   flags=268962944 surfAlpha=0.9 panV=-0.35
 ```
 

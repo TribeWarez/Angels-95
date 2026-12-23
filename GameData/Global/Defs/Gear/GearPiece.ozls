@@ -1,0 +1,10 @@
+// Base of wearable gear. Children set gear_id, equip_slot and bonus_* stats.
+// Bonus keys: bonus_armor bonus_armor_pct bonus_max_hp bonus_mana bonus_energy bonus_xp bonus_loot bonus_pierce
+//             bonus_crit_chance bonus_crit_dmg bonus_attack_speed bonus_move_speed bonus_dodge bonus_cooldown bonus_knockback bonus_pouch
+entity "GearPiece" : armor extends "InventoryItem" {
+    abstract = true
+    stats {
+        sound = "armor"
+        item_category = armor
+    }
+}

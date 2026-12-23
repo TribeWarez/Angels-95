@@ -1,0 +1,9 @@
+entity "hub_river_dock" : hub {
+    // Monsters do not attack or enter here.
+    title = "River Dock"
+    stats {
+        world = Sektor_01_SilentPines
+        pos = (27.0, 52.0, 0.4)
+        radius = 10
+    }
+}

@@ -1,0 +1,7 @@
+entity "d_armorer_citadel_hides_done" : dialogue {
+    stats {
+        text = "These will do. Come back when you have more."
+        choice1 = "Thank you."
+        next1 = d_armorer_root
+    }
+}

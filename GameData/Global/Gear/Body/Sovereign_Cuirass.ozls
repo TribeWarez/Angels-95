@@ -1,0 +1,15 @@
+entity "Sovereign_Cuirass" : armor extends "Gear_Sovereign" {
+    title = "Sovereign Cuirass"
+    mesh = "GameData/Global/Gear/Sovereign_Cuirass.obj"
+    texture = "GameData/Global/Gear/gear_t4.png"
+    icon = "GameData/Global/Gear/Sovereign_Cuirass.png"
+    stats {
+        bonus_armor = 220
+        bonus_max_hp = 240
+        bonus_loot = 6
+        bonus_pierce = 10
+        gear_id = 642
+        equip_slot = "armor"
+        respawn_time = 60.0
+    }
+}

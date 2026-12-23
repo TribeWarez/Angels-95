@@ -1,0 +1,14 @@
+entity "npc_fen_portal" : character extends "NpcBase" {
+    title = "Seer Vell"
+    description = "Portal Master"
+    stats {
+        role = transport
+        world = Moonlit_Hill
+        pos = (-120.0, 110.0, 6.0)
+        yaw = 210
+        dialogue = d_fenportal_root
+        greeting = "The stones are ready."
+        routes = "route_oakhaven,route_valendor"
+        tint = (180, 160, 255)
+    }
+}

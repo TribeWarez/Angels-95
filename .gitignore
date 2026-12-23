@@ -110,6 +110,11 @@ GameData/Screenshots/*
 !GameData/Screenshots/Citadel_AstralMind_*.png
 !GameData/Screenshots/Esoteric_Altar_Chambers_*.png
 !GameData/Screenshots/NearDeath_Threshold_*.png
+# b161 showcase (README/Wiki feature shots, Northwind before/after, the launcher)
+!GameData/Screenshots/Showcase_*.png
+!GameData/Screenshots/Northwind_Refinery_before_after.jpg
+!GameData/Screenshots/Launcher_*.png
+!GameData/Screenshots/Launcher_*.jpg
 
 # Scratch plan files (keep main plan files tracked)
 PLAN_STUBS_*.scratch
@@ -132,3 +137,8 @@ tools/vscode/dist/
 /shots/
 # In-game screenshots (F12 or similar) land in the repo root.
 /screenshot*.png
+
+# Session scratch (never part of a release): Claude working copies, backups and
+# transfer archives, and the folder of files waiting to be deleted by hand.
+/Claude outputs/
+/_to_delete/

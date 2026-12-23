@@ -1,3 +1,4 @@
+#include "../Game/Rpg/RpgData.hpp"
 #include "GameState.hpp"
 #include "../World/OzoneParser.hpp"
 #include "../World/GameType.hpp"
@@ -228,16 +229,6 @@ void GameState::init_worlds(const std::string& gamedata_dir,
             }
         }
 
-        // World 0 is the server's primary map (current_map_name()), so its rules
-        // drive the single global match. Other worlds keep their own rules in ws;
-        // they no longer overwrite the globals (the old last-world-wins bug).
-        if (i == 0) {
-            m_gameTypeInfo = ws.gameTypeInfo;
-            m_max_players = ws.max_players;
-            m_friendly_fire = ws.friendly_fire;
-            m_match.type = ws.gameTypeInfo.id;
-        }
-
         // Create partitions
         ws.partitions.resize(PARTITIONS_PER_WORLD);
         float dx = (ws.world_max_x - ws.world_min_x) / PARTITION_COLS;
@@ -331,8 +322,26 @@ void GameState::init_worlds(const std::string& gamedata_dir,
                  ws.global_npcs.size(), ws.global_pickups.size());
     }
 
+    // Resolve the initial globals from the actual default world (--world can
+    // retarget the default after init_worlds; set_default_world re-applies).
+    apply_world_rules(m_defaultWorld);
+
     // Last, because it needs every world's `mission` seeded above.
     apply_starting_mission();
+}
+
+// Copy the resolved game rules of `world_index` into the globals that own the
+// match/scoring/team/friendly-fire state. init_worlds used to hard-code index 0,
+// so a DM world selected with --world still ran world 0's rules and
+// arena_mode() stayed off. The per-world values remain the source of truth.
+void GameState::apply_world_rules(int world_index) {
+    if (m_worlds.empty()) return;
+    if (world_index < 0 || world_index >= (int)m_worlds.size()) world_index = 0;
+    const WorldState& ws = m_worlds[(size_t)world_index];
+    m_gameTypeInfo = ws.gameTypeInfo;
+    m_max_players = ws.max_players;
+    m_friendly_fire = ws.friendly_fire;
+    m_match.type = ws.gameTypeInfo.id;
 }
 
 // `--mission <name>`: the operator chose WHERE the arc starts, so every world
@@ -679,7 +688,7 @@ uint32_t GameState::add_player(uint32_t id, const char* name, int team, int requ
     player.id = id;
     strncpy(player.name, name, sizeof(player.name) - 1);
     player.name[sizeof(player.name) - 1] = '\0';
-    player.health = player.max_health;
+    player.health = player.EffectiveMaxHealth();
     player.mana = 0.0f;
     player.psychic_energy = 0.0f;
     player.level = 1;
@@ -782,7 +791,11 @@ bool GameState::update_player_position(uint32_t id, float x, float y, float z,
                 OZ_INFO("update_player_position(id=%u): adopting the client position "
                         "after a server-side spawn (delta %.1f,%.1f,%.1f)",
                         id, dx, dy, dz);
-                p->position_grace_until = 0.0;
+                // Keep the window open: a joining client reports its pre-load
+                // camera first and only then lands on the pad the server chose, so
+                // an adopt-once window was spent on the junk position and the real
+                // arrival was then dropped ~30 times as a "teleport". Every jump
+                // inside the (10 s) window is a placement, not a cheat.
                 p->position_rejects = 0;
             } else if (++p->position_rejects >= kMaxConsecutiveRejects) {
                 OZ_WARN("update_player_position(id=%u): %d consecutive rejects - "
@@ -852,6 +865,10 @@ bool GameState::set_default_world(const std::string& name) {
     for (size_t i = 0; i < m_worlds.size(); ++i) {
         if (m_worlds[i].name == name) {
             m_defaultWorld = (int)i;
+            // The active/default world owns the match rules: --world must not
+            // only move join placement, it must also engage that world's mode
+            // (e.g. a DM world needs arena_mode() on) and player cap.
+            apply_world_rules(m_defaultWorld);
             return true;
         }
     }
@@ -924,6 +941,7 @@ void GameState::tick_npcs(WorldState& ws, float dt) {
             // different world — all worlds are authored near the origin, so a
             // naive distance check would pull NPCs across world boundaries.
             if (pp.world_index != ws.world_index) continue;
+            if (oz::rpg::Data().HubAt(ws.name, pp.position.x, pp.position.z)) continue;   // safe hub
             // VERTICAL GATE. `pp.position` is the EYE the client sends; the NPC's
             // `position` is its feet. The attack test below is horizontal only, so
             // without this an NPC standing under a flying/noclipping player
@@ -950,6 +968,9 @@ void GameState::tick_npcs(WorldState& ws, float dt) {
                 nearest_player = &pp;
             }
         }
+
+        if (npc.state == NpcState::CHASE && oz::rpg::Data().HubAt(ws.name, npc.position.x, npc.position.z))
+            npc.state = NpcState::RETURN;
 
         switch (npc.state) {
             case NpcState::IDLE:
@@ -1071,6 +1092,7 @@ void GameState::tick_npcs(WorldState& ws, float dt) {
                         npc.state = NpcState::IDLE;
                         npc.state_timer = 0;
                         npc.health = npc.max_health; // heal on return
+                        npc.taggers.clear();
                     } else {
                         float speed_factor = npc.speed * dt;
                         npc.position.x += (dx / dist_to_spawn) * speed_factor;
@@ -1197,21 +1219,25 @@ bool GameState::collect_pickup(uint32_t player_id, int pickup_id, int world_inde
     // Apply pickup effect
     switch (pickup->type) {
         case PickupType::HEALTH:
-            player->health = std::min(player->max_health, player->health + pickup->value);
+            player->health = std::min(player->EffectiveMaxHealth(), player->health + pickup->value);
             break;
         case PickupType::MANA:
-            player->mana = std::min(player->max_mana, player->mana + pickup->value);
+            player->mana = std::min(player->EffectiveMaxMana(), player->mana + pickup->value);
             break;
         case PickupType::PSYCHIC:
-            player->psychic_energy = std::min(player->max_psychic_energy, player->psychic_energy + pickup->value);
+            player->psychic_energy = std::min(player->EffectiveMaxEnergy(), player->psychic_energy + pickup->value);
             break;
         case PickupType::ARMOR:
             // Raises the mitigation score consumed by damage_player(). Also
             // tops health so the pickup is not a pure downgrade.
             player->armor += (float)pickup->value;
-            player->health = std::min(player->max_health + 50, player->health + pickup->value);
+            player->health = std::min(player->EffectiveMaxHealth() + 50, player->health + pickup->value);
             break;
         case PickupType::WEAPON: // Unlocks Object1-5
+            // Gear and level items travel this path by def name but are not
+            // weapons: no slot, and owning one does not refuse another.
+            if (oz::gear::FindByDef(pickup->weapon_def_name) ||
+                oz::gear::FindUtilityByDef(pickup->weapon_def_name)) break;
             // REFUSE a weapon the player already carries. Checked BEFORE the
             // pickup is consumed (pickup->active = false below), so the weapon
             // stays in the world for someone else instead of being eaten by a
@@ -1264,17 +1290,40 @@ void GameState::respawn_pickup(WorldState& ws, ServerPickup& pickup) {
 // ---------------------------------------------------------------------------
 // XP system
 // ---------------------------------------------------------------------------
+void GameState::set_player_gear(uint32_t player_id, const int (&ids)[8], int vial_tier) {
+    ServerPlayer* p = get_player(player_id);
+    if (!p) return;
+    p->gear_legacy = 0.0f;
+    for (int s = 0; s < 8; s++) {
+        const oz::gear::Piece* piece = oz::gear::Find(ids[s]);
+        p->gear_ids[s] = (piece && (int)piece->slot == s) ? ids[s] : 0;
+        if (p->gear_ids[s] && piece->tier == 1) {
+            const EntityDef* def = LightningEntityRegistry::Instance().Find(piece->def);
+            if (def) {
+                auto it = def->stats.floats.find("defense");
+                if (it != def->stats.floats.end()) p->gear_legacy += it->second;
+            }
+        }
+    }
+    p->gear = oz::gear::Compute(p->gear_ids);
+    p->gear_vial = (vial_tier >= 2 && vial_tier <= 4) ? vial_tier : 0;
+    p->gear.s.xp += oz::gear::Vial(p->gear_vial).xp;
+    p->health = std::min(p->health, p->EffectiveMaxHealth());
+    p->mana = std::min(p->mana, p->EffectiveMaxMana());
+    p->psychic_energy = std::min(p->psychic_energy, p->EffectiveMaxEnergy());
+}
+
 void GameState::add_xp(uint32_t player_id, int amount) {
     ServerPlayer* p = get_player(player_id);
     if (!p) return;
-    p->xp += amount;
+    p->xp += (int)(amount * (1.0f + p->gear.s.xp / 100.0f) + 0.5f);
     int new_level = get_player_xp_level(p->xp);
     while (new_level > p->level) {
         p->level++;
         p->max_health += 10;  // Gain 10 HP per level
         p->max_mana += 5;     // Gain 5 MP per level
-        p->health = p->max_health; // Full heal on level up
-        p->mana = p->max_mana;
+        p->health = p->EffectiveMaxHealth(); // Full heal on level up
+        p->mana = p->EffectiveMaxMana();
         p->xp_to_next = xp_needed_for_level(p->level);
         OZ_INFO("Player %s leveled up to %d!", p->name, p->level);
     }
@@ -1287,7 +1336,15 @@ void GameState::add_xp(uint32_t player_id, int amount) {
 void GameState::damage_npc(ServerNPC& npc, int amount, uint32_t killer_id,
                            oz::gametype::DamageSource source, int world_index) {
     if (npc.state == NpcState::DEAD) return; // dead NPCs can't be re-killed
+    if (ServerPlayer* killer = (killer_id != UINT32_MAX) ? get_player(killer_id) : nullptr) {
+        const oz::gear::Hit hit = oz::gear::Attack(killer->gear, (float)amount,
+                                                   (float)(rand() % 100), killer->gear_hits);
+        amount = (int)(hit.damage + 0.5f);
+    }
     npc.health -= amount;
+    if (killer_id != UINT32_MAX &&
+        std::find(npc.taggers.begin(), npc.taggers.end(), killer_id) == npc.taggers.end())
+        npc.taggers.push_back(killer_id);
     if (npc.health <= 0) {
         npc.active = false;
         npc.health = 0;
@@ -1303,7 +1360,9 @@ void GameState::damage_npc(ServerNPC& npc, int amount, uint32_t killer_id,
             add_xp(killer_id, XP_PER_KILL);
             OZ_INFO("Killer %u awarded %d XP for NPC kill", killer_id, XP_PER_KILL);
             register_kill(killer_id, UINT32_MAX, source);
+            if (on_npc_killed) on_npc_killed(npc, killer_id, world_index);
         }
+        npc.taggers.clear();
     }
 }
 
@@ -1346,9 +1405,9 @@ bool GameState::choose_spawn(int world_index, uint32_t player_id,
 bool GameState::respawn_dead_player(ServerPlayer& player) {
     WorldState* ws = get_world(player.world_index);
     if (!ws) return false;
-    player.health = (int)player.max_health;
-    player.mana = player.max_mana;
-    player.psychic_energy = player.max_psychic_energy;
+    player.health = (int)player.EffectiveMaxHealth();
+    player.mana = player.EffectiveMaxMana();
+    player.psychic_energy = player.EffectiveMaxEnergy();
     player.stamina = net::SERVER_MAX_STAMINA;
     oz::spawn::Point spawn;
     if (choose_spawn(player.world_index, player.id, spawn)) {
@@ -1417,7 +1476,27 @@ void GameState::damage_player(ServerPlayer& player, int amount,
     // hurt until the next match starts.
     if (match_over() && arena_mode()) return;
     const float health_before = player.health;
-    float mitigated = oz::MitigateDamage((float)amount, (float)player.armor);
+    // Gear: dodge, then the attacker's crit / piercing against effective
+    // armor. Overcharged Core's bonus ignores armor.
+    if ((float)(rand() % 100) < player.gear.s.dodge) return;
+    float raw = (float)amount, trueDamage = 0.0f, pierce = 0.0f;
+    ServerPlayer* attacker = (attacker_id != UINT32_MAX && attacker_id != player.id)
+                                 ? get_player(attacker_id) : nullptr;
+    const double now = (double)time(nullptr);
+    if (attacker) {
+        const oz::gear::Hit hit = oz::gear::Attack(attacker->gear, raw, (float)(rand() % 100),
+                                                   attacker->gear_hits);
+        trueDamage = hit.shock ? raw * attacker->gear.shockPct / 100.0f : 0.0f;
+        raw = hit.damage - trueDamage;
+        pierce = attacker->gear.s.pierce;
+        if (hit.crit && attacker->gear.breacher) {
+            player.shred_until = now + attacker->gear.shredSeconds;
+            player.shred_pct = attacker->gear.shredPct;
+        }
+    }
+    const float defense = oz::gear::Defense(player.gear, player.armor + player.gear_legacy,
+                                            pierce, now < player.shred_until ? player.shred_pct : 0.0f);
+    float mitigated = oz::MitigateDamage(raw, defense) + trueDamage;
     player.health -= (int)mitigated;
     if (player.health < 0) player.health = 0;
     if (player.health <= 0) {
@@ -1821,17 +1900,17 @@ void GameState::tick(float dt) {
             if (p.stamina > net::SERVER_MAX_STAMINA) p.stamina = net::SERVER_MAX_STAMINA;
         }
         // Health regen: 1 point per 10 ticks (1 second at 10 ticks/s)
-        if (p.health > 0 && p.health < p.max_health && p.health_ticks >= 10) {
+        if (p.health > 0 && p.health < p.EffectiveMaxHealth() && p.health_ticks >= 10) {
             p.health++;
             p.health_ticks = 0;
         }
         // Mana regen
-        if (p.mana < p.max_mana && p.mana_ticks >= 8) {
+        if (p.mana < p.EffectiveMaxMana() && p.mana_ticks >= 8) {
             p.mana++;
             p.mana_ticks = 0;
         }
         // Psychic energy regen
-        if (p.psychic_energy < p.max_psychic_energy && p.penergy_ticks >= 12) {
+        if (p.psychic_energy < p.EffectiveMaxEnergy() && p.penergy_ticks >= 12) {
             p.psychic_energy++;
             p.penergy_ticks = 0;
         }

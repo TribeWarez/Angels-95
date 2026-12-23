@@ -37,6 +37,7 @@ enum class OzonePrimitiveType : uint8_t {
     ENTITY_TRIGGER,      // GameEngine.Trigger (volume -> EventBus trigger.enter/exit)
     SKYBOX,             // skybox (projected inner faces, render-only)
     HEIGHTMAP,           // Terrain heightmap (grayscale image)
+    LIGHTMAP,            // Baked ground lightmap: sun/sky visibility + ground height (World/LightmapBaker.hpp)
     UNKNOWN
 };
 
@@ -62,6 +63,13 @@ struct OzonePrimitive {
     // line) parsed as x/y/z/yaw=4 with scale 1: the prop came back at a quarter
     // size, rotated. That survived because the 4th number is still a number.
     float meshScale = 1.0f;
+    float meshMaxDist = 0.0f;       // GameEngine.Mesh.* `maxdist=`: draw distance, 0 = unlimited
+    std::string portalRequires;     // portal `requires=<World>`: sealed until that world is reached
+    std::string portalMode;         // portal `mode=sp|coop|any`: which session type may use it
+    bool portalSpawnStart = false;  // portal `spawn=start`: arrive at the target world's own playerstart
+    std::string portalLabel;        // portal `label=<text>` (underscores = spaces): shown when sealed
+    std::string meshLod;            // GameEngine.Mesh.Static `lod=`: low-detail model drawn beyond `loddist=`
+    float meshLodDist = 0.0f;       // `loddist=`: switch distance (near edge of the bounds), 0 = never
     std::string materialName;       // GameEngine.Mesh.*: baked material graph name
     std::string animClip;           // GameEngine.Mesh.Skeletal: embedded clip name
     std::string animFile;           // GameEngine.Mesh.Skeletal: external .ozanim file
@@ -105,6 +113,16 @@ struct OzonePrimitive {
     // the positional block as before.
     int zoneApplyFog = -1;
     int zoneApplyAmbient = -1;
+    // `zone sound` audio kwargs -> ZoneVolumeNode::soundProfile.
+    //   ambience=<path>  looped while inside (the smallest sound zone wins)
+    //   music=<path>     crossfaded to on enter, world track restored on exit
+    //   sfx=<path>       one-shot on enter
+    //   volume=<0..4>    ambience gain multiplier (default 1)
+    // Paths cannot contain spaces (the tokenizer splits on whitespace).
+    std::string zoneAmbience;
+    std::string zoneMusic;
+    std::string zoneSfx;
+    float zoneVolume = 1.0f;
     // GameEngine.ParticleEmitter: `key=value` overrides of the positional tail,
     // stored as {positional index, value}. Twenty-three bare positional floats
     // with no way to retune one of them means an author who wants different

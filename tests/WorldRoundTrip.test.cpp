@@ -177,6 +177,30 @@ static void test_door_locked_typo_does_not_throw() {
 }
 
 // ---------------------------------------------------------------------------
+// Gameplay-sound zone kwargs
+// ---------------------------------------------------------------------------
+// `zone sound ... ambience= music= sfx= volume=` fill the zone's sound profile.
+// Before these were parsed the profile could not be authored at all, and the
+// tokens would have stopped the line (unknown-token break) - dropping name= and
+// every physics kwarg written after them.
+static void test_zone_sound_kwargs() {
+    auto e = OzoneParser::parse_string(
+        "zone sound 0 0 0 10 10 10 1 ambience=GameData/Audio/Ambience/Music_Atmo_2.wav "
+        "volume=1.5 sfx=GameData/a.wav music=GameData/b.ogg name=crypt gravity=18\n");
+    const OzonePrimitive* p = first_of(e, OzonePrimitiveType::ENTITY_ZONE);
+    bool ok = p && p->zoneAmbience == "GameData/Audio/Ambience/Music_Atmo_2.wav"
+              && std::fabs(p->zoneVolume - 1.5f) < 1e-6f
+              && p->zoneSfx == "GameData/a.wav" && p->zoneMusic == "GameData/b.ogg"
+              && p->name == "crypt" && p->hasPhysics;
+    report(ok, "zone sound ambience=/music=/sfx=/volume= kwargs parse");
+
+    auto e2 = OzoneParser::parse_string("zone sound 0 0 0 10 10 10 1 volume=99 name=x\n");
+    const OzonePrimitive* p2 = first_of(e2, OzonePrimitiveType::ENTITY_ZONE);
+    report(p2 && p2->zoneAmbience.empty() && std::fabs(p2->zoneVolume - 4.0f) < 1e-6f,
+           "zone sound volume clamps to 4, ambience absent stays empty");
+}
+
+// ---------------------------------------------------------------------------
 // Exporter/parser drift gate
 // ---------------------------------------------------------------------------
 // Extract every `key=` the editor's exporter can emit and require the parser to
@@ -305,6 +329,7 @@ int main() {
     test_surface_value_aliases();
     test_per_face_alias();
     test_zone_apply_flags();
+    test_zone_sound_kwargs();
     test_skybox_top_tex_is_separate();
     test_trigger_short_stays_short();
     test_door_locked_typo_does_not_throw();

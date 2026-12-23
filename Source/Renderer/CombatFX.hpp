@@ -113,6 +113,10 @@ public:
         // independently of its tint - see SpellElement.hpp.
         for (int i = 0; i < kGlowShapeCount; i++)
             m_glowTex[i] = LoadTextureFromImage(MakeGlowImage((SpellElement)i));
+        Image star = MakeMuzzleImage();
+        m_muzzleTex = LoadTextureFromImage(star);
+        UnloadImage(star);
+        SetTextureFilter(m_muzzleTex, TEXTURE_FILTER_BILINEAR);
 
         // Blood splat decals. The authored art is JPG (no alpha) painted on a
         // black background; raylib's decoder rejects the shipped JPGs, so they
@@ -120,16 +124,16 @@ public:
         // LoadBloodTexture derives alpha from brightness either way, so a decal
         // does not draw as an opaque black square.
         static const char* kBlood[] = {
-            "GameData/Tex/Global/Gibs/blood_1.png",
-            "GameData/Tex/Global/Gibs/blood_2.png",
-            "GameData/Tex/Global/Gibs/blood_3.png",
+            "GameData/Global/Gibs/blood_1.png",
+            "GameData/Global/Gibs/blood_2.png",
+            "GameData/Global/Gibs/blood_3.png",
         };
         for (const char* p : kBlood) {
             Texture2D t = LoadBloodTexture(p);
             if (t.id > 0) m_bloodTex[m_bloodCount++] = t;
         }
         if (m_bloodCount == 0)
-            OZ_WARN("CombatFX: no blood decal textures loaded from GameData/Tex/Global/Gibs");
+            OZ_WARN("CombatFX: no blood decal textures loaded from GameData/Global/Gibs");
 
         m_flashes.reserve(8);
         m_decals.resize(kMaxDecals);
@@ -137,6 +141,7 @@ public:
 
     void Shutdown() {
         if (m_decalTex.id != 0) { UnloadTexture(m_decalTex); m_decalTex = {0}; }
+        if (m_muzzleTex.id != 0) { UnloadTexture(m_muzzleTex); m_muzzleTex = {0}; }
         for (auto& t : m_glowTex) {
             if (t.id != 0) UnloadTexture(t);
             t = Texture2D{0};
@@ -196,6 +201,56 @@ public:
         // Transient lights take priority over world lights in the shader budget,
         // so this cannot be evicted by a busy level.
         ArmTransientLight(pos, color, duration * 1.4f, 7.0f);
+    }
+
+    // One gunshot: star-shaped flash, sparks, hot gas, smoke and an ejected
+    // case. `size` and `smoke` are multipliers authored per weapon (.ozls
+    // muzzle_size / muzzle_smoke). `energy` is for beam-style weapons.
+    void FireMuzzle(Vector3 muzzle, Vector3 forward, Vector3 right,
+                    float size, int sparks, float smoke, bool shell, bool energy) {
+        const Color flash = energy ? Color{120, 215, 255, 255}
+                                   : Color{255, 205, 115, 255};
+        ArmMuzzleFlash(muzzle, 0.09f, flash);
+        if (!m_flashes.empty()) {
+            Flash& f = m_flashes.back();
+            f.muzzle = true;
+            f.size = size;
+            f.spin = (float)GetRandomValue(0, 359);
+        }
+        auto& fx = OzParticleSimulationManager::Instance();
+        fx.Burst(muzzle, forward, sparks, 11.0f, 18.0f,
+                 energy ? Color{190, 245, 255, 255} : Color{255, 240, 180, 255},
+                 energy ? Color{40, 110, 255, 0} : Color{255, 100, 15, 0},
+                 0.028f, 0.008f, 0.16f, -4.0f);
+        fx.Burst(muzzle, forward, 3, 1.6f, 25.0f,
+                 Fade(flash, 0.65f), Color{120, 90, 70, 0},
+                 0.05f * size, 0.17f * size, 0.10f, 0.0f);
+        const float a = 80.0f * (smoke > 1.6f ? 1.6f : smoke);
+        fx.Burst(muzzle, forward, (int)(3.0f * smoke + 0.5f), 0.9f, 32.0f,
+                 Color{175, 170, 165, (unsigned char)a}, Color{90, 90, 100, 0},
+                 0.03f, 0.24f * size, 0.75f, -0.6f);
+        if (shell) {
+            const Vector3 port = Vector3Subtract(muzzle, Vector3Scale(forward, 0.3f));
+            const Vector3 out = Vector3Normalize(Vector3Add(right, {0.0f, 0.9f, 0.0f}));
+            fx.Burst(port, out, 1, 2.0f, 9.0f,
+                     Color{230, 185, 90, 255}, Color{160, 120, 55, 255},
+                     0.035f, 0.035f, 0.5f, -9.8f);
+        }
+    }
+
+    // A bullet striking the world: sparks, a dust puff, chips and a scorch.
+    void SpawnBulletImpact(Vector3 pos, Vector3 normal) {
+        auto& fx = OzParticleSimulationManager::Instance();
+        fx.Burst(pos, normal, 8, 8.0f, 55.0f,
+                 Color{255, 232, 160, 255}, Color{255, 90, 0, 0},
+                 0.05f, 0.012f, 0.2f, -9.0f);
+        fx.Burst(pos, normal, 4, 1.3f, 40.0f,
+                 Color{160, 150, 138, 150}, Color{110, 105, 100, 0},
+                 0.08f, 0.45f, 0.6f, -0.3f);
+        fx.Burst(pos, normal, 5, 4.0f, 60.0f,
+                 Color{95, 85, 75, 255}, Color{60, 55, 50, 0},
+                 0.05f, 0.03f, 0.55f, -12.0f);
+        AddDecal(pos, normal, 0.22f, WHITE);
     }
 
     // A soft additive glow drawn AT a world position right now, for something
@@ -461,10 +516,20 @@ public:
                            (unsigned char)(f.color.b * t),
                            (unsigned char)(f.color.a * t)};
                 const Texture2D tex = m_glowTex[GlowIndex(f.element)];
-                if (tex.id != 0)
-                    DrawBillboard(camera, tex,
-                                  m_muzzleAnchorValid ? m_muzzleAnchor : f.pos,
-                                  0.55f + 0.35f * t, c);
+                if (f.muzzle && m_muzzleTex.id != 0) {
+                    // Gunfire follows the barrel: a spun star plus a hot core.
+                    const Vector3 at = m_muzzleAnchorValid ? m_muzzleAnchor : f.pos;
+                    const float s = (0.30f + 0.18f * t) * f.size;
+                    DrawBillboardPro(camera, m_muzzleTex,
+                        {0, 0, (float)m_muzzleTex.width, (float)m_muzzleTex.height},
+                        at, camera.up, {s, s}, {s * 0.5f, s * 0.5f}, f.spin, c);
+                    if (tex.id != 0)
+                        DrawBillboard(camera, tex, at, 0.18f * f.size,
+                                      {255, 250, 225, c.a});
+                } else if (tex.id != 0) {
+                    // Impact and cast flashes stay where they happened.
+                    DrawBillboard(camera, tex, f.pos, 0.55f + 0.35f * t, c);
+                }
             }
             rlEnableDepthMask();
             EndBlendMode();
@@ -587,7 +652,32 @@ private:
     }
 
     struct Flash { Vector3 pos; float timer; float duration; Color color;
-                   SpellElement element; };
+                   SpellElement element;
+                   bool muzzle = false; float size = 1.0f; float spin = 0.0f; };
+
+    // Ragged star of flame tongues around a bright core.
+    static Image MakeMuzzleImage() {
+        Image img = GenImageColor(64, 64, BLANK);
+        Color* px = (Color*)img.data;
+        for (int y = 0; y < 64; y++) {
+            for (int x = 0; x < 64; x++) {
+                const float dx = (x - 31.5f) / 31.5f;
+                const float dy = (y - 31.5f) / 31.5f;
+                const float r = sqrtf(dx * dx + dy * dy);
+                if (r >= 1.0f) continue;
+                const float th = atan2f(dy, dx);
+                const float longArm = powf(0.5f + 0.5f * cosf(5.0f * th), 7.0f);
+                const float shortArm = powf(0.5f + 0.5f * cosf(8.0f * th + 1.9f), 10.0f);
+                float a = powf(1.0f - r, 3.0f) * 1.6f +
+                          longArm * (1.0f - r) * 1.1f +
+                          shortArm * fmaxf(0.0f, 1.0f - r * 1.6f);
+                if (a > 1.0f) a = 1.0f;
+                px[y * 64 + x] = {255, 255, 255, (unsigned char)(255.0f * a)};
+            }
+        }
+        return img;
+    }
+    Texture2D m_muzzleTex{0};
     struct Charge { Vector3 pos{0, 0, 0}; Color color{255, 255, 255, 255};
                     float elapsed = 0.0f; float duration = 0.0f;
                     SpellElement element = SpellElement::Arcane; };

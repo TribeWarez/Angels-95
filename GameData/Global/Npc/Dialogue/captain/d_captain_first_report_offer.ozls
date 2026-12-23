@@ -1,0 +1,11 @@
+entity "d_captain_first_report_offer" : dialogue {
+    stats {
+        text = "The scout on the lookout has not sent word since dawn. Go and hear what they saw."
+        choice1 = "I will do it."
+        next1 = d_captain_root
+        if1 = "quest:q_first_report=available"
+        do1 = "accept:q_first_report"
+        choice2 = "Not now."
+        next2 = d_captain_root
+    }
+}

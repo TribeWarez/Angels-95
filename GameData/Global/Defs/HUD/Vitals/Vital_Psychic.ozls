@@ -1,0 +1,17 @@
+entity "Vital_Psychic" : hudelement extends "VitalBar" {
+    stats {
+        order = 3
+        source = "psychic"
+        tag = "PE"
+        art_empty = "ui_pe_empty"
+        art_fill = "ui_pe_fill"
+        art_width = 1246
+        art_height = 165
+        fill_x = 284
+        fill_y = 59
+        fill_width = 784
+        fill_height = 52
+        color = (140,70,215)
+        advance = 50
+    }
+}

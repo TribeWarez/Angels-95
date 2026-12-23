@@ -129,7 +129,7 @@ add box 67 0 6 2 1 6 0 3
 # ============================================================================
 # Entities
 # ============================================================================
-levelinfo 0 8 5 0 10 50 0 GameData/Tex/Global/Sky/sky_darknight.png GameData/Tex/Global/Sky/sky_darknight.png
+levelinfo 0 8 5 0 10 50 0 GameData/Global/Sky/sky_darknight.png GameData/Global/Sky/sky_darknight.png
 zone sky -60 -60 -20 76 60 40 1 name=hubs_sky
 zone reverb -34 -52 0 34 -8 12 1 name=hubs_concourse
 zone sound -52 5 -2.5 52 17 4 1 name=hubs_track

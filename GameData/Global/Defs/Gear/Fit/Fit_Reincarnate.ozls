@@ -1,0 +1,33 @@
+entity "Fit_Reincarnate" : gearfit extends "GearFit" {
+    stats {
+        character = "reincarnate"
+        head_at = (0, 0.652, 0)
+        head_size = (0.135, 0.13, 0.145)
+        chest_at = (0, 0.5, 0.005)
+        chest_size = (0.185, 0.17, 0.145)
+        belt_at = (0, 0.398, 0.005)
+        belt_size = (0.17, 0.045, 0.145)
+        amulet_at = (0, 0.535, 0.11)
+        amulet_size = (0.08, 0.105, 0.05)
+        ring_at = (-0.135, 0.442, 0.195)
+        ring_size = (0.026, 0.026, 0.026)
+        foot_r_at = (-0.046, 0.04, 0.118)
+        foot_r_size = (0.065, 0.075, 0.11)
+        foot_l_at = (0.046, 0.04, 0.118)
+        foot_l_size = (0.065, 0.075, 0.11)
+        leg_r_at = (-0.036, 0.285, 0.007)
+        leg_r_size = (0.082, 0.192, 0.082)
+        leg_l_at = (0.036, 0.285, 0.007)
+        leg_l_size = (0.082, 0.192, 0.082)
+        arm_r_at = (-0.13, 0.455, 0.15)
+        arm_r_size = (0.065, 0.095, 0.075)
+        arm_r_tilt = -20
+        arm_l_at = (0.2, 0.395, 0.03)
+        arm_l_size = (0.065, 0.1, 0.075)
+        arm_l_tilt = 42
+        foot_bare_r_at = (-0.04, 0.092, 0.012)
+        foot_bare_r_size = (0.054, 0.156, 0.117)
+        foot_bare_l_at = (0.04, 0.092, 0.012)
+        foot_bare_l_size = (0.054, 0.156, 0.117)
+    }
+}

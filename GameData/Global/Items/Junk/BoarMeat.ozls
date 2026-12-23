@@ -1,0 +1,14 @@
+entity "BoarMeat" : item extends "InventoryItem" {
+    title = "Boar Meat"
+    description = "Greasy, but cooks buy it by the armful."
+    icon = "GameData/Global/Items/Junk/BoarMeat.png"
+    stats {
+        item_id = 801
+        item_category = material
+        max_stack = 20
+        item_icon = GameData/Global/Items/Junk/BoarMeat.png
+        value = 6
+        sell_price = 45
+        preview_color = (0.6, 0.5, 0.4)
+    }
+}

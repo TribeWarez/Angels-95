@@ -1,0 +1,8 @@
+entity "Hud_Group" : hudelement extends "HudElement" {
+    stats {
+        width = 220
+        row_height = 42
+        header_height = 22
+        max_members = 5
+    }
+}

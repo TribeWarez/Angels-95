@@ -124,6 +124,38 @@ static int test_local_objective_advance() {
     PASS(); return 0; END_TEST();
 }
 
+static int test_reached_worlds() {
+    TEST("reached worlds: first world open, save round-trip, legacy back-fill, kept across ClearActiveMission");
+    auto& gm = oz::game::GameManager::Instance();
+    gm.ClearReached();
+    const std::string first = gm.FirstMissionWorld();
+    CHECK(!first.empty());
+    CHECK(gm.IsWorldReached(first));
+    CHECK(!gm.IsWorldReached("Sektor_03_AegisBaseAlpha"));
+    // Legacy save (no reached=): chain back-filled up to the active mission.
+    CHECK(gm.DeserializeState("campaign=1\nmission=Sektor_03_AegisBaseAlpha"));
+    CHECK(gm.IsWorldReached("Sektor_02_MegacityGrid"));
+    CHECK(gm.IsWorldReached("Sektor_03_AegisBaseAlpha"));
+    CHECK(!gm.IsWorldReached("KryoArchipel_Severny"));
+    // Explicit reached= is authoritative (no back-fill beyond it).
+    gm.ClearReached();
+    CHECK(gm.DeserializeState("campaign=1\nmission=Sektor_02_MegacityGrid\nreached=Digital_Purgatory"));
+    CHECK(gm.IsWorldReached("Digital_Purgatory"));
+    CHECK(gm.IsWorldReached("Sektor_02_MegacityGrid"));     // active mission's world
+    CHECK(!gm.IsWorldReached("Sektor_03_AegisBaseAlpha"));
+    const std::string saved = gm.SerializeState();
+    CHECK(saved.find("reached=") != std::string::npos);
+    CHECK(saved.find("Digital_Purgatory") != std::string::npos);
+    gm.ClearActiveMission();
+    CHECK(gm.IsWorldReached("Digital_Purgatory"));
+    // MergeReached touches only the reached set.
+    gm.ClearReached();
+    gm.MergeReached("campaign=1\nmission=Nope\nreached=A,B");
+    CHECK(gm.IsWorldReached("A") && gm.IsWorldReached("B") && gm.ActiveMission().empty());
+    gm.ClearReached();
+    PASS(); return 0; END_TEST();
+}
+
 int main() {
     fprintf(stdout, "GameManager Tests:\n");
     LightningEntityRegistry::Instance().Init();
@@ -136,6 +168,7 @@ int main() {
     failures += test_local_objective_advance();
     failures += test_campaign_state_roundtrip();
     failures += test_campaign_save_versioning();
+    failures += test_reached_worlds();
     fprintf(stdout, "\n%d/%d tests passed.\n", tests_passed, tests_total);
     return failures;
 }

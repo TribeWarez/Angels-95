@@ -1,0 +1,9 @@
+entity "Hud_Weapon" : hudelement extends "HudElement" {
+    stats {
+        width = 270
+        art = "ui_weapon_widget"
+        art_width = 357
+        art_height = 138
+        max_pips = 15
+    }
+}

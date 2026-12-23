@@ -80,6 +80,11 @@ static void CreateEditorMenuBar() {
     HMENU hTools = CreatePopupMenu();
     AppendMenuA(hTools, MF_STRING, IDM_BAKE_MATERIALS, "&Bake All Materials");
     AppendMenuA(hTools, MF_STRING, IDM_RELOAD_MATERIALS, "&Reload Material Textures");
+    AppendMenuA(hTools, MF_SEPARATOR, 0, NULL);
+    // Baked ground lightmap (Source/World/LightmapBaker.hpp): sun shadows + sky
+    // occlusion from the terrain, brushes and placed meshes. Same code as the
+    // client's --bake-lightmap, so the editor and a command-line bake agree.
+    AppendMenuA(hTools, MF_STRING, IDM_BUILD_LIGHTMAP, "Build &Lightmap");
     AppendMenuA(hMenu, MF_POPUP, (UINT_PTR)hTools, "&Tools");
 
     HMENU hCam = CreatePopupMenu();

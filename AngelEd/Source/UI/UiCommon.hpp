@@ -6,6 +6,7 @@
 #include "../../../Source/IniConfig.hpp"
 #include "../../../Source/Pawn/OzPawnSystem.hpp"
 #include "../../../Source/Script/LightningEntityRegistry.hpp"
+#include "../../../Source/Script/OzlsWriter.hpp"
 #include "../../../Source/World/OzOzoneLoader.hpp"
 #include "UiPanels.hpp"
 #include "../Resources/AssetScan.hpp"

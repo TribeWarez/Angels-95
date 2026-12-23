@@ -1,0 +1,7 @@
+entity "d_storyteller_shrine" : dialogue {
+    stats {
+        text = "They say the altar opens a way out of the pines, for anyone who reaches it alive."
+        choice1 = "Go on."
+        next1 = d_storyteller_root
+    }
+}

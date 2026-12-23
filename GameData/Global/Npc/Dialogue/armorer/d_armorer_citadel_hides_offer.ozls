@@ -1,0 +1,11 @@
+entity "d_armorer_citadel_hides_offer" : dialogue {
+    stats {
+        text = "Four tattered hides. I pay every time you bring a set."
+        choice1 = "I will do it."
+        next1 = d_armorer_root
+        if1 = "quest:q_citadel_hides=available"
+        do1 = "accept:q_citadel_hides"
+        choice2 = "Not now."
+        next2 = d_armorer_root
+    }
+}

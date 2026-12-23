@@ -1,3 +1,4 @@
+#include "Renderer/GearRender.hpp"
 #include "Core.hpp"
 #include "Log.hpp"
 #include "Events/EventBus.hpp"
@@ -17,6 +18,7 @@
 #include "Pawn/AngelPlayer/InventoryBehaviour.hpp"
 #include "Pawn/AngelPlayer/WeaponBehaviour.hpp"
 #include "Pawn/AngelPlayer/PlayerController.hpp"
+#include "UI/MapWindow.hpp"
 #include "Pawn/PickupPawns.hpp"
 #include "Renderer/CombatFX.hpp"
 #include "Renderer/Crosshair.hpp"
@@ -25,6 +27,7 @@
 #include "Renderer/PlayerModel.hpp"
 #include "Menu/SkillTree.hpp"
 #include "Menu/SpellBook.hpp"
+#include "UI/AngelHud.hpp"
 #include "UI/UiHandler.hpp"
 #include "Diagnostics/FrameProfiler.hpp"
 #include "Diagnostics/ProfilerOverlay.hpp"
@@ -92,9 +95,13 @@ static void RelocateToInstallRoot() {
 }
 
 static OmegaClient g_client;
+#include "Game/Rpg/RpgHost.hpp"   // needs g_client
 // Network session state lives in Network/NetworkSession.hpp because Core.hpp is
 // included above (line 1) and needs to read it.
 bool g_network_enabled = false;
+// --bake-lightmap [texel]: bake World/LightmapBaker.hpp for the --world and quit.
+static bool g_bakeLightmap = false;
+static float g_bakeTexel = 2.0f;
 
 // Wire the client into InventoryBehaviour so the scoreboard can read SCORE_STATE.
 // Done here (not in InventoryBehaviour) because g_client is a file-static.
@@ -163,6 +170,8 @@ static std::string g_cliHostMission;   // empty = plain --host, no campaign pin
 static bool g_localObjectiveBridge = false;
 static void LocalObjectiveFromDeath(const oz::events::Event& ev, void*) {
     oz::game::GameManager::Instance().AdvanceLocalObjectives("kill", ev.s0);
+    // Engine (x, z) is OZONE (x, y): drop areas are authored in OZONE.
+    oz::rpg::Client().Killed(ev.s0, ev.x, ev.z);   // quest kills and drops (offline)
 }
 static void LocalObjectiveFromPickup(const oz::events::Event& ev, void*) {
     oz::game::GameManager::Instance().AdvanceLocalObjectives("collect", ev.s0);
@@ -406,7 +415,10 @@ void DrawRemotePlayers3D(Shader litShader) {
             // obvious. Models authored at the origin (min.y == 0) are unchanged.
             const BoundingBox& mb = mesh->Bounds();
             mt.position.y += oz::MeshFeetOffsetY(mb, mt.scale.y);
-            pm.DrawInstance(rp.characterId, mt, litShader, clip, clipTime);
+            pm.DrawInstance(rp.characterId, mt, litShader, clip, clipTime,
+                            rp.gear[(int)EquipSlotType::LEGS] != 0);   // leg armour hides the robe
+            oz::gear::DrawWornGear(rp.characterId.empty() ? std::string("arcanist") : rp.characterId,
+                                   rp.gear, pos, mt.yaw, (mb.max.y - mb.min.y) * modelScale, yScale, litShader);
         } else {
             // Fallback capsule scaled to the local player box so remote avatars
             // match the collision silhouette (body Height, width/2 radius).
@@ -833,6 +845,18 @@ int main(int argc, char** argv){
         } else if (strcmp(arg, "--world-dir") == 0 && i + 1 < argc) {
             strncpy(g_world_dir_override, argv[++i], sizeof(g_world_dir_override) - 1);
             g_world_dir_override[sizeof(g_world_dir_override) - 1] = '\0';
+        } else if (strcmp(arg, "--bake-lightmap") == 0) {
+            // Bake the world's ground lightmap and quit: rides on the screenshot
+            // run (world loaded, placed meshes streamed in during the settle
+            // frames), then writes oztex/lightmap.png and the `lightmap` line.
+            // Optional texel size in world units: --bake-lightmap 2
+            g_bakeLightmap = true;
+            if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9')
+                g_bakeTexel = (float)atof(argv[++i]);
+            g_shot.active = true;
+            if (g_shot.outPath.empty()) g_shot.outPath = "System/lightmap_bake_view.png";
+            if (g_shot.delayFrames < 20) g_shot.delayFrames = 20;
+            g_skipMenu = true;
         } else if (strcmp(arg, "--shot") == 0 && i + 1 < argc) {
             g_shot.active = true;
             g_shot.outPath = argv[++i];
@@ -1257,11 +1281,14 @@ ShowSpellbook = false;
 
     LoadWorld();
     g_client.set_on_chat_received([](const std::string& msg) {
-        AngelTechTextSystem.Write(msg);
+        angelhud::PushChat(msg);
+        if (!angelhud::g_layout.showChat) AngelTechTextSystem.Write(msg);
     });
     g_client.set_on_item_collected([](int item_id, int quantity) {
         InventoryBehaviour::Instance().OnItemCollected(item_id, quantity);
+        oz::rpg::Client().Picked(item_id, quantity);
     });
+    oz::rpg::host::Install();
 
     g_client.set_on_player_hurt([](int damage, float remaining_health) {
         LightningEntityManager::Instance().SetPlayerHealth(remaining_health);
@@ -1298,6 +1325,7 @@ ShowSpellbook = false;
         InventoryBehaviour::Instance().SetDeathState(dead, respawn_seconds);
         // Absolute, server-owned values. Deriving health from local deltas is how
         // the two sides came to disagree in the first place.
+        if (damage > 0) lem.OnPlayerDamaged();   // Bastion Stride
         if (max_health > 0) lem.SetPlayerStat("max_health", (float)max_health);
         lem.SetPlayerHealth((float)health);
 
@@ -1395,7 +1423,7 @@ ShowSpellbook = false;
             return;
         }
         // Geometry: spark + a decal, the same pair the local wall hit draws.
-        CombatFX::Instance().SpawnImpact(pos, dir, Color{255, 220, 160, 255}, 8, 3.0f);
+        CombatFX::Instance().SpawnBulletImpact(pos, dir);
         CombatFX::Instance().AddDecal(pos, dir, 0.5f);
     });
 
@@ -1570,6 +1598,16 @@ ShowSpellbook = false;
                     g_joinSpawnPending = false;
                 }
             }
+        } else if (accepted && g_joinSpawnPending && g_client.has_world_spawn()) {
+            // Join into the world the scene handshake already named (every dedicated-
+            // server join): the index did not change, but this WORLD_CHANGE still
+            // carries the server's pad. Without this the client kept the level's own
+            // playerstart, the server's 25-unit clamp dropped ~30 updates before it
+            // resynced, and DM spawn selection was bypassed.
+            net::NetVec3 sp = g_client.world_spawn();
+            g_netJoinSpawn = {sp.x, sp.y + PLAYER_EYE_HEIGHT, sp.z};
+            g_netJoinSpawnPending = true;
+            g_joinSpawnPending = false;
         } else if (!accepted) {
             // Refused: we are already where the server thinks we are, so the index is
             // right. Worth logging because the client's own world did NOT change and a
@@ -1728,6 +1766,22 @@ ShowSpellbook = false;
                 PerfOverlay = !PerfOverlay;
         }
 
+        // HUD frame state: free-cursor key, chat focus, resize keys.
+        auto panelOpen = [&] {
+            return g_gamePaused || ShowSettings || ShowInventory || ShowSkillTree || ShowSpellbook ||
+                   g_consoleOpen || advopts::g_open || oz::rpg::ui::Open();
+        };
+        angelhud::BeginFrame(panelOpen());
+        angelhud::g_chat.send = [](const std::string& text) {
+            if (g_network_enabled && g_client.is_connected()) {
+                const std::string who = PlayerProfileManager::Instance().Active().displayName;
+                g_client.send_chat(((who.empty() ? std::string("Player") : who) + ": " + text).c_str());
+            } else {
+                angelhud::PushChat("Not connected to a server - nobody can hear you.");
+            }
+        };
+        if (angelhud::ConsumeSaveRequest()) SaveClientSettings();
+
         // Borderless window drag (Alt+Left), so the window can be moved while
         // paused or in a menu even though it has no OS title bar.
         HandleBorderlessWindowDrag();
@@ -1747,7 +1801,7 @@ ShowSpellbook = false;
         // empty line.
         static unsigned long long consoleOpenedFrame = 0;
         const bool consolePressed = Keybinds::Pressed(GameAction::Console);
-        const bool consoleGrave = IsKeyPressed(KEY_GRAVE);
+        const bool consoleGrave = !angelhud::g_state.chatFocus && IsKeyPressed(KEY_GRAVE);
         if (!g_consoleOpen) {
             if (consolePressed || consoleGrave) {
                 g_consoleOpen = true;
@@ -1769,6 +1823,10 @@ ShowSpellbook = false;
         }
         PlayerController::Instance().HandleKeyToggles(ShowInventory, ShowSkillTree, g_consoleOpen,
                                                   &ShowSpellbook);
+        oz::mapwin::HandleInput(g_consoleOpen || ShowSettings || g_gamePaused);   // M: world map overlay
+        oz::rpg::host::Frame(g_gamePaused ? 0.0f : GetFrameTime(),
+                             g_gamePaused || ShowSettings || ShowInventory || ShowSkillTree ||
+                             ShowSpellbook || g_consoleOpen);   // NPCs, quests, travel
 
         // Console input processing
         if (g_consoleOpen && (unsigned long long)AngelTechData.Ticker != consoleOpenedFrame) {
@@ -1782,7 +1840,9 @@ ShowSpellbook = false;
             // While Settings is open, Escape belongs to the settings panel, not
             // to the pause toggle. Otherwise Escape would unpause the world and
             // leave the settings overlay floating over live gameplay.
-            if (!ShowSettings && pauseKeyNow && !pauseKeyWasDown) {
+            if (!ShowSettings && pauseKeyNow && !pauseKeyWasDown && oz::rpg::ui::Open()) {
+                oz::rpg::ui::Close();               // Escape shuts the NPC window first
+            } else if (!ShowSettings && pauseKeyNow && !pauseKeyWasDown) {
                 g_gamePaused = !g_gamePaused;
                 if (g_gamePaused) { ShowCursor(); EnableCursor(); }
                 else if (!ShowSettings && !ShowInventory && !ShowSkillTree &&
@@ -1882,6 +1942,7 @@ ShowSpellbook = false;
                 AngelTechData.BtnClicked, AngelTechData.BtnHover, AngelTechData.BtnNormal,
                 g_returnToMenu,
                 []() { LoadWorld(); })) {
+            if (IsCursorHidden() && !g_returnToMenu && AngelTechData.Deaths >= 3) EnableCursor();   // the buttons need a pointer
             EndDrawing();
             continue;
         }
@@ -1906,10 +1967,12 @@ ShowSpellbook = false;
         // from the player entity's authored movement_speed, with hold-Shift
         // sprint and hold-Ctrl crouch.
         {
-            bool uiBlocked = ShowSettings || ShowInventory || ShowSkillTree || ShowSpellbook || g_consoleOpen;
+            bool uiBlocked = oz::rpg::ui::Open() || ShowSettings || ShowInventory || ShowSkillTree || ShowSpellbook || g_consoleOpen ||
+                             angelhud::g_state.chatFocus;
             float moveSpeedScalar = LightningEntityManager::Instance().GetPlayerMovementSpeed();
             g_playerMovement.UpdateLookAndMove(
-                AngelTechData.MainCamera, GetFrameTime(), moveSpeedScalar, uiBlocked);
+                AngelTechData.MainCamera, GetFrameTime(), moveSpeedScalar, uiBlocked,
+                angelhud::LookFrozen());
         }
 
         // Fixed 60 Hz timestep for movement physics (zone/water/jump/gravity).
@@ -2009,13 +2072,15 @@ ShowSpellbook = false;
         }
         }
         // --- Jump / Fly / Noclip Y management ---
-        const bool verticalBlocked = g_consoleOpen || ShowInventory || ShowSkillTree || ShowSpellbook;
+        const bool verticalBlocked = oz::rpg::ui::Open() || angelhud::g_state.chatFocus || g_consoleOpen || ShowInventory || ShowSkillTree || ShowSpellbook;
         for (int s = 0; s < move_steps; ++s) {
             PlayerController::Instance().UpdateVertical(kMoveDt, AngelTechData.MainCamera,
                                                         savedCamPos, verticalBlocked, zonePhysics);
         }
 
-        const bool uiBlocking = ShowSettings || ShowInventory || ShowSkillTree || ShowSpellbook || g_consoleOpen;
+        // With the pointer on the HUD, clicks and number keys belong to the UI.
+        const bool uiBlocking = ShowSettings || ShowInventory || ShowSkillTree || ShowSpellbook || g_consoleOpen ||
+                                oz::rpg::ui::Open() || angelhud::GameInputBlocked();
 
         // Weapon fire AFTER camera so left-click does not disrupt movement
         WeaponBehaviour::Instance().HandleInput(uiBlocking, AngelTechData.MainCamera);
@@ -2214,6 +2279,23 @@ ShowSpellbook = false;
                             yaw, pitch, stance,
                             LightningEntityManager::Instance().GetPlayerMana(),
                             LightningEntityManager::Instance().GetPlayerPsychicEnergy());
+            if (g_client.is_connected()) {
+                // Worn gear: on change, and every 2 s for joiners / lost packets.
+                static int sent[8] = {};
+                static int sentVial = 0;
+                static double sentAt = 0.0;
+                auto& gearLem = LightningEntityManager::Instance();
+                int worn[8];
+                gearLem.WornGearIds(worn);
+                const int vial = gearLem.ActiveVialTier();
+                if (!std::equal(worn, worn + 8, sent) || vial != sentVial ||
+                    GetTime() - sentAt > 2.0) {
+                    g_client.send_gear(worn, vial);
+                    std::copy(worn, worn + 8, sent);
+                    sentVial = vial;
+                    sentAt = GetTime();
+                }
+            }
 
             // Keep g_network_enabled in step with the transport. It used to be
             // written only where we START or stop a session, so a server timeout
@@ -2367,7 +2449,7 @@ ShowSpellbook = false;
                 // in noclip". Noclip is a dev/observer mode, so it should not
                 // touch the shared world either.
                 if (!g_playerMovement.isNoClip)
-                    PickupPawns::Instance().Update(Keybinds::Pressed(GameAction::Interact),
+                    PickupPawns::Instance().Update(Keybinds::Pressed(GameAction::Interact) && !angelhud::g_interactClaimed,
                                                    AngelTechData.MainCamera.position,
                                                    g_network_world_index,
                                                    GetTime());
@@ -2444,28 +2526,67 @@ ShowSpellbook = false;
             }
         }
 
-        // Network ping (only when connected)
-        if (g_network_enabled && g_client.is_connected()) {
-            DrawText(TextFormat("Ping: %dms", g_client.get_ping_ms()),
-                     10, GetScreenHeight() - 20, 12, GREEN);
-        }
-
         // Inventory overlay
-        if (ShowInventory) {
-            InventoryBehaviour::Instance().DrawOverlay(AngelTechData.MainCamera);
+        // A panel's close button must also give the mouse back to the game, the
+        // same as closing it with its key.
+        if (ShowInventory &&
+            InventoryBehaviour::Instance().DrawOverlay(AngelTechData.MainCamera)) {
+            ShowInventory = false;
+            HideCursor();
+            DisableCursor();
         }
 
         // Ethereal skill tree overlay
         if (ShowSkillTree) {
             oz::skilltree::DrawOverlay(ShowSkillTree);
+            if (!ShowSkillTree) { HideCursor(); DisableCursor(); }
         }
 
         // Spellbook overlay + the persistent spell bar. The bar is suppressed in
         // screenshot mode along with the rest of the HUD.
-        if (!(g_shot.active && g_shot.hideHud))
+        // Also hidden while a panel is up, so it cannot draw across it.
+        if (!(g_shot.active && g_shot.hideHud) && !ShowInventory && !ShowSkillTree &&
+            !ShowSpellbook)
             oz::spellbook::DrawSpellBar(GetScreenWidth(), GetScreenHeight());
-        if (ShowSpellbook)
+        if (ShowSpellbook) {
             oz::spellbook::DrawSpellbook(ShowSpellbook);
+            if (!ShowSpellbook) { HideCursor(); DisableCursor(); }
+        }
+
+        // NPC names, markers, minimap and windows.
+        if (!(g_shot.active && g_shot.hideHud)) {
+            if (!ShowInventory && !ShowSkillTree && !ShowSpellbook && !g_gamePaused) {
+                oz::rpg::ui::DrawOverheads(AngelTechData.MainCamera);
+                oz::rpg::ui::DrawPrompt();
+                oz::rpg::ui::DrawMinimap(AngelTechData.MainCamera);
+                oz::rpg::ui::DrawWindows();
+            }
+        }
+
+        // World map window (M): region map -> continent map -> closed. An overlay
+        // that never takes the mouse; it waits behind any open panel.
+        if (!(g_shot.active && g_shot.hideHud))
+            oz::mapwin::Draw(AngelTechData.MainCamera, g_world_to_load,
+                             ShowInventory || ShowSkillTree || ShowSpellbook || ShowSettings || g_consoleOpen);
+        // Utility bar buttons (bottom left).
+        switch (angelhud::ConsumeUtility()) {
+            case angelhud::Utility::Skills:
+                ShowSkillTree = true; ShowInventory = ShowSpellbook = false; break;
+            case angelhud::Utility::Inventory:
+            case angelhud::Utility::Stats:
+                ShowInventory = true; ShowSkillTree = ShowSpellbook = false; break;
+            case angelhud::Utility::Quests:
+                oz::rpg::ui::ToggleLog(); break;
+            case angelhud::Utility::Friends:
+                angelhud::g_layout.showGroup = !angelhud::g_layout.showGroup;
+                SaveClientSettings();
+                AngelTechTextSystem.Write(!angelhud::g_layout.showGroup ? "Group frames hidden"
+                    : (g_network_enabled ? "Group frames shown" : "Group frames on - they appear in a co-op game"));
+                break;
+            case angelhud::Utility::System:
+                g_gamePaused = true; break;
+            default: break;
+        }
 
         // Developer settings overlay. Drawn with the other overlays, i.e. AFTER the
         // HUD, so its window sits on top of the HP/MP columns (which open exactly
@@ -2486,8 +2607,8 @@ ShowSpellbook = false;
         // come from WeaponBehaviour and are passed in, so the renderer stays
         // decoupled from the weapon system. (The inline version this replaced
         // also drew the DOWN tick at cx+gap instead of cx - an off-centre cross.)
-        if (!ShowInventory && !ShowSkillTree && !ShowSettings && !g_consoleOpen &&
-            !(g_shot.active && g_shot.hideHud)) {
+        if (!ShowInventory && !ShowSkillTree && !ShowSpellbook && !ShowSettings && !oz::rpg::ui::Open() &&
+            !g_consoleOpen && !(g_shot.active && g_shot.hideHud)) {
             oz::CrosshairFrame frame;
             frame.ads   = WeaponBehaviour::Instance().AdsActive();
             frame.bloom = WeaponBehaviour::Instance().CrosshairBloom();
@@ -2498,8 +2619,12 @@ ShowSpellbook = false;
         // in screenshot mode (a capture must never contain the profiler).
         if (PerfOverlay && !g_shot.active) {
             OZ_PROFILE_SCOPE("hud.perf_overlay");
-            oz::diag::DrawProfilerOverlay(8, 8, PerfOverlayExpanded);
+            oz::diag::DrawProfilerOverlay(8, oz::rpg::ui::MinimapFootprint() + 16, PerfOverlayExpanded);
         }
+
+        // One owner for the mouse: panels, the free-cursor key or the chat box
+        // release it; otherwise the game holds it.
+        if (!g_shot.active) angelhud::SyncCursor(panelOpen());
 
         EndDrawing();
 
@@ -2522,6 +2647,21 @@ ShowSpellbook = false;
         // the finished frame, and it consumes the loop when every camera is done.
         if (g_shot.active && TickScreenshot()) {
             OZ_INFO("Screenshot run complete: %d capture(s)", (int)g_shot.cams.size());
+            if (g_bakeLightmap) {
+                auto& ldr = OzoneLoader::Instance();
+                const std::string rel = "oztex/lightmap.png";
+                const std::string png = ldr.GetWorldDir() + "/" + rel;
+                std::string line, log;
+                if (ldr.BakeLightmap(png, rel, g_bakeTexel, &line, &log,
+                                     [](float f) { static int last = -1; const int p = (int)(f * 10);
+                                                   if (p != last) { last = p; OZ_INFO("Lightmap: %d%%", p * 10); } })) {
+                    if (OzoneLoader::WriteLightmapLine(ldr.GetLoadedFile(), line))
+                        OZ_INFO("Lightmap: wrote '%s' into %s", line.c_str(), ldr.GetLoadedFile().c_str());
+                    else
+                        OZ_WARN("Lightmap: could not update %s - add this line by hand: %s",
+                                ldr.GetLoadedFile().c_str(), line.c_str());
+                }
+            }
             // End the loops WITHOUT closing the window. CloseWindow() is not
             // idempotent-safe: the old code closed here and then again after
             // this loop, so rlglClose() ran twice and its second
@@ -2563,6 +2703,7 @@ ShowSpellbook = false;
     }
 
     // Cleanup before returning to menu
+    angelhud::Reset();
     g_client.disconnect();
     SoundManager::Instance().ResetWorldAudio();
 

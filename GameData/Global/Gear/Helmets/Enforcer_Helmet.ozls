@@ -1,0 +1,14 @@
+entity "Enforcer_Helmet" : armor extends "Gear_Enforcer" {
+    title = "Enforcer Helmet"
+    mesh = "GameData/Global/Gear/Enforcer_Helmet.obj"
+    texture = "GameData/Global/Gear/gear_t3.png"
+    icon = "GameData/Global/Gear/Enforcer_Helmet.png"
+    stats {
+        bonus_armor = 75
+        bonus_xp = 8
+        bonus_crit_chance = 6
+        gear_id = 633
+        equip_slot = "helmet"
+        respawn_time = 60.0
+    }
+}

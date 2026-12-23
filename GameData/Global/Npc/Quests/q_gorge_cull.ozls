@@ -1,0 +1,15 @@
+entity "q_gorge_cull" : quest {
+    title = "Eight Legs in the Gorge"
+    description = "The huntsman spiders are pushing up toward the stairs."
+    stats {
+        giver = npc_ranger_captain
+        level = 1
+        requires = q_first_report
+        goal1 = "kill Walker 4"
+        goal1_text = "Huntsman spiders culled"
+        reward_xp = 120
+        reward_money = 400
+        reward_item1 = "HealthVial 2"
+        reward_rep = 75
+    }
+}

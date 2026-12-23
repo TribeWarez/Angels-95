@@ -1,0 +1,14 @@
+entity "q_first_report" : quest {
+    title = "Report to the Lookout"
+    description = "The Captain wants news from the scout on the lookout deck."
+    stats {
+        giver = npc_ranger_captain
+        turnin = npc_scout
+        level = 1
+        goal1 = "talk npc_scout 1"
+        goal1_text = "Speak with the Scout"
+        reward_xp = 40
+        reward_money = 150
+        reward_rep = 25
+    }
+}

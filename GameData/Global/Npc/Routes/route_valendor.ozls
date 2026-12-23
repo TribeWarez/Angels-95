@@ -1,0 +1,11 @@
+entity "route_valendor" : route {
+    title = "Valendor Citadel"
+    stats {
+        kind = portal
+        world = Moonlit_Hill
+        pos = (-14.0, 14.0, 1.72)
+        price = 500
+        speed = 40
+        altitude = 30
+    }
+}

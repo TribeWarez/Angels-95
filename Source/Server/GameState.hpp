@@ -3,6 +3,7 @@
 
 #include "../Network/Network.hpp"
 #include "../Pawn/CombatMath.hpp"
+#include "../Pawn/GearTable.hpp"
 #include "../Pawn/PickupItems.hpp"
 #include "../Pawn/SpawnSelect.hpp"
 #include "../World/GameType.hpp"
@@ -79,6 +80,18 @@ struct ServerPlayer {
     // Defense score fed to oz::MitigateDamage. Mirrors the client's
     // LightningEntityManager::GetPlayerDefense() sum of equipped `defense`.
     float armor = 0.0f;
+    // Worn gear as reported by GEAR_STATE. max_health & co stay the saved base
+    // values; use the Effective*() helpers wherever a pool is capped.
+    int gear_ids[8] = {};
+    int gear_vial = 0;
+    oz::gear::Totals gear{};
+    float gear_legacy = 0.0f;   // .ozls `defense` of level-1 pieces
+    int gear_hits = 0;          // Overcharged Core counter
+    double shred_until = 0.0;   // Breacher's Mark
+    float shred_pct = 0.0f;     // set by the attacker whose crit shredded
+    float EffectiveMaxHealth() const { return max_health + gear.s.maxHp; }
+    float EffectiveMaxMana() const { return max_mana + gear.s.mana; }
+    float EffectiveMaxEnergy() const { return max_psychic_energy + gear.s.energy; }
     int world_index = 0;
     double last_seen;
     bool has_position = false;           // first validated PLAYER_UPDATE received
@@ -191,6 +204,7 @@ struct ServerNPC {
     float death_timer = 0.0f;    // respawn countdown when in DEAD state
     std::string typeName;        // e.g. "Walker", "Skaarj" — from .cfg or hardcoded
     int path_target = -1;        // index into WorldState::path_nodes (-1 = use spawn patrol)
+    std::vector<uint32_t> taggers; // players who hit it since it was last whole
 };
 
 // GameEngine.PathNode — waypoint for server-authoritative NPC patrol routes.
@@ -525,6 +539,8 @@ public:
 
     // XP
     void add_xp(uint32_t player_id, int amount);
+    // Unknown ids and ids in the wrong slot are dropped.
+    void set_player_gear(uint32_t player_id, const int (&ids)[8], int vial_tier);
     int xp_needed_for_level(int level) const;
 
     // Damage / killing
@@ -572,6 +588,9 @@ public:
     // hit, a spell burst). GameState knows the point but has no socket, so this
     // reports it and the server fans it out. `kind` is a net::CombatFxKind and
     // `dir` the outward normal, matching the client's CombatFX calls.
+    // A mob died to a player: who hit it, and where. Drives shared quest credit.
+    std::function<void(const ServerNPC& npc, uint32_t killer_id, int world_index)> on_npc_killed;
+
     using CombatFxFn = std::function<void(int world_index, const NetVec3& pos,
                                           const NetVec3& dir, int kind, int element)>;
     void set_on_combat_fx(CombatFxFn fn) { m_onCombatFx = std::move(fn); }
@@ -678,10 +697,12 @@ public:
     void set_starting_mission(const std::string& name) { m_startingMission = name; }
     const std::string& starting_mission() const { return m_startingMission; }
 
-    // `--world <name>`: the plain-co-op spawn world. Validated by Server.cpp
-    // after init_worlds; the name is stored as an index so a directory-order
-    // change cannot silently retarget a running server. Ignored when the
-    // campaign arc is enabled (the mission frontier owns join placement).
+    // `--world <name>`: the plain-co-op spawn world AND the source of the
+    // server-wide game rules (mode, score limit, maxPlayers, friendly-fire).
+    // Validated by Server.cpp after init_worlds; the name is stored as an index
+    // so a directory-order change cannot silently retarget a running server.
+    // Ignored when the campaign arc is enabled (the mission frontier owns join
+    // placement).
     bool set_default_world(const std::string& name);
     int default_world_index() const { return m_defaultWorld; }
 
@@ -740,6 +761,10 @@ private:
     // in the mission graph as mission_skipped. Runs at the end of init_worlds
     // (it needs ws.mission seeded and m_worlds populated).
     void apply_starting_mission();
+
+    // Copy world_index's resolved GameTypeInfo / cap / friendly-fire into the
+    // server-wide globals that own match scoring (see set_default_world).
+    void apply_world_rules(int world_index);
 
     static int get_player_xp_level(int xp);
 };

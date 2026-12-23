@@ -1,0 +1,11 @@
+entity "d_captain_brute_problem_offer" : dialogue {
+    stats {
+        text = "A Watcher. Big, patient, and it has our trail. Kill it before it finds the stairs."
+        choice1 = "I will do it."
+        next1 = d_captain_root
+        if1 = "quest:q_brute_problem=available"
+        do1 = "accept:q_brute_problem"
+        choice2 = "Not now."
+        next2 = d_captain_root
+    }
+}

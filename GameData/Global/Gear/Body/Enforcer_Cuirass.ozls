@@ -1,0 +1,14 @@
+entity "Enforcer_Cuirass" : armor extends "Gear_Enforcer" {
+    title = "Enforcer Cuirass"
+    mesh = "GameData/Global/Gear/Enforcer_Cuirass.obj"
+    texture = "GameData/Global/Gear/gear_t3.png"
+    icon = "GameData/Global/Gear/Enforcer_Cuirass.png"
+    stats {
+        bonus_armor = 120
+        bonus_max_hp = 120
+        bonus_attack_speed = 5
+        gear_id = 632
+        equip_slot = "armor"
+        respawn_time = 60.0
+    }
+}

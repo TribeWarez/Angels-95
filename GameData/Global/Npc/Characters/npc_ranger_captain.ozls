@@ -1,0 +1,14 @@
+entity "npc_ranger_captain" : character extends "NpcBase" {
+    title = "Captain Aldren"
+    description = "Scout Captain - Oakhaven Frontier"
+    stats {
+        role = quest
+        world = Sektor_01_SilentPines
+        pos = (-86.5, 10.5, 18.0)
+        yaw = 200
+        dialogue = d_captain_root
+        greeting = "Eyes open, traveller."
+        model = GameData/Global/Models/Npc/scout_captain.glb
+        tint = (255, 255, 255)
+    }
+}

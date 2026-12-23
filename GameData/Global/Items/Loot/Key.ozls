@@ -1,0 +1,16 @@
+entity "Key" : pickup extends "InventoryItem" {
+    title = "Key"
+    description = "Opens locked doors and chests"
+    icon = "GameData/Global/Items/Key.png"
+    stats {
+        sound = "key"
+        item_category = key
+        max_stack = 20
+        item_icon = GameData/Global/Items/Key.png
+        item_id = 12
+        preview_color = (1.0, 0.84, 0.0)
+        value = 1
+        respawn_time = 0.0
+        pickup_category = "key"
+    }
+}

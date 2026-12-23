@@ -12,6 +12,7 @@
 #include "SurfaceFlags.hpp"
 #include "BrushMesh.hpp"   // oz::brushmesh builders (raylib-free, unit-tested)
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 #include <unordered_map>
@@ -386,6 +387,34 @@ void ResetRenderableSurfaceDefault(int idx);
     // Spatial partitioning for efficient collision queries
     const WorldChunkManager& GetChunkManager() const { return m_chunkManager; }
 
+    // Baked ground lightmap (World/LightmapBaker.hpp): one per world, written by
+    // `Angels95 --bake-lightmap` and AngelEd Tools > Build Lightmap, persisted as
+    // the `lightmap` OZONE line. Values are as authored (OZONE, Z-up).
+    struct LightmapInfo {
+        bool active = false;
+        std::string rel;                       // image path as authored (export)
+        float x0 = 0, y0 = 0, sizeX = 0, sizeY = 0, zMin = 0, zRange = 1;
+        float sun[3] = {0, 0, 1};
+    };
+    const LightmapInfo& GetLightmap() const { return m_lightmapInfo; }
+    bool HasLightmap() const { return m_lightmapInfo.active && m_lightmapTex.id > 0; }
+    std::string LightmapLine() const;           // the OZONE line for export ("" if none)
+    // Extra programs that sample the lightmap (the client registers its wind shader).
+    void RegisterLightmapShader(Shader s);
+    // Bind the lightmap texture unit and refresh the uniforms of every program
+    // that samples it. Called at the start of DrawWorldGeometry (game and editor).
+    void BindLightmap();
+    void ClearLightmap();
+    // Bake the loaded world: terrain + brushes + placed meshes, sun = the strongest
+    // directional light. Writes `pngPath` (absolute or cwd-relative), loads it as
+    // this world's lightmap with `relPath` as its authored path, and returns the
+    // OZONE line in *lineOut. texelSize = world units per texel.
+    bool BakeLightmap(const std::string& pngPath, const std::string& relPath, float texelSize,
+                      std::string* lineOut, std::string* log,
+                      const std::function<void(float)>& progress = nullptr);
+    // Replace (or append) the `lightmap` line of an OZONE file on disk in place.
+    static bool WriteLightmapLine(const std::string& ozonePath, const std::string& line);
+
     // Heightmap terrain (loaded from OZONE heightmap primitive)
     bool HasHeightmap() const { return m_hmReady; }
     float SampleHeightmapY(float px, float pz) const;
@@ -597,6 +626,8 @@ void ResetRenderableSurfaceDefault(int idx);
     const LevelSettings& GetLevelSettings() const { return m_entities.settings; }
     // Directory the world was loaded from ("" when LoadString got no worldDir).
     const std::string& GetWorldDir() const { return m_worldDir; }
+    // The .ozone file the current world came from (LoadFile), for tools that edit it in place.
+    const std::string& GetLoadedFile() const { return m_loadedFile; }
 
     static OzoneLoader& Instance();
     
@@ -617,6 +648,12 @@ private:
     void DrawBlendedFaces(Camera3D& camera, const std::vector<int>& visible);
 
     static Shader s_litFogShader;
+    LightmapInfo m_lightmapInfo;
+    std::string m_loadedFile;
+    Texture2D m_lightmapTex{};
+    std::vector<Shader> m_lightmapShaders;
+    void LoadLightmap(const OzonePrimitive& prim, const std::string& gameDataWorldDir, const std::string& worldDir);
+    void ApplyLightmapUniforms(Shader s) const;
     static Shader s_backupLitFogShader;
     std::vector<OzoneRenderable> m_renderables;
     std::vector<OzoneCollisionVolume> m_collisionVolumes;

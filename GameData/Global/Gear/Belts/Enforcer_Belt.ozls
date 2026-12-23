@@ -1,0 +1,14 @@
+entity "Enforcer_Belt" : armor extends "Gear_Enforcer" {
+    title = "Enforcer Belt"
+    mesh = "GameData/Global/Gear/Enforcer_Belt.obj"
+    texture = "GameData/Global/Gear/gear_t3.png"
+    icon = "GameData/Global/Gear/Enforcer_Belt.png"
+    stats {
+        bonus_armor = 45
+        bonus_loot = 10
+        bonus_pouch = 4
+        gear_id = 638
+        equip_slot = "accessory1"
+        respawn_time = 60.0
+    }
+}

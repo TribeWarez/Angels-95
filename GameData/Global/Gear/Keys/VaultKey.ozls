@@ -1,0 +1,18 @@
+entity "VaultKey" : pickup extends "CarriedItem" {
+    title = "Vault Key"
+    description = "Opens Ironbound caches and dungeon shortcuts"
+    mesh = "GameData/Global/Gear/VaultKey.obj"
+    texture = "GameData/Global/Gear/gear_t2.png"
+    icon = "GameData/Global/Gear/VaultKey.png"
+    stats {
+        tier = 2
+        value = 2
+        item_id = 732
+        respawn_time = 0.0
+    }
+    actions {
+        on_collect {
+            set_worldflag Vault_Key 1
+        }
+    }
+}

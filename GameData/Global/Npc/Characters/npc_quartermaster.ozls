@@ -1,0 +1,15 @@
+entity "npc_quartermaster" : character extends "NpcBase" {
+    title = "Brenna"
+    description = "Quartermaster"
+    stats {
+        role = merchant
+        world = Sektor_01_SilentPines
+        pos = (-96.8, -24.0, 18.0)
+        yaw = 90
+        dialogue = d_quartermaster_root
+        greeting = "Stocked and open."
+        model = GameData/Global/Models/Npc/merchant.glb
+        catalog = catalog_quartermaster
+        tint = (255, 255, 255)
+    }
+}

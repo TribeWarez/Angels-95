@@ -1,0 +1,10 @@
+entity "SetBonus_T4_4pc" : gearset extends "SetBonus" {
+    title = "Aether-Forged Sovereign"
+    stats {
+        tier = 4
+        pieces = 4
+        bonus_loot = 15
+        bonus_move_speed = 12
+        bonus_attack_speed = 12
+    }
+}

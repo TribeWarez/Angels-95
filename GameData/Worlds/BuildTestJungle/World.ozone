@@ -281,7 +281,7 @@ Mesh.Skeletal GameData/Worlds/World_endless_snow/Models/forest/forest_pine_1.glb
 Mesh.Skeletal GameData/Worlds/World_endless_snow/Models/forest/forest_pine_1.glb -29.5308 -13.0554 23.0726 0
 Mesh.Skeletal GameData/Worlds/World_endless_snow/Models/forest/forest_pine_1.glb -25.7651 -26.2779 23.2863 0
 WindZone -32.9065 -50.9892 11.9265 -22.9065 -40.9892 21.9265 1 0 0 1 1
-levelinfo 0 8 5 0 10 50 0 GameData/Tex/Global/Sky/cloud_pilgrimage_02.png GameData/Tex/Global/Sky/cloud_pilgrimage_02.png
+levelinfo 0 8 5 0 10 50 0 GameData/Global/Sky/cloud_pilgrimage_02.png GameData/Global/Sky/cloud_pilgrimage_02.png
 particles 4 80 1.2 175 155 230 0.2 0.15
 
 # End of OZONE export

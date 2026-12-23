@@ -490,13 +490,12 @@ def build():
     P.append("ParticleEmitter mist 85.00 0.00 3.00 4 9 0.4 90 1.5 5.0 130 110 140 78 62 84 0.0 36 0 0 1 0")
 
     # ---------------------------------------------------------------- 9. lights
-    L.append("# --- Lights: one identity colour per yard, a stack beacon and a tower flood; the originals above are untouched ---")
+    L.append("# --- Lights: one identity colour per yard (north, west, east); the originals above are untouched. 21 of 24 in all ---")
     L.append("light point 0 80 8 76 204 255 0.55 42 effect=4")
     L.append("light point -85 4 8 102 255 140 0.5 42 effect=4")
     L.append("light point 85 4 8 255 90 166 0.5 42 effect=4")
-    L.append("light point -22 -62 8 255 90 40 0.55 34 effect=3")
-    L.append("light point 0 -95 43.2 255 26 20 0.9 26 effect=3")
-    L.append("light point 0 0 6 255 205 150 0.35 26")
+    # (The furnace-yard orange, the stack beacon and the hall fill were dropped for the 24-light budget: the furnace
+    #  glow light already floods that court, the beacon is a glowing bulb only, and the four hall lamps cover the hall.)
 
     # ---------------------------------------------------------------- 10. gameplay block: pickups beside new cover, appended LAST
     GP.append("# Pickups beside the new cover: every yard gets a reason to cross it. Appended - never inserted - so the")
@@ -517,6 +516,12 @@ def build():
                     all(math.hypot(qx - sx, qy - sy) > 4.0 for (sx, sy) in starts) and all(math.hypot(qx - sx, qy - sy) > 6.0 for (sx, sy) in picks)
                 if okp:
                     GP.append("pickup %s %s %s 1.2 30" % (want.pop(0), f2(qx), f2(qy))); picks.append((qx, qy)); npk += 1; break
+    # DM weapon spread: the three game weapons the plant lacked, one on each long route, all on open floor.
+    GP.append("# DM weapon spread: one weapon per flank route - pipe trench corner, slag trench corner, west gatehouse.")
+    GP.append("pickup flux_carbine 70.00 100.00 1.2 30")
+    GP.append("pickup selenite_blade -70.00 -100.00 1.2 30")
+    GP.append("pickup automag -114.00 -12.00 1.2 30")
+    npk += 3
     return text, G, P, L, GP, ncap, npk
 
 # =============================================================================================

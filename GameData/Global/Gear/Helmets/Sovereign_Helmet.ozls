@@ -1,0 +1,15 @@
+entity "Sovereign_Helmet" : armor extends "Gear_Sovereign" {
+    title = "Sovereign Helmet"
+    mesh = "GameData/Global/Gear/Sovereign_Helmet.obj"
+    texture = "GameData/Global/Gear/gear_t4.png"
+    icon = "GameData/Global/Gear/Sovereign_Helmet.png"
+    stats {
+        bonus_armor = 140
+        bonus_xp = 15
+        bonus_pierce = 8
+        bonus_crit_chance = 12
+        gear_id = 643
+        equip_slot = "helmet"
+        respawn_time = 60.0
+    }
+}

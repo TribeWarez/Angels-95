@@ -1,0 +1,11 @@
+entity "Accessory1" : upgrade extends "Gear_Starter" {
+    title = "Accessory1"
+    mesh = "GameData/Global/Gear/Accessory1.obj"
+    texture = "GameData/Global/Gear/gear_t1.png"
+    icon = "GameData/Global/Models/Accessory1Icon.png"
+    stats {
+        gear_id = 618
+        item_id = 501
+        equip_slot = "accessory1"
+    }
+}

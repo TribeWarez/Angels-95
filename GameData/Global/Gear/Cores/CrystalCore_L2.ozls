@@ -1,0 +1,13 @@
+entity "CrystalCore_L2" : pickup extends "CarriedItem" {
+    title = "Crystal Core II"
+    description = "Socket gem: +6% piercing (no sockets yet)"
+    mesh = "GameData/Global/Gear/CrystalCore_L2.obj"
+    texture = "GameData/Global/Gear/gear_t2.png"
+    icon = "GameData/Global/Gear/CrystalCore_L2.png"
+    stats {
+        tier = 2
+        value = 2
+        item_id = 722
+        respawn_time = 60.0
+    }
+}

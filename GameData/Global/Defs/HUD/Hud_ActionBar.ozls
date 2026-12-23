@@ -1,0 +1,9 @@
+entity "Hud_ActionBar" : hudelement extends "HudElement" {
+    title = "QUICK BACKPACK"
+    stats {
+        quick_slots = 6
+        quick_cell = 44
+        quick_gap = 4
+        art_quick_tab = "ui_quick_backpack_tab"
+    }
+}

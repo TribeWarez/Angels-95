@@ -1,0 +1,7 @@
+entity "d_captain_brute_problem_done" : dialogue {
+    stats {
+        text = "Then the outpost sleeps tonight. You have earned your place here."
+        choice1 = "Thank you."
+        next1 = d_captain_root
+    }
+}

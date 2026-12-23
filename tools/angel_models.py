@@ -15,18 +15,18 @@ import numpy as np
 
 # colours are 0..255 RGB.  cloth/feather have a light + shadow tone, trim is the metal/gold, glow is the emissive tint.
 PALETTES = {
-    "seraph":      dict(cloth=((238, 234, 248), (168, 162, 206)), trim=((226, 190, 96), (140, 104, 48)), feather=((252, 250, 255), (178, 172, 216)),
-                        skin=(242, 224, 228), hair=((234, 210, 146), (176, 140, 80)), glow=(255, 238, 176)),
-    "dissociate":  dict(cloth=((150, 130, 206), (80, 66, 148)), trim=((124, 232, 242), (52, 130, 160)), feather=((206, 196, 255), (108, 98, 190)),
-                        skin=(198, 192, 228), hair=((124, 232, 242), (60, 150, 190)), glow=(140, 240, 255)),
-    "reincarnate": dict(cloth=((128, 126, 138), (62, 60, 76)), trim=((236, 124, 54), (140, 60, 24)), feather=((214, 210, 218), (110, 108, 126)),
-                        skin=(216, 198, 192), hair=((70, 64, 78), (36, 32, 44)), glow=(255, 150, 70)),
-    "sentinel":    dict(cloth=((204, 210, 230), (108, 118, 160)), trim=((222, 190, 112), (150, 118, 60)), feather=((244, 247, 255), (150, 164, 208)),
-                        skin=(228, 208, 198), hair=((194, 174, 124), (120, 100, 60)), glow=(150, 212, 255)),
-    "marble":      dict(cloth=((214, 218, 230), (140, 146, 170)), trim=((226, 214, 170), (140, 126, 88)), feather=((226, 230, 242), (150, 156, 182)),
-                        skin=(214, 218, 230), hair=((200, 204, 220), (130, 136, 160)), glow=(190, 210, 255)),
+    "seraph":      dict(cloth=((126, 118, 156), (36, 30, 62)), trim=((214, 168, 70), (92, 60, 22)), feather=((160, 150, 190), (32, 26, 56)),
+                        skin=(182, 166, 180), hair=((160, 126, 70), (62, 44, 32)), glow=(255, 214, 120)),
+    "dissociate":  dict(cloth=((80, 56, 136), (18, 10, 46)), trim=((84, 214, 232), (20, 70, 102)), feather=((128, 100, 200), (22, 14, 58)),
+                        skin=(140, 132, 180), hair=((68, 176, 198), (20, 56, 90)), glow=(120, 236, 255)),
+    "reincarnate": dict(cloth=((68, 64, 76), (14, 12, 20)), trim=((218, 92, 30), (86, 26, 10)), feather=((118, 110, 122), (18, 16, 24)),
+                        skin=(172, 150, 148), hair=((50, 44, 56), (18, 14, 22)), glow=(255, 128, 48)),
+    "sentinel":    dict(cloth=((76, 84, 122), (16, 18, 38)), trim=((156, 138, 100), (48, 40, 34)), feather=((136, 148, 188), (28, 34, 64)),
+                        skin=(172, 152, 148), hair=((108, 92, 66), (44, 36, 30)), glow=(110, 190, 255)),
+    "marble":      dict(cloth=((116, 120, 142), (40, 42, 60)), trim=((150, 136, 96), (58, 50, 34)), feather=((128, 134, 156), (38, 42, 66)),
+                        skin=(130, 134, 152), hair=((100, 104, 124), (38, 40, 56)), glow=(170, 192, 255)),
 }
-MAT_KINDS = ("cloth", "feather", "skin", "trim", "hair", "glow")
+MAT_KINDS = ("cloth", "robe", "feather", "skin", "face", "trim", "hair", "glow")   # robe = the skirt (hidden under worn leg armour), face = head
 
 # ------------------------------------------------------------------------------------------------ textures
 def _vn(n, g, seed):
@@ -48,6 +48,7 @@ def _c(t): return np.array(t, float) / 255.0
 def _mixc(a, b, t): return a[None, None, :] * (1 - t[..., None]) + b[None, None, :] * t[..., None]
 
 def make_texture(kind, pal_name, seed=1, n=64):
+    kind = {"robe": "cloth", "face": "skin"}.get(kind, kind)                               # the statues share cloth / skin
     p = PALETTES[pal_name]; X, Y = np.meshgrid(np.arange(n), np.arange(n), indexing="ij")     # X = row (v), Y = col (u)
     u = Y / (n - 1.0); v = 1.0 - X / (n - 1.0)                                                  # v=1 at the top of the image (image row 0)
     f = _vn(n, 4, seed) * 0.6 + _vn(n, 8, seed + 3) * 0.4
@@ -95,10 +96,21 @@ def register_materials(M, variant, tex_dir, seed=1):
     import os
     from PIL import Image
     os.makedirs(tex_dir, exist_ok=True)
+    AT = None
+    if variant != "marble":                                  # player angels: the hi-res set in tools/angel_textures.py
+        import importlib.util, sys
+        AT = sys.modules.get("angel_textures")
+        if AT is None:
+            sp = importlib.util.spec_from_file_location("angel_textures", os.path.join(os.path.dirname(os.path.abspath(__file__)), "angel_textures.py"))
+            AT = importlib.util.module_from_spec(sp); sp.loader.exec_module(AT); sys.modules["angel_textures"] = AT
+        if variant not in AT.SPEC: AT = None
     for i, kind in enumerate(MAT_KINDS):
         fn = "angel_%s_%s.png" % (variant, kind)
-        Image.fromarray(make_texture(kind, variant, seed + i * 11, 64 if kind in ("cloth", "feather") else 32 if kind != "glow" else 32)).save(os.path.join(tex_dir, fn))
-        two_sided = kind in ("cloth", "feather")
+        legacy_i = ("cloth", "feather", "skin", "trim", "hair", "glow").index({"robe": "cloth", "face": "skin"}.get(kind, kind))
+        if AT is not None: img = AT.make(kind, variant, seed + legacy_i * 11)
+        else: img = make_texture(kind, variant, seed + legacy_i * 11, 64 if kind in ("cloth", "robe", "feather") else 32)
+        Image.fromarray(img).save(os.path.join(tex_dir, fn))
+        two_sided = kind in ("cloth", "robe", "feather")
         M.MATS["%s_%s" % (variant, kind)] = (fn, (1, 1, 1, 1), "OPAQUE", two_sided)
         M.TEXSRC[fn] = tex_dir
         M.TEX_BYTES.pop(fn, None)

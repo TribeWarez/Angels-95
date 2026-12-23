@@ -1,0 +1,9 @@
+entity "hub_sanctuary_inn" : hub {
+    // Moonlit Sanctuary district (tools/gen_moonlit_sanctuary.py). Monsters do not attack or enter here.
+    title = "Moonrest Inn"
+    stats {
+        world = Moonlit_Hill
+        pos = (22.0, 58.0, 1.60)
+        radius = 22
+    }
+}

@@ -1,0 +1,11 @@
+entity "SetBonus_T4_6pc" : gearset extends "SetBonus" {
+    title = "Aether-Forged Sovereign"
+    stats {
+        tier = 4
+        pieces = 6
+        effect = overcharge
+        effect_value = 40
+        effect_every = 3
+        effect_title = "Overcharged Core"
+    }
+}

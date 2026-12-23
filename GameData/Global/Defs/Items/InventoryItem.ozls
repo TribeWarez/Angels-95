@@ -1,0 +1,12 @@
+// Base of everything that can sit in the backpack. A def is an item when it
+// extends this (directly or indirectly) and is not abstract.
+// Inventory id = gear_id if present, else item_id.
+entity "InventoryItem" : item {
+    abstract = true
+    stats {
+        sound = "energy"
+        item_category = material
+        value = 0
+        max_stack = 1
+    }
+}

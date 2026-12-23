@@ -1,4 +1,6 @@
 #include "ViewModel.hpp"
+#include "Mesh/GltfArmature.hpp"
+#include "ViewModelMotion.hpp"
 #include "Mesh/MeshCache.hpp"
 #include "raymath.h"
 #include <rlgl.h>
@@ -182,6 +184,7 @@ void ViewModel::Clear() {
     m_time = 0.0f;
     m_clipRate = 1.0f;
     m_recoil = m_reloadT = 0.0f;
+    m_swingT = -1.0f;
     m_attach.reset();
     m_magMesh = -1;
     m_magDrop = 0.0f;
@@ -282,6 +285,8 @@ void ViewModel::SetWeapon(const EntityDef* def, int variantIndex) {
     if (m_depth > 4.0f)  m_depth = 4.0f;
     m_recoilMax = VmStatFloat(def, "recoil", 1.0f);
     m_reloadSeconds = VmStatFloat(def, "reload_time", 1.2f);
+    m_swingSeconds = VmStatFloat(def, "viewmodel_swing", 0.0f);
+    m_pumpStroke = VmStatFloat(def, "viewmodel_pump", 0.0f);
     // raylib resamples glTF clips at 60 fps, so that is the default conversion
     // rate; 30 halved the Fire/Idle playback rate of every gun that did not
     // author viewmodel_anim_fps.
@@ -297,6 +302,7 @@ void ViewModel::SetWeapon(const EntityDef* def, int variantIndex) {
     m_clipIdle = m_clipFire = m_clipReload = m_active = -1;
     m_time = 0.0f;
     m_clipRate = 1.0f;
+    m_swingT = -1.0f;
     m_attach.reset();
     m_magMesh = -1;
     m_magDrop = 0.0f;
@@ -354,11 +360,18 @@ void ViewModel::SetWeapon(const EntityDef* def, int variantIndex) {
             // texture of its own, so the magazine rendered as an untextured white
             // slab tinted by the nearest light - a bright yellow-green block
             // hanging off the pistol grip and off the SMG's stock.
-            std::string attachTex = VmStatStr(def, "texture", "");
+            std::string attachTex = tex;   // the def's texture is not a stat
             auto a = MeshCache::Instance().GetStatic(attachPath, attachTex, baseDir, true);
             if (a && a->Valid() && a->MeshCount() > 0) {
                 m_attach = a;
-                m_attachCenter = ComputeCenter(a->Bounds());
+                // The magazine is authored around the gun's "Magazine" joint (at the
+                // origin for guns modelled in place), so it shares the gun's
+                // centre shifted by that joint. Centring it on its own bounds
+                // put it beside the weapon during a reload.
+                Vector3 seat = {0.0f, 0.0f, 0.0f};
+                gltfarm::NodePosition(gltfarm::ReadGltfJson(ResolveMeshAsset(baseDir, mesh)),
+                                      "Magazine", &seat);
+                m_attachCenter = Vector3Subtract(m_center, seat);
                 int idx = (int)VmStatFloat(def, "viewmodel_attachment_mesh", -1.0f);
                 if (idx < 0 || idx >= a->MeshCount())
                     idx = (a->MeshCount() > 1) ? 1 : 0; // [Separated, Full/2+Bullets, OneBullet]
@@ -371,6 +384,7 @@ void ViewModel::SetWeapon(const EntityDef* def, int variantIndex) {
 
     if (sk && (skelMode > 0.0f || !hazard)) {
         m_skel = sk;
+        if (m_pumpStroke > 0.0f) sk->BoostStroke("Forearm", m_pumpStroke);
         m_clipIdle   = sk->FindClip("Idle");
         m_clipFire   = sk->FindClip("Fire");
         m_clipReload = sk->FindClip("Reload");
@@ -411,6 +425,11 @@ bool ViewModel::PlayClip(const std::string& name) {
 
 void ViewModel::TriggerFire() {
     OZ_INFO("[CHAIN] VM::TriggerFire key='%s'", m_key.c_str());
+    // A blade slashes; it has no muzzle to kick back from.
+    if (m_swingSeconds > 0.0f) {
+        m_swingT = 0.0f;
+        return;
+    }
     m_recoil = 1.0f;
     if (m_skel && m_clipFire >= 0) {
         m_active = m_clipFire;
@@ -438,6 +457,10 @@ void ViewModel::TriggerReload() {
 void ViewModel::Update(float dt) {
     if (m_recoil > 0.0f) m_recoil = fmaxf(0.0f, m_recoil - dt * 7.0f);
     if (m_reloadT > 0.0f) m_reloadT = fmaxf(0.0f, m_reloadT - dt);
+    if (m_swingT >= 0.0f) {
+        m_swingT += dt;
+        if (m_swingT >= m_swingSeconds) m_swingT = -1.0f;
+    }
 
     // Magazine motion for the reload. Phases: drop (0-30%), out (30-45%),
     // insert (45-80%), seated. Driven by the same timer as the dip, so the
@@ -517,13 +540,19 @@ ViewModel::Frame ViewModel::ComputeFrame(const Camera3D& camera) const {
     Vector3 off = {m_offset.x, m_offset.y + dip, -m_offset.z + kick};
     Vector3 rotDeg = {m_rot.x + rpitch, m_rot.y, m_rot.z + rtilt};
 
+    // viewmodel_offset.x is authored for 16:9. Scale it with the window so the
+    // gun stays at the same spot near the screen edge on narrower and wider ones.
+    off.x *= (float)GetScreenWidth() / (float)std::fmax(1.0f, (float)GetScreenHeight()) /
+             (16.0f / 9.0f);
+
     // Weapon hand: mirror the view-model across the camera's YZ plane for the
     // left hand. Mirroring a right-handed weapon means offset.x -> -x and the
     // yaw/roll rotations -> -yaw/-roll (pitch is unaffected). This is the SAME
     // rule the muzzle query uses because it IS the same matrix - the old
     // hand-written mirror in MuzzleWorldPos could not account for a mesh drawn
     // with a negative axis scale.
-    if (g_weaponHand != 0) {
+    const bool leftHand = g_weaponHand != 0;
+    if (leftHand) {
         off.x = -off.x;
         rotDeg.y = -rotDeg.y;
         rotDeg.z = -rotDeg.z;
@@ -540,6 +569,30 @@ ViewModel::Frame ViewModel::ComputeFrame(const Camera3D& camera) const {
     f.off = off;
     f.rotDeg = rotDeg;
     f.local = BuildLocalTransform(m_center, off, rotDeg, f.fitScale);
+
+    // Slash and pump: rotate about a point in camera space, then shift. A slash
+    // pivots at the grip (near the low end of the blade), a pump at the middle.
+    VmMotion motion;
+    Vector3 pivot = m_center;
+    if (m_swingT >= 0.0f && m_swingSeconds > 0.0f && m_mesh) {
+        motion = SlashMotion(m_swingT / m_swingSeconds);
+        const BoundingBox b = m_mesh->Bounds();
+        pivot.y = b.min.y + (b.max.y - b.min.y) * 0.15f;
+    } else if (m_skel && m_pumpStroke > 0.0f && m_active >= 0) {
+        motion = PumpMotion(m_skel->StrokeAmount(m_active, m_time, m_clipFps));
+    }
+    if (leftHand) {
+        motion.roll = -motion.roll;
+        motion.move.x = -motion.move.x;
+    }
+    pivot = Vector3Transform(pivot, f.local);
+    f.extra = MatrixMultiply(
+        MatrixMultiply(MatrixTranslate(-pivot.x, -pivot.y, -pivot.z),
+                       MatrixMultiply(MatrixRotateX(motion.pitch * DEG2RAD),
+                                      MatrixRotateZ(motion.roll * DEG2RAD))),
+        MatrixTranslate(pivot.x + motion.move.x, pivot.y + motion.move.y,
+                        pivot.z + motion.move.z));
+    f.local = MatrixMultiply(f.local, f.extra);
     f.world = MatrixMultiply(f.local, f.camWorld);
     return f;
 }
@@ -651,13 +704,9 @@ void ViewModel::Draw(Camera3D& camera, Shader litShader) {
     // transform; during a reload it drops out of the well and is reinserted, so
     // the gun is never seen firing with an empty mag well.
     //
-    // Drawn ONLY while a reload is in flight. The attachment is a separate model
-    // authored at its own origin, and the automatic probe cannot know where the
-    // well is, so drawing it permanently put a stray magazine slab next to the
-    // grip (visible as a bright block on the pistol and the SMG). During the
-    // reload it is the thing the animation is about; the rest of the time the
-    // weapon model reads as complete.
-    if (m_attach && m_attach->Valid() && m_magMesh >= 0 && m_reloadT > 0.0f) {
+    // Always drawn: it is seated at the Magazine joint (see SetWeapon), and the
+    // gun bodies have no magazine of their own.
+    if (m_attach && m_attach->Valid() && m_magMesh >= 0) {
         // Camera-space nudge/scale so an attachment authored in a different
         // pivot can be corrected without re-exporting the asset.
         const EntityDef* wdef = ent ? ent->def : nullptr;
@@ -667,8 +716,9 @@ void ViewModel::Draw(Camera3D& camera, Shader litShader) {
         Vector3 magOff = {frame.off.x + adj.x, frame.off.y + adj.y - drop,
                           frame.off.z + adj.z};
         Matrix magWorld = MatrixMultiply(
-            BuildLocalTransform(m_attachCenter, magOff, frame.rotDeg,
-                                fitScale * magScale),
+            MatrixMultiply(BuildLocalTransform(m_attachCenter, magOff, frame.rotDeg,
+                                               fitScale * magScale),
+                           frame.extra),
             frame.camWorld);
         m_attach->DrawSubmeshMatrix(m_magMesh, magWorld, litShader);
     }

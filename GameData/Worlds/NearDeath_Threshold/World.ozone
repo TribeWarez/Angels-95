@@ -82,7 +82,7 @@ add box 5 45 3.5 2 13 2 0 3
 add box 0 45 10.7 12 1.4 2 0 3
 # The opening is exactly the bridge's width (8), so no part of the gate
 # hangs over open field and leaves a 3-unit ceiling under it.
-add box 0 44.9 4.5 8 9 0.4 0 4 flags=788480 texPath=GameData/Tex/Global/EFX/liquid_water.png panU=0.02 panV=0.09 surfAlpha=0.9
+add box 0 44.9 4.5 8 9 0.4 0 4 flags=788480 texPath=GameData/Global/EFX/liquid_water.png panU=0.02 panV=0.09 surfAlpha=0.9
 #
 # Shell: 7 tall above the field, far enough out that it reads as endless.
 add box 0 55 2 112 10 2 0 2
@@ -118,7 +118,7 @@ add box 55 0 2 2 10 108 0 2
 # ============================================================================
 # Entities
 # ============================================================================
-levelinfo 0 8 5 0 10 50 0 GameData/Tex/Global/Sky/sky_pilgrimage_02.png GameData/Tex/Global/Sky/sky_pilgrimage_02.png
+levelinfo 0 8 5 0 10 50 0 GameData/Global/Sky/sky_pilgrimage_02.png GameData/Global/Sky/sky_pilgrimage_02.png
 zone sky -60 -60 -20 60 60 30 1 name=threshold_sky
 zone sound -6 -50 -1 6 50 8 1 name=threshold_bridge
 zone sound -54 -54 -4 54 54 -1 1 name=threshold_field

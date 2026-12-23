@@ -1,0 +1,12 @@
+entity "Item_ArmorBundle" : item extends "InventoryItem" {
+    title = "Armor Bundle"
+    description = "Restores 1 armor point"
+    stats {
+        sound = "armor"
+        item_id = 16
+        value = 1
+        item_category = armor
+        max_stack = 5
+        item_icon = GameData/Global/Items/Ammo_Box.png
+    }
+}

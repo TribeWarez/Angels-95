@@ -1,0 +1,7 @@
+entity "Gear_Ironbound" : armor extends "GearPiece" {
+    abstract = true
+    description = "Ironbound Vanguard set"
+    stats {
+        tier = 2
+    }
+}

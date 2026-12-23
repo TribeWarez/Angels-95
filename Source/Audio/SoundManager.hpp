@@ -215,6 +215,7 @@ private:
     // Stop zone ambience and restore the world track.
     void ExitSoundZone();
     void StopAmbience();
+    void RestoreWorldMusic();   // undo a sound zone's music= override
 
     GameSounds m_sounds;
     Sound m_textNoise{0};
@@ -228,6 +229,8 @@ private:
     Music m_defaultWorldMusic{0};   // world track captured before a zone crossfade
     Sound m_ambienceHandle{0};      // looped ambience for the current sound zone
     std::string m_ambienceZoneName;
+    std::string m_ambiencePath;     // file behind m_ambienceHandle (shared loops keep playing)
+    float m_ambienceVolume = 1.0f;  // current zone's volume= multiplier
     std::string m_prevSoundZone;
     bool m_wasInReverb = false;
 

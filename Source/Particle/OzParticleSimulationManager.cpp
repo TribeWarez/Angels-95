@@ -114,6 +114,7 @@ void OzParticleSimulationManager::SpawnFromEmitter(const ParticleEmitterNode& e,
         p->colorEnd = e.colorEnd;
         p->gravity = e.gravity;
         p->billboard = e.billboard;
+        p->glow = e.glow;
         p->texture = tex;
     }
 }
@@ -182,7 +183,8 @@ OzParticleSimulationManager::ComputeRenderState(const Particle& p,
         (unsigned char)(p.colorStart.b + (p.colorEnd.b - (int)p.colorStart.b) * t),
         (unsigned char)(p.colorStart.a + (p.colorEnd.a - (int)p.colorStart.a) * t)
     };
-    r.color = ApplyLighting(c, p.position, lights);
+    // Self-lit particles are light sources: the scene lights must not dim them.
+    r.color = p.glow ? c : ApplyLighting(c, p.position, lights);
     return r;
 }
 
@@ -279,7 +281,7 @@ bool OzParticleSimulationManager::EnsureInstancedResources() {
 
 void OzParticleSimulationManager::DrawInstanced(Camera3D& camera,
                                                 const std::vector<const LightNode*>& lights,
-                                                bool ambient) {
+                                                bool ambient, bool glowPass) {
     if (!EnsureInstancedResources()) return;
 
     // Camera basis for billboarding. Camera3D carries position/target/up but no
@@ -301,7 +303,7 @@ void OzParticleSimulationManager::DrawInstanced(Camera3D& camera,
         // and omitting it meant that with particles disabled a single textured
         // gameplay particle (blood/gibs) set `anyBillboard` and this function
         // then drew the entire hidden ambient field as well.
-        if (p.active && (ambient || p.gameplay) && p.billboard && p.texture.id > 0)
+        if (p.active && (ambient || p.gameplay) && p.billboard && p.texture.id > 0 && p.glow == glowPass)
             visible.push_back(&p);
     OZ_PROFILE_ADD("particle.drawn", visible.size());
     if (visible.empty()) return;
@@ -323,7 +325,8 @@ void OzParticleSimulationManager::DrawInstanced(Camera3D& camera,
     // so one concatenated buffer could not express "start this group at instance
     // N" without drawing the wrong particles. One upload per distinct texture,
     // and a scene normally has exactly one (the generated default sprite).
-    BeginBlendMode(BLEND_ALPHA);
+    // Glow pass: additive (order-independent; overlapping motes brighten).
+    BeginBlendMode(glowPass ? BLEND_ADDITIVE : BLEND_ALPHA);
     rlDisableDepthMask();   // alpha quads must not occlude each other (see Draw)
     {
         // Camera-facing quads: backface culling is meaningless here and would drop
@@ -717,7 +720,8 @@ void OzParticleSimulationManager::Draw(Camera3D& camera,
         for (const auto& p : m_pool)
             if (p.active && (ambient || p.gameplay) && p.billboard && p.texture.id > 0) { anyBillboard = true; break; }
         if (anyBillboard) {
-            DrawInstanced(camera, lit, ambient);
+            DrawInstanced(camera, lit, ambient, false);
+            DrawInstanced(camera, lit, ambient, true);    // self-lit motes, additive, last
             instancedDrew = true;
         }
     }
@@ -735,6 +739,7 @@ void OzParticleSimulationManager::Draw(Camera3D& camera,
         if (!ambient && !p.gameplay) continue;   // ambient layer is toggled off
         // Skip textured billboards when the instanced shader already drew them.
         if (instancedDrew && p.billboard && p.texture.id > 0) continue;
+        if (p.glow) continue;                    // drawn additively below
         if (m_drawBudget > 0 && immediateDrawn >= m_drawBudget) break;
         const RenderState rs = ComputeRenderState(p, lit);
         if (rs.size <= 0.001f) continue;
@@ -761,6 +766,21 @@ void OzParticleSimulationManager::Draw(Camera3D& camera,
         } else {
             DrawSphere(p.position, rs.size * 0.5f, rs.color);
         }
+    }
+    EndBlendMode();
+    // Self-lit particles the instanced path did not take: additive, unlit.
+    BeginBlendMode(BLEND_ADDITIVE);
+    for (auto& p : m_pool) {
+        if (!p.active || !p.glow) continue;
+        if (!ambient && !p.gameplay) continue;
+        if (instancedDrew && p.billboard && p.texture.id > 0) continue;
+        if (m_drawBudget > 0 && immediateDrawn >= m_drawBudget) break;
+        const RenderState rs = ComputeRenderState(p, lit);
+        if (rs.size <= 0.001f) continue;
+        ++immediateDrawn;
+        Texture2D tex = (p.texture.id > 0) ? p.texture : DefaultTexture();
+        if (tex.id > 0) DrawBillboard(camera, tex, p.position, rs.size, rs.color);
+        else DrawSphere(p.position, rs.size * 0.5f, rs.color);
     }
     EndBlendMode();
     rlEnableDepthMask();

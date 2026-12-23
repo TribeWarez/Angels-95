@@ -1,0 +1,11 @@
+entity "d_captain_gorge_cull_offer" : dialogue {
+    stats {
+        text = "Huntsman spiders, climbing higher every night. Thin them out. Four will do."
+        choice1 = "I will do it."
+        next1 = d_captain_root
+        if1 = "quest:q_gorge_cull=available"
+        do1 = "accept:q_gorge_cull"
+        choice2 = "Not now."
+        next2 = d_captain_root
+    }
+}

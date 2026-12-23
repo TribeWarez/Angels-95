@@ -79,12 +79,9 @@ struct PatchResult {
 // Insertion order: new keys are appended just before the block's closing
 // brace, so they do not reorder anything the author already wrote.
 //
-// QUOTING: string values are written bare, never wrapped in quotes. The
-// parser stores a stats string verbatim with no quote handling
-// (LightningScriptParser::ParseStatBlock), so a quoted path would arrive at
-// the runtime still carrying its quotes and fail to resolve. The same applies
-// to spaces: a value containing one would be silently truncated, so callers
-// should reject such values rather than write a path that cannot work.
+// QUOTING: string values are written as given, except that one containing a
+// space is wrapped in quotes. The parser keeps those quotes in the stored value
+// and readers that care (HUD, items, gear) strip them.
 PatchResult PatchOzlsStats(const std::string& path,
                            const std::vector<StatEdit>& edits,
                            const std::string& indent = "        ");
@@ -95,5 +92,8 @@ PatchResult PatchOzlsStats(const std::string& path,
 // Only emits the top-level body keys the parser understands, in a fixed order,
 // plus `stats` (floats, then strings, then vec3s) and `actions`.
 std::string SerializeEntityDef(const EntityDef& def, const std::string& indent = "    ");
+
+// A new def that inherits everything from `parent`; the author adds overrides.
+std::string ChildTemplate(const EntityDef& parent, const std::string& childName);
 
 }  // namespace ozls

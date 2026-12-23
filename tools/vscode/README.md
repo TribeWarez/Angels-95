@@ -32,6 +32,18 @@ and `tribewarez.angels95-ozls-*`). Edits take effect after **Developer: Reload W
 powershell -File tools/vscode/uninstall.ps1
 ```
 
+### From a release (no checkout needed)
+
+Every Angels95 release from b161 on has `angels95-vscode-<version>.vsix` attached:
+
+```sh
+code --install-extension angels95-vscode-2.1.2.vsix
+```
+
+or *Extensions* view > *...* > *Install from VSIX...*. CI builds it with
+`python3 tools/vscode/package_vsix.py --out release --name-suffix=-vscode`, the
+cross-platform twin of `package-vsix.ps1` (same manifest and file list).
+
 ### Option B — build and install a `.vsix`
 
 ```powershell

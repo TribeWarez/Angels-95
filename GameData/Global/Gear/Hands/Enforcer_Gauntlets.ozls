@@ -1,0 +1,14 @@
+entity "Enforcer_Gauntlets" : armor extends "Gear_Enforcer" {
+    title = "Enforcer Gauntlets"
+    mesh = "GameData/Global/Gear/Enforcer_Gauntlets.obj"
+    texture = "GameData/Global/Gear/gear_t3.png"
+    icon = "GameData/Global/Gear/Enforcer_Gauntlets.png"
+    stats {
+        bonus_armor = 65
+        bonus_pierce = 9
+        bonus_attack_speed = 8
+        gear_id = 639
+        equip_slot = "accessory2"
+        respawn_time = 60.0
+    }
+}

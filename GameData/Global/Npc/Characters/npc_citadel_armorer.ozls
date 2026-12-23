@@ -1,0 +1,15 @@
+entity "npc_citadel_armorer" : character extends "NpcBase" {
+    title = "Armorer Hesk"
+    description = "Armorer"
+    stats {
+        role = merchant
+        world = Moonlit_Hill
+        pos = (-43.5, 26.0, 1.53)
+        yaw = 240
+        dialogue = d_armorer_root
+        greeting = "Steel and hide."
+        model = GameData/Global/Models/Npc/blacksmith.glb
+        catalog = catalog_quartermaster
+        tint = (255, 225, 215)
+    }
+}

@@ -1,0 +1,16 @@
+entity "HealthVial" : pickup extends "InventoryItem" {
+    title = "Health Vial"
+    description = "Restores 25 HP"
+    icon = "GameData/Global/Items/HealthVial.png"
+    stats {
+        sound = "health"
+        item_category = health_vial
+        max_stack = 10
+        item_icon = GameData/Global/Items/HealthVial.png
+        item_id = 1
+        preview_color = (1.0, 0.0, 0.0)
+        value = 25
+        respawn_time = 30.0
+        pickup_category = "health_vial"
+    }
+}

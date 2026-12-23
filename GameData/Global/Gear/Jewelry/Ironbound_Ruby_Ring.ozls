@@ -1,0 +1,13 @@
+entity "Ironbound_Ruby_Ring" : armor extends "Gear_Ironbound" {
+    title = "Ironbound Ruby Ring"
+    mesh = "GameData/Global/Gear/Ironbound_Ruby_Ring.obj"
+    texture = "GameData/Global/Gear/gear_t2.png"
+    icon = "GameData/Global/Gear/Ironbound_Ruby_Ring.png"
+    stats {
+        bonus_pierce = 5
+        bonus_crit_dmg = 3
+        gear_id = 627
+        equip_slot = "jewelry2"
+        respawn_time = 60.0
+    }
+}

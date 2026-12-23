@@ -1,0 +1,9 @@
+entity "hub_sanctuary_rings" : hub {
+    // Moonlit Sanctuary district (tools/gen_moonlit_sanctuary.py). Monsters do not attack or enter here.
+    title = "Portal Rings"
+    stats {
+        world = Moonlit_Hill
+        pos = (6.0, -98.0, 8.91)
+        radius = 46
+    }
+}

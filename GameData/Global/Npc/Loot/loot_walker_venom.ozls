@@ -1,0 +1,9 @@
+entity "loot_walker_venom" : loot {
+    stats {
+        source = Walker
+        item = SpiderVenom
+        chance = 45
+        min = 1
+        max = 1
+    }
+}

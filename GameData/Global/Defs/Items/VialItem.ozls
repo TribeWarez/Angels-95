@@ -1,0 +1,12 @@
+entity "VialItem" : item extends "CarriedItem" {
+    abstract = true
+    stats {
+        sound = "health"
+        item_category = bio_vial
+        usable = 1
+        max_stack = 5
+        vial_xp = 0
+        vial_move = 0
+        vial_attack = 0
+    }
+}

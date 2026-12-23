@@ -1,0 +1,16 @@
+entity "Sovereign_Amulet" : armor extends "Gear_Sovereign" {
+    title = "Sovereign Amulet"
+    mesh = "GameData/Global/Gear/Sovereign_Amulet.obj"
+    texture = "GameData/Global/Gear/gear_t4.png"
+    icon = "GameData/Global/Gear/Sovereign_Amulet.png"
+    stats {
+        bonus_mana = 60
+        bonus_energy = 60
+        bonus_xp = 20
+        bonus_loot = 12
+        bonus_cooldown = 8
+        gear_id = 646
+        equip_slot = "jewelry1"
+        respawn_time = 60.0
+    }
+}

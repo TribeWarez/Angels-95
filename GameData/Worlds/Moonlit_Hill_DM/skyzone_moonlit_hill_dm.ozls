@@ -1,0 +1,21 @@
+// Moonlit_Hill_DM - world sky zone (name=moonlit_hill_dm_sky in World.ozone).
+// The entity name must match the OZONE zone's name= exactly: the registry scopes world defs by name and zone.enter is
+// dispatched on that key.  Same night as Moonlit_Hill (moon 0.42, fill 0.11, indigo fog 0.0038, blue-violet ambient).
+entity "moonlit_hill_dm_sky" : skyzone {
+    fog_color = (0.055, 0.055, 0.15)
+    fog_density = 0.0038
+    ambient_light = (0.095, 0.105, 0.23)
+    skybox = "GameData/Worlds/Moonlit_Hill_DM/oztex/sky_moonlit_clouds.png"
+    actions {
+        on_enter {
+            set_fog 0.055 0.055 0.15 0.0038
+            set_ambient 0.095 0.105 0.23
+            set_skybox "GameData/Worlds/Moonlit_Hill_DM/oztex/sky_moonlit_clouds.png"
+            say "Moonlit Hill - deathmatch"
+        }
+        on_exit {
+            restore_fog
+            restore_skybox
+        }
+    }
+}

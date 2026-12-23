@@ -1,5 +1,6 @@
 #include "LightningEntityRegistry.hpp"
 #include "LightningScriptParser.hpp"
+#include "EntityInherit.hpp"
 #include "../Log.hpp"
 #include "../Package/PackageAssetLoader.hpp"
 #include <filesystem>
@@ -84,11 +85,10 @@ void LightningEntityRegistry::Init() {
     // Keep every parsed def so world-local defs with colliding names
     // (e.g. "zone_sky_0" in each world) stay resolvable by world dir.
     // Copy into m_allDefs BEFORE moving into the map (moved-from defs are empty).
-    for (auto& def : defs) {
-        m_allDefs.push_back(def);
-    }
-    for (auto& def : defs) {
-        m_defs[def.name] = std::move(def);
+    m_rawDefs = std::move(defs);
+    Resolve();
+    for (const auto& def : m_allDefs) {
+        m_defs[def.name] = def;
     }
 
     OZ_INFO("LightningRegistry: loaded %zu entity definitions%s",
@@ -111,7 +111,7 @@ const EntityDef* LightningEntityRegistry::Find(const std::string& name) const {
 void LightningEntityRegistry::FindByType(EntityType type, std::vector<const EntityDef*>& out) const {
     out.clear();
     for (auto& def : m_allDefs) {
-        if (def.type == type) out.push_back(&def);
+        if (def.type == type && !def.isAbstract) out.push_back(&def);
     }
 }
 
@@ -121,11 +121,15 @@ void LightningEntityRegistry::FindByType(EntityType type, std::vector<const Enti
 bool LightningEntityRegistry::Register(const EntityDef& def) {
     if (def.name.empty() || def.type == EntityType::UNKNOWN) return false;
     ++m_revision;
-    m_defs[def.name] = def;
-    for (auto& d : m_allDefs) {
-        if (d.name == def.name) { d = def; return true; }
+    bool replaced = false;
+    for (auto& d : m_rawDefs) {
+        if (d.name == def.name) { d = def; replaced = true; break; }
     }
-    m_allDefs.push_back(def);
+    if (!replaced) m_rawDefs.push_back(def);
+    Resolve();
+    // Republish everything built on this def, not only the def itself.
+    for (const auto& d : m_allDefs)
+        if (IsA(d, def.name)) m_defs[d.name] = d;
     return true;
 }
 
@@ -166,7 +170,7 @@ bool SameAssetPath(const std::string& a, const std::string& b) {
 }
 
 // The world NAME a def was parsed from, or "" when the def is global
-// (a category folder such as Pawn/Pawns or Tex/Global/Gun, or a package)
+// (a category folder such as Pawn/Pawns or Global/Gun, or a package)
 // Comparing names rather than full paths keeps this working for the absolute
 // paths the .ozls scanner records and for packaged worlds.
 std::string WorldNameOfDef(const std::string& sourcePath) {
@@ -207,6 +211,12 @@ bool IsGlobalDefType(EntityType t) {
         case EntityType::OBJECTIVE:
         case EntityType::TRIGGER:
         case EntityType::EVENT:
+        case EntityType::ITEM:
+        case EntityType::GEARSET:
+        case EntityType::GEARRULES:
+        case EntityType::EQUIPSLOT:
+        case EntityType::HUDELEMENT:
+        case EntityType::GEARFIT:
             return true;
         default:
             return false;
@@ -333,6 +343,28 @@ bool LightningEntityRegistry::RepublishName(const std::string& name) {
 }
 
 // ---------------------------------------------------------------------------
+// Inheritance
+// ---------------------------------------------------------------------------
+void LightningEntityRegistry::Resolve() {
+    m_allDefs = ozls::ResolveAll(m_rawDefs, [](const EntityDef& d) {
+        return IsGlobalDefType(d.type) ? std::string() : WorldNameOfDef(d.sourcePath);
+    });
+}
+
+bool LightningEntityRegistry::IsA(const EntityDef& def, const std::string& base) const {
+    return ozls::DerivesFrom(m_allDefs, def, base);
+}
+
+void LightningEntityRegistry::FindDerived(const std::string& base,
+                                          std::vector<const EntityDef*>& out) const {
+    out.clear();
+    for (const auto& kv : m_defs)
+        if (!kv.second.isAbstract && kv.first != base && IsA(kv.second, base)) out.push_back(&kv.second);
+    std::sort(out.begin(), out.end(),
+              [](const EntityDef* a, const EntityDef* b) { return a->name < b->name; });
+}
+
+// ---------------------------------------------------------------------------
 // ReloadFile — in-place hot reload of one loose .ozls file
 // ---------------------------------------------------------------------------
 LightningEntityRegistry::FileReload
@@ -346,7 +378,7 @@ LightningEntityRegistry::ReloadFile(const std::string& pathIn) {
     // What this file defines right now (a copy, so the parse-failure rollback
     // below does not need to touch the containers at all).
     std::vector<EntityDef> oldDefs;
-    for (const auto& d : m_allDefs)
+    for (const auto& d : m_rawDefs)
         if (SameAssetPath(d.sourcePath, path)) oldDefs.push_back(d);
     std::vector<std::string> oldNames;
     oldNames.reserve(oldDefs.size());
@@ -376,8 +408,8 @@ LightningEntityRegistry::ReloadFile(const std::string& pathIn) {
     }
 
     // Replace this file's entries.
-    for (auto it = m_allDefs.begin(); it != m_allDefs.end(); ) {
-        if (SameAssetPath(it->sourcePath, path)) it = m_allDefs.erase(it);
+    for (auto it = m_rawDefs.begin(); it != m_rawDefs.end(); ) {
+        if (SameAssetPath(it->sourcePath, path)) it = m_rawDefs.erase(it);
         else ++it;
     }
     std::vector<std::string> newNames;
@@ -385,12 +417,18 @@ LightningEntityRegistry::ReloadFile(const std::string& pathIn) {
     for (auto& d : fresh) {
         d.sourcePath = path;
         newNames.push_back(d.name);
-        m_allDefs.push_back(std::move(d));
+        m_rawDefs.push_back(std::move(d));
     }
+    Resolve();
 
     // Names this edit could have changed, in a stable order for the log.
     std::vector<std::string> names = oldNames;
     names.insert(names.end(), newNames.begin(), newNames.end());
+    // A changed base changes every def that extends it.
+    const size_t own = names.size();
+    for (const auto& d : m_allDefs)
+        for (size_t i = 0; i < own; i++)
+            if (d.name != names[i] && IsA(d, names[i])) { names.push_back(d.name); break; }
     std::sort(names.begin(), names.end());
     names.erase(std::unique(names.begin(), names.end()), names.end());
 
@@ -407,7 +445,7 @@ LightningEntityRegistry::ReloadFile(const std::string& pathIn) {
             // surviving candidate is actually gone from the registry.
             if (visible) out.changed.push_back(n);
             else         out.removed.push_back(n);
-        } else {
+        } else if (visible) {
             out.changed.push_back(n);
         }
     }

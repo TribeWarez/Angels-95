@@ -2,8 +2,8 @@
 #
 # Generates the two shared water textures used by the outdoor maps:
 #
-#   GameData/Tex/Global/EFX/water_pool.png          64x64  deep-water ripple field
-#   GameData/Tex/Global/EFX/waterfall_streaks.png   64x128 vertical streaks (alpha)
+#   GameData/Global/EFX/water_pool.png          64x64  deep-water ripple field
+#   GameData/Global/EFX/waterfall_streaks.png   64x128 vertical streaks (alpha)
 #
 # Why these exist:
 #   `liquid_water.png` (the only shipped water texture) is a high-contrast blue
@@ -27,7 +27,7 @@
 # Overwrites the two outputs; touches nothing else.
 
 param(
-    [string]$OutDir = "GameData/Tex/Global/EFX"
+    [string]$OutDir = "GameData/Global/EFX"
 )
 
 $ErrorActionPreference = "Stop"

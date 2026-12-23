@@ -1,0 +1,14 @@
+entity "Enforcer_Leggings" : armor extends "Gear_Enforcer" {
+    title = "Enforcer Leggings"
+    mesh = "GameData/Global/Gear/Enforcer_Leggings.obj"
+    texture = "GameData/Global/Gear/gear_t3.png"
+    icon = "GameData/Global/Gear/Enforcer_Leggings.png"
+    stats {
+        bonus_armor = 95
+        bonus_max_hp = 85
+        bonus_move_speed = 5
+        gear_id = 635
+        equip_slot = "legs"
+        respawn_time = 60.0
+    }
+}

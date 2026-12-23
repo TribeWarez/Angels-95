@@ -2,10 +2,10 @@
 #
 # Generates the sky pairs used by the outdoor maps:
 #
-#   GameData/Tex/Global/Sky/sky_grad_day.png    256x256  RGB
-#   GameData/Tex/Global/Sky/sky_cap_day.png      64x64   RGB
-#   GameData/Tex/Global/Sky/sky_grad_dusk.png   256x256  RGB
-#   GameData/Tex/Global/Sky/sky_cap_dusk.png     64x64   RGB
+#   GameData/Global/Sky/sky_grad_day.png    256x256  RGB
+#   GameData/Global/Sky/sky_cap_day.png      64x64   RGB
+#   GameData/Global/Sky/sky_grad_dusk.png   256x256  RGB
+#   GameData/Global/Sky/sky_cap_dusk.png     64x64   RGB
 #
 # WHY THESE EXIST
 # ---------------
@@ -39,7 +39,7 @@
 # Usage: powershell -ExecutionPolicy Bypass -File tools/gen_sky_textures.ps1
 
 param(
-    [string]$OutDir = "GameData/Tex/Global/Sky"
+    [string]$OutDir = "GameData/Global/Sky"
 )
 
 $ErrorActionPreference = "Stop"

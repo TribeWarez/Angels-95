@@ -1,0 +1,13 @@
+entity "EnergyCrystal" : pickup extends "EnergyCrystalItem" {
+    title = "Energy Crystal (111)"
+    description = "Grants 111 Psychic Energy"
+    icon = "GameData/Global/Items/EnergyCrystal.png"
+    stats {
+        sound = "energy"
+        item_id = 3
+        preview_color = (0.5, 0.0, 0.5)
+        value = 111
+        respawn_time = 25.0
+        pickup_category = "energy_crystal"
+    }
+}

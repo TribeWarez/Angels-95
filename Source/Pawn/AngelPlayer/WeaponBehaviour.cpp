@@ -5,6 +5,7 @@
 #include "../../Renderer/ViewModel.hpp"
 #include "../../Renderer/CombatFX.hpp"
 #include "../../Audio/SoundManager.hpp"
+#include "../OzPawnSystem.hpp"
 #include "../../Input/Keybinds.hpp"
 #include "raymath.h"
 #include "../../Particle/OzParticleSimulationManager.hpp"
@@ -59,6 +60,9 @@ void WeaponBehaviour::PlayWeaponSound(const char* pathKey, const char* volKey,
     // unless the author explicitly asked for silence.
     float volume = SelectedWeaponStat(volKey, 1.0f);
     float pitch  = SelectedWeaponStat(pitchKey, 1.0f);
+    // Slight variation so automatic fire does not sound like one looped sample.
+    if (std::string(pathKey) == "fire_sound")
+        pitch *= 1.0f + (float)GetRandomValue(-35, 35) / 1000.0f;
     SoundManager::Instance().PlayStatSound(path, volume, pitch);
 }
 
@@ -101,18 +105,15 @@ void WeaponBehaviour::FireWeapon(Camera3D& cam) {
         Vector3 muzzle = origin;
         if (!oz::ViewModel::Instance().MuzzleWorldPos(cam, &muzzle))
             muzzle = origin;
-        CombatFX::Instance().ArmMuzzleFlash(muzzle, 0.12f);
-
-        // Muzzle smoke. Ranged weapons get a small hot-gas puff; melee swings
-        // do not, since a sword has no muzzle. Particles are lit now (see
-        // OzParticleSimulationManager::ApplyLighting), so this catches the
-        // flash light instead of floating at full brightness.
-        OzParticleSimulationManager::Instance().Burst(
-            muzzle, forward, 5,
-            /*speed*/ 2.2f, /*spread*/ 22.0f,
-            /*color*/ {255, 220, 150, 200}, /*colorEnd*/ {120, 110, 100, 0},
-            /*sizeStart*/ 0.01f, /*sizeEnd*/ 0.32f,
-            /*lifetime*/ 0.28f, /*gravity*/ -0.4f);
+        PawnSystem::Instance().AnchorNewProjectiles(muzzle, result);
+        const Vector3 right = Vector3Normalize(Vector3CrossProduct(forward, cam.up));
+        CombatFX::Instance().FireMuzzle(
+            muzzle, forward, right,
+            SelectedWeaponStat("muzzle_size", 1.0f),
+            (int)SelectedWeaponStat("muzzle_sparks", 7.0f),
+            SelectedWeaponStat("muzzle_smoke", 1.0f),
+            SelectedWeaponStat("muzzle_shell", 1.0f) > 0.5f,
+            SelectedWeaponStat("muzzle_energy", 0.0f) > 0.5f);
     }
 
     // Apply recoil

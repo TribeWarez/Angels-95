@@ -1,0 +1,9 @@
+entity "hub_sanctuary_artisans" : hub {
+    // Moonlit Sanctuary district (tools/gen_moonlit_sanctuary.py). Monsters do not attack or enter here.
+    title = "Artisans' Row"
+    stats {
+        world = Moonlit_Hill
+        pos = (-66.0, -96.0, 9.41)
+        radius = 28
+    }
+}

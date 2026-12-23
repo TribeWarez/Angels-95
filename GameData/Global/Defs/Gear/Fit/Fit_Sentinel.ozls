@@ -1,0 +1,29 @@
+entity "Fit_Sentinel" : gearfit extends "GearFit" {
+    stats {
+        character = "sentinel"
+        head_at = (0, 0.678, 0)
+        head_size = (0.13, 0.12, 0.14)
+        chest_at = (0, 0.515, 0)
+        chest_size = (0.215, 0.165, 0.17)
+        belt_at = (0, 0.413, 0)
+        belt_size = (0.2, 0.045, 0.17)
+        amulet_at = (0, 0.555, 0.122)
+        amulet_size = (0.08, 0.105, 0.05)
+        ring_at = (-0.228, 0.395, 0.17)
+        ring_size = (0.026, 0.026, 0.026)
+        foot_r_at = (-0.052, 0.042, 0.15)
+        foot_r_size = (0.072, 0.08, 0.115)
+        foot_l_at = (0.052, 0.042, 0.15)
+        foot_l_size = (0.072, 0.08, 0.115)
+        leg_r_at = (-0.064, 0.26, 0.08)
+        leg_r_size = (0.08, 0.185, 0.085)
+        leg_l_at = (0.064, 0.26, 0.08)
+        leg_l_size = (0.08, 0.185, 0.085)
+        arm_r_at = (-0.205, 0.42, 0.11)
+        arm_r_size = (0.072, 0.105, 0.08)
+        arm_r_tilt = -40
+        arm_l_at = (0.17, 0.455, 0.13)
+        arm_l_size = (0.072, 0.105, 0.08)
+        arm_l_tilt = 40
+    }
+}

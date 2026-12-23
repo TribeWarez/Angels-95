@@ -1,0 +1,7 @@
+entity "Gear_Starter" : armor extends "GearPiece" {
+    abstract = true
+    description = "Starter gear"
+    stats {
+        tier = 1
+    }
+}

@@ -175,6 +175,28 @@ static LRESULT CALLBACK EditorWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM
                 MessageBoxA(NULL, log.empty() ? "No .ozmat files found." : log.c_str(),
                             "Bake All Materials", MB_OK | MB_ICONINFORMATION);
             } return 0;
+            case IDM_BUILD_LIGHTMAP: {
+                // Bakes the loaded world (terrain, brushes, placed meshes; sun = the
+                // strongest directional light) into <world>/oztex/lightmap.png and
+                // shows it at once. The `lightmap` line is written by the next Save
+                // (OzoneExport), so the document is marked dirty here.
+                auto& ldr = OzoneLoader::Instance();
+                if (ldr.GetWorldDir().empty()) {
+                    MessageBoxA(NULL, "Save the level once first - the lightmap is written next to it (oztex/lightmap.png).",
+                                "Build Lightmap", MB_OK | MB_ICONWARNING);
+                    return 0;
+                }
+                const std::string rel = "oztex/lightmap.png";
+                const std::string png = ldr.GetWorldDir() + "/" + rel;
+                std::string line, log;
+                HCURSOR prevCursor = SetCursor(LoadCursor(NULL, IDC_WAIT));
+                const bool ok = ldr.BakeLightmap(png, rel, 2.0f, &line, &log);
+                SetCursor(prevCursor);
+                if (ok) g_documentDirty = true;
+                EditorLog("Build Lightmap:\n%s", log.c_str());
+                const std::string msg = ok ? log + "\nSave the level to keep it (adds: " + line + ")." : log;
+                MessageBoxA(NULL, msg.c_str(), "Build Lightmap", MB_OK | (ok ? MB_ICONINFORMATION : MB_ICONWARNING));
+            } return 0;
             case IDM_RELOAD_MATERIALS:
                 ozmat::MaterialRegistry::Instance().Reload();
                 EditorLog("Materials reloaded (%d)", (int)ozmat::MaterialRegistry::Instance().All().size());

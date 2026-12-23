@@ -499,6 +499,35 @@ static int test_stats_prefix_key_not_confused() {
 
 }  // namespace
 
+// A child def written by the editor must parse back as an heir of its parent, and
+// a value with spaces must survive a patch.
+static std::string Slurp(const std::string& p) {
+    std::ifstream in(p, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
+static int TestChildAndSpaces() {
+    EntityDef parent;
+    parent.name = "UtilityButton";
+    parent.type = EntityType::HUDELEMENT;
+    const std::string path = "ozls_child_test.ozls";
+    {
+        std::ofstream out(path, std::ios::binary);
+        out << ozls::ChildTemplate(parent, "Utility_Map");
+    }
+    EntityDef child = LightningScriptParser::Parse(Slurp(path), path);
+    CHECK(child.name == "Utility_Map");
+    CHECK(child.parent == "UtilityButton");
+    CHECK(child.type == EntityType::HUDELEMENT);
+    const ozls::PatchResult r = ozls::PatchOzlsStats(path, {{"label", "World Map", ozls::StatKind::String},
+                                                          {"order", "7", ozls::StatKind::Float}});
+    CHECK(r.ok);
+    child = LightningScriptParser::Parse(Slurp(path), path);
+    CHECK(child.stats.strings["label"] == "\"World Map\"");
+    CHECK(child.stats.floats["order"] == 7.0f);
+    std::remove(path.c_str());
+    return 0;
+}
+
 int main() {
     struct Case { const char* name; int (*fn)(); };
     const Case cases[] = {
@@ -532,6 +561,7 @@ int main() {
 
     std::remove(g_tmp.c_str());
 
+    TestChildAndSpaces();
     printf("%d/%d checks passed, %d failed\n", g_run - g_fail, g_run, g_fail);
     return g_fail == 0 ? 0 : 1;
 }

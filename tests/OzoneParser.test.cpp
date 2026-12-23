@@ -37,6 +37,21 @@ static void test_portal_minimal() {
     else printf("FAIL: size=%zu args=%zu\n", e.size(), e.size() ? e[0].args.size() : 0);
 }
 
+static void test_portal_hub_gating_kwargs() {
+    test_count++;
+    printf("  TEST portal requires=/mode=/label= kwargs keep the numeric tuple... ");
+    auto e = OzoneParser::parse_string(
+        "portal Sektor_02_MegacityGrid 1 2 3 4 5 6 7 8 9 requires=Sektor_02_MegacityGrid mode=coop label=Megacity_Grid spawn=start\n"
+        "portal A 0 0 0 1 1 1 mode=sp 2 2 2\n");
+    bool ok = e.size() == 2
+        && e[0].args.size() == 9 && e[0].args[8] == 9.0f
+        && e[0].portalRequires == "Sektor_02_MegacityGrid"
+        && e[0].portalMode == "coop" && e[0].portalLabel == "Megacity_Grid" && e[0].portalSpawnStart && !e[1].portalSpawnStart
+        && e[1].portalMode == "sp" && e[1].args.size() == 9 && e[1].portalRequires.empty();
+    if (ok) { pass_count++; printf("PASS\n"); }
+    else printf("FAIL\n");
+}
+
 static void test_portal_short_box_is_not_padded() {
     // A portal is a BOX; both consumers (OzOzoneLoader, the server's HTTP
     // serialiser) gate on 6 numbers and drop anything shorter silently. The
@@ -289,6 +304,15 @@ static void test_particle_emitter() {
 // value (gravity, say) without restating twenty-two positional floats and
 // risking a transposed pair. The override is recorded against the positional
 // slot it names; the loader applies it last so it always wins.
+static void test_particle_emitter_glow_slot() {
+    test_count++;
+    printf("  TEST ParticleEmitter glow= names slot 21... ");
+    auto e = OzoneParser::parse_string("ParticleEmitter mist 1 2 3 glow=1\nParticleEmitter fly 1 2 3 glow=0\n");
+    bool ok = e.size() == 2 && e[0].particleOverrides.size() == 1 && e[0].particleOverrides[0].first == 21
+        && e[0].particleOverrides[0].second == 1.0f && e[1].particleOverrides[0].second == 0.0f;
+    if (ok) { pass_count++; printf("PASS\n"); } else printf("FAIL\n");
+}
+
 static void test_particle_emitter_kwargs() {
     test_count++;
     printf("  TEST ParticleEmitter named kwargs... ");
@@ -802,6 +826,7 @@ int main() {
     printf("OzoneParser tests:\n");
     test_portal();
     test_portal_minimal();
+    test_portal_hub_gating_kwargs();
     test_portal_short_box_is_not_padded();
     test_trigger_arity();
     test_levelinfo();
@@ -814,6 +839,7 @@ int main() {
     test_mesh_skeletal();
     test_particle_emitter();
     test_particle_emitter_kwargs();
+    test_particle_emitter_glow_slot();
     test_path_node();
     test_wind_zone();
     test_mesh_wind_flag();

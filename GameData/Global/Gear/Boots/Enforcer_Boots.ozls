@@ -1,0 +1,14 @@
+entity "Enforcer_Boots" : armor extends "Gear_Enforcer" {
+    title = "Enforcer Boots"
+    mesh = "GameData/Global/Gear/Enforcer_Boots.obj"
+    texture = "GameData/Global/Gear/gear_t3.png"
+    icon = "GameData/Global/Gear/Enforcer_Boots.png"
+    stats {
+        bonus_armor = 55
+        bonus_move_speed = 12
+        bonus_dodge = 5
+        gear_id = 634
+        equip_slot = "boots"
+        respawn_time = 60.0
+    }
+}

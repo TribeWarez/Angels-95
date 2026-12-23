@@ -81,34 +81,54 @@ add box 40 0 -0.4 20 0.8 12 0 3
 # Central hall - the refinery proper: 60 x 60, ceiling underside at 14
 # ============================================================================
 # North and south walls, split around the corridor mouths.
-add box -18 30 7 24 14 1 0 2
-add box 18 30 7 24 14 1 0 2
-add box -18 -30 7 24 14 1 0 2
-add box 18 -30 7 24 14 1 0 2
+#nw98p add box -18 30 7 24 14 1 0 2
+add box -18 30 7 24 14 1 0 2 flags=16
+#nw98p add box 18 30 7 24 14 1 0 2
+add box 18 30 7 24 14 1 0 2 flags=16
+#nw98p add box -18 -30 7 24 14 1 0 2
+add box -18 -30 7 24 14 1 0 2 flags=16
+#nw98p add box 18 -30 7 24 14 1 0 2
+add box 18 -30 7 24 14 1 0 2 flags=16
 # West and east walls, split around the side corridors. The west wall's south
 # run also carries the boiler-room door (y -24..-16), so the hall has a second
 # way into the loading yard.
-add box -30 -27 7 1 14 6 0 2
-add box -30 -11 7 1 14 10 0 2
-add box -30 -20 10 1 8 8 0 2
-add box -30 18 7 1 14 24 0 2
-add box 30 -18 7 1 14 24 0 2
-add box 30 18 7 1 14 24 0 2
+#nw98p add box -30 -27 7 1 14 6 0 2
+add box -30 -27 7 1 14 6 0 2 flags=16
+#nw98p add box -30 -11 7 1 14 10 0 2
+add box -30 -11 7 1 14 10 0 2 flags=16
+#nw98p add box -30 -20 10 1 8 8 0 2
+add box -30 -20 10 1 8 8 0 2 flags=16
+#nw98p add box -30 18 7 1 14 24 0 2
+add box -30 18 7 1 14 24 0 2 flags=16
+#nw98p add box 30 -18 7 1 14 24 0 2
+add box 30 -18 7 1 14 24 0 2 flags=16
+#nw98p add box 30 18 7 1 14 24 0 2
+add box 30 18 7 1 14 24 0 2 flags=16
 # Roof (14.0 -> 14.8) with a small overhang.
-add box 0 0 14.4 61 0.8 61 0 6
+#nw98p add box 0 0 14.4 61 0.8 61 0 6
+add box 0 0 14.4 61 0.8 61 0 6 flags=16
 
 # Four support columns. cz is the TOP of a cylinder, so 14 spans 0..14.
-add cyl -26 -26 14 0.9 0.9 14 16 0 2
-add cyl 26 -26 14 0.9 0.9 14 16 0 2
-add cyl -26 26 14 0.9 0.9 14 16 0 2
-add cyl 26 26 14 0.9 0.9 14 16 0 2
+#nw98p add cyl -26 -26 14 0.9 0.9 14 16 0 2
+add cyl -26 -26 14 0.9 0.9 14 16 0 2 flags=16
+#nw98p add cyl 26 -26 14 0.9 0.9 14 16 0 2
+add cyl 26 -26 14 0.9 0.9 14 16 0 2 flags=16
+#nw98p add cyl -26 26 14 0.9 0.9 14 16 0 2
+add cyl -26 26 14 0.9 0.9 14 16 0 2 flags=16
+#nw98p add cyl 26 26 14 0.9 0.9 14 16 0 2
+add cyl 26 26 14 0.9 0.9 14 16 0 2 flags=16
 
 # Process machinery - chest-high cover in the middle of the room.
-add box 0 0 1.5 14 3 10 0 4
-add box -14 12 1 8 2 6 0 5
-add box 14 -12 1 8 2 6 0 5
-add box -20 -10 1 2 2 2 0 7
-add box 8 -13 1 2 2 2 0 7
+#nw98p add box 0 0 1.5 14 3 10 0 4
+add box 0 0 1.5 14 3 10 0 4 flags=16
+#nw98p add box -14 12 1 8 2 6 0 5
+add box -14 12 1 8 2 6 0 5 flags=16
+#nw98p add box 14 -12 1 8 2 6 0 5
+add box 14 -12 1 8 2 6 0 5 flags=16
+#nw98p add box -20 -10 1 2 2 2 0 7
+add box -20 -10 1 2 2 2 0 7 flags=16
+#nw98p add box 8 -13 1 2 2 2 0 7
+add box 8 -13 1 2 2 2 0 7 flags=16
 # Stairs up the east face of the machine block, so its 3-high top is a perch
 # you can walk onto. Without them the rifle_01 on that top (z 3.2) was
 # unreachable: the walk-up limit is 1.0 and a jump only rises 2.25, so no
@@ -119,32 +139,50 @@ add box 8 -13 1 2 2 2 0 7
 # 1.5-wide body: standing on it, the next riser is already inside your
 # footprint, so the body overlaps it and the move is refused. 2 leaves the
 # footprint clear of the riser in front.
-add box 9 0 0.5 2 1 6 0 5
-add box 8 0 1 2 2 6 0 5
+#nw98p add box 9 0 0.5 2 1 6 0 5
+add box 9 0 0.5 2 1 6 0 5 flags=16
+#nw98p add box 8 0 1 2 2 6 0 5
+add box 8 0 1 2 2 6 0 5 flags=16
 
 # --- East catwalk: steps rise north along the east wall. Each tread is a solid
 #     block from the floor (a floating slab would be a low ceiling you can stand
 #     under but not jump in). Top 7, 0.5 thick, so the catwalk's underside is 6.5.
-add box 28 -27.5 0.5 4 1 1 0 5
-add box 28 -26.5 1 4 2 1 0 5
-add box 28 -25.5 1.5 4 3 1 0 5
-add box 28 -24.5 2 4 4 1 0 5
-add box 28 -23.5 2.5 4 5 1 0 5
-add box 28 -22.5 3 4 6 1 0 5
-add box 28 -21.5 3.5 4 7 1 0 5
-add box 28 0.75 6.75 4 0.5 43.5 0 4
+#nw98p add box 28 -27.5 0.5 4 1 1 0 5
+add box 28 -27.5 0.5 4 1 1 0 5 flags=16
+#nw98p add box 28 -26.5 1 4 2 1 0 5
+add box 28 -26.5 1 4 2 1 0 5 flags=16
+#nw98p add box 28 -25.5 1.5 4 3 1 0 5
+add box 28 -25.5 1.5 4 3 1 0 5 flags=16
+#nw98p add box 28 -24.5 2 4 4 1 0 5
+add box 28 -24.5 2 4 4 1 0 5 flags=16
+#nw98p add box 28 -23.5 2.5 4 5 1 0 5
+add box 28 -23.5 2.5 4 5 1 0 5 flags=16
+#nw98p add box 28 -22.5 3 4 6 1 0 5
+add box 28 -22.5 3 4 6 1 0 5 flags=16
+#nw98p add box 28 -21.5 3.5 4 7 1 0 5
+add box 28 -21.5 3.5 4 7 1 0 5 flags=16
+#nw98p add box 28 0.75 6.75 4 0.5 43.5 0 4
+add box 28 0.75 6.75 4 0.5 43.5 0 4 flags=16
 
 # --- West catwalk + stairs, the mirror of the east run. Two perches instead of
 #     one, so the machinery in the middle is cross-fired and neither catwalk is
 #     a free camp.
-add box -28 -27.5 0.5 4 1 1 0 5
-add box -28 -26.5 1 4 2 1 0 5
-add box -28 -25.5 1.5 4 3 1 0 5
-add box -28 -24.5 2 4 4 1 0 5
-add box -28 -23.5 2.5 4 5 1 0 5
-add box -28 -22.5 3 4 6 1 0 5
-add box -28 -21.5 3.5 4 7 1 0 5
-add box -28 0.75 6.75 4 0.5 43.5 0 4
+#nw98p add box -28 -27.5 0.5 4 1 1 0 5
+add box -28 -27.5 0.5 4 1 1 0 5 flags=16
+#nw98p add box -28 -26.5 1 4 2 1 0 5
+add box -28 -26.5 1 4 2 1 0 5 flags=16
+#nw98p add box -28 -25.5 1.5 4 3 1 0 5
+add box -28 -25.5 1.5 4 3 1 0 5 flags=16
+#nw98p add box -28 -24.5 2 4 4 1 0 5
+add box -28 -24.5 2 4 4 1 0 5 flags=16
+#nw98p add box -28 -23.5 2.5 4 5 1 0 5
+add box -28 -23.5 2.5 4 5 1 0 5 flags=16
+#nw98p add box -28 -22.5 3 4 6 1 0 5
+add box -28 -22.5 3 4 6 1 0 5 flags=16
+#nw98p add box -28 -21.5 3.5 4 7 1 0 5
+add box -28 -21.5 3.5 4 7 1 0 5 flags=16
+#nw98p add box -28 0.75 6.75 4 0.5 43.5 0 4
+add box -28 0.75 6.75 4 0.5 43.5 0 4 flags=16
 
 # --- Two bridges close the loop: a ring at 7 around the whole hall with the
 #     tree in the middle. Underside 6.5 is the clearance the catwalks already
@@ -152,13 +190,19 @@ add box -28 0.75 6.75 4 0.5 43.5 0 4
 #     The north one is at y 20..24, clear of the tree: its bottom tier is a 2.4
 #     cone centred on y 15, and a bridge over it would have made the tier a
 #     3-high platform with 3.5 of headroom.
-add box 0 -19 6.75 52 0.5 4 0 4
-add box 0 22 6.75 52 0.5 4 0 4
+#nw98p add box 0 -19 6.75 52 0.5 4 0 4
+add box 0 -19 6.75 52 0.5 4 0 4 flags=16
+#nw98p add box 0 22 6.75 52 0.5 4 0 4
+add box 0 22 6.75 52 0.5 4 0 4 flags=16
 # Railings, so the ring reads as a catwalk instead of a ledge to walk off.
-add box 0 -21 7.35 52 0.7 0.3 0 4
-add box 0 -17 7.35 52 0.7 0.3 0 4
-add box 0 20 7.35 52 0.7 0.3 0 4
-add box 0 24 7.35 52 0.7 0.3 0 4
+#nw98p add box 0 -21 7.35 52 0.7 0.3 0 4
+add box 0 -21 7.35 52 0.7 0.3 0 4 flags=16
+#nw98p add box 0 -17 7.35 52 0.7 0.3 0 4
+add box 0 -17 7.35 52 0.7 0.3 0 4 flags=16
+#nw98p add box 0 20 7.35 52 0.7 0.3 0 4
+add box 0 20 7.35 52 0.7 0.3 0 4 flags=16
+#nw98p add box 0 24 7.35 52 0.7 0.3 0 4
+add box 0 24 7.35 52 0.7 0.3 0 4 flags=16
 
 # --- The tree. A MODELLED prop now (GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx), not CSG:
 #     the FBX carries its own UVs and three per-polygon material groups, and the
@@ -174,53 +218,79 @@ Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/xmastree.fbx 0 15 0 0
 # a headroom trap. 1.5 is high enough to stop you walking through the trunk.
 add cyl 0 15 1.5 1.0 1.0 1.5 12 0 0 flags=32
 # Star on top of the tree (2.03 * 4.0 = 8.12 tall). Its TOP is at 8.6, which keeps
-add sph 0 15 8.25 0.35 10 flags=16384 surfGlow=(1,0.9,0.4)
+#nw98d add sph 0 15 8.25 0.35 10 flags=16384 surfGlow=(1,0.9,0.4)
 # Girder crane just under the roof, with its trolley. It has to sit at 12.1 and
 # not 11.5: the catwalk below tops out at 7, and a beam 5.0 above it is a
 # stand-but-cannot-jump trap (it needs 5.05).
-add box 0 -8 13.05 58 1.9 1 0 5
-add box 6 -8 11.9 4 1.4 1.6 0 7
+#nw98p add box 0 -8 13.05 58 1.9 1 0 5
+add box 0 -8 13.05 58 1.9 1 0 5 flags=16
+#nw98p add box 6 -8 11.9 4 1.4 1.6 0 7
+add box 6 -8 11.9 4 1.4 1.6 0 7 flags=16
 # Ceiling pipe runs. They hug the roof at 13.2 for the same reason - at 10 they
 # would leave 3.6 above the catwalk.
-add box 0 29 13.6 56 0.8 0.8 0 5
-add box 0 -29 13.6 56 0.8 0.8 0 5
+#nw98p add box 0 29 13.6 56 0.8 0.8 0 5
+add box 0 29 13.6 56 0.8 0.8 0 5 flags=16
+#nw98p add box 0 -29 13.6 56 0.8 0.8 0 5
+add box 0 -29 13.6 56 0.8 0.8 0 5 flags=16
 # More machinery at chest height, so the hall floor has lanes instead of one
 # open middle: the ring above and these below give three levels to fight on.
-add box -20 0 1.5 4 3 6 0 5
-add box 20 8 1.25 6 2.5 4 0 7
-add sph -20 0 3.3 0.3 8 flags=16384 surfGlow=(1,0.6,0.25)
+#nw98p add box -20 0 1.5 4 3 6 0 5
+add box -20 0 1.5 4 3 6 0 5 flags=16
+#nw98p add box 20 8 1.25 6 2.5 4 0 7
+add box 20 8 1.25 6 2.5 4 0 7 flags=16
+#nw98d add sph -20 0 3.3 0.3 8 flags=16384 surfGlow=(1,0.6,0.25)
 
 # Lintels: the corridor tunnels are 8 high but the hall wall openings and the
 # yard wall gaps are taller, so without these you see a slit of sky above each
 # door. 8.8 -> 14 on the hall side, 8.8 -> 10 on the yard side.
-add box 0 30 11.4 12 5.2 1 0 2
-add box 0 -30 11.4 12 5.2 1 0 2
-add box -30 0 11.4 1 5.2 12 0 2
-add box 30 0 11.4 1 5.2 12 0 2
-add box 0 50 9.4 12 1.2 1 0 2
-add box 0 -50 9.4 12 1.2 1 0 2
-add box -50 0 9.4 1 1.2 12 0 2
-add box 50 0 9.4 1 1.2 12 0 2
+#nw98p add box 0 30 11.4 12 5.2 1 0 2
+add box 0 30 11.4 12 5.2 1 0 2 flags=16
+#nw98p add box 0 -30 11.4 12 5.2 1 0 2
+add box 0 -30 11.4 12 5.2 1 0 2 flags=16
+#nw98p add box -30 0 11.4 1 5.2 12 0 2
+add box -30 0 11.4 1 5.2 12 0 2 flags=16
+#nw98p add box 30 0 11.4 1 5.2 12 0 2
+add box 30 0 11.4 1 5.2 12 0 2 flags=16
+#nw98p add box 0 50 9.4 12 1.2 1 0 2
+add box 0 50 9.4 12 1.2 1 0 2 flags=16
+#nw98p add box 0 -50 9.4 12 1.2 1 0 2
+add box 0 -50 9.4 12 1.2 1 0 2 flags=16
+#nw98p add box -50 0 9.4 1 1.2 12 0 2
+add box -50 0 9.4 1 1.2 12 0 2 flags=16
+#nw98p add box 50 0 9.4 1 1.2 12 0 2
+add box 50 0 9.4 1 1.2 12 0 2 flags=16
 
 # ============================================================================
 # Corridors - 12 wide, 8-high tunnels joining hall to yards
 # ============================================================================
 # North (y 30..50)
-add box -6 40 4 1 8 20 0 4
-add box 6 40 4 1 8 20 0 4
-add box 0 40 8.4 13 0.8 20 0 6
+#nw98p add box -6 40 4 1 8 20 0 4
+add box -6 40 4 1 8 20 0 4 flags=16
+#nw98p add box 6 40 4 1 8 20 0 4
+add box 6 40 4 1 8 20 0 4 flags=16
+#nw98p add box 0 40 8.4 13 0.8 20 0 6
+add box 0 40 8.4 13 0.8 20 0 6 flags=16
 # South (y -50..-30)
-add box -6 -40 4 1 8 20 0 4
-add box 6 -40 4 1 8 20 0 4
-add box 0 -40 8.4 13 0.8 20 0 6
+#nw98p add box -6 -40 4 1 8 20 0 4
+add box -6 -40 4 1 8 20 0 4 flags=16
+#nw98p add box 6 -40 4 1 8 20 0 4
+add box 6 -40 4 1 8 20 0 4 flags=16
+#nw98p add box 0 -40 8.4 13 0.8 20 0 6
+add box 0 -40 8.4 13 0.8 20 0 6 flags=16
 # West (x -50..-30)
-add box -40 -6 4 20 8 1 0 4
-add box -40 6 4 20 8 1 0 4
-add box -40 0 8.4 20 0.8 13 0 6
+#nw98p add box -40 -6 4 20 8 1 0 4
+add box -40 -6 4 20 8 1 0 4 flags=16
+#nw98p add box -40 6 4 20 8 1 0 4
+add box -40 6 4 20 8 1 0 4 flags=16
+#nw98p add box -40 0 8.4 20 0.8 13 0 6
+add box -40 0 8.4 20 0.8 13 0 6 flags=16
 # East (x 30..50)
-add box 40 -6 4 20 8 1 0 4
-add box 40 6 4 20 8 1 0 4
-add box 40 0 8.4 20 0.8 13 0 6
+#nw98p add box 40 -6 4 20 8 1 0 4
+add box 40 -6 4 20 8 1 0 4 flags=16
+#nw98p add box 40 6 4 20 8 1 0 4
+add box 40 6 4 20 8 1 0 4 flags=16
+#nw98p add box 40 0 8.4 20 0.8 13 0 6
+add box 40 0 8.4 20 0.8 13 0 6 flags=16
 
 # ============================================================================
 # Boiler room - the hall's second way into the loading yard
@@ -231,14 +301,21 @@ add box 40 0 8.4 20 0.8 13 0 6
 # have left it 4u of headroom, which is a stand-but-cannot-jump trap. The doors
 # are 6 high, over the 5.5 a jump needs.
 add box -40 -18 -0.4 20 0.8 24 0 4
-add box -40 -30 5 20 10 1 0 2
-add box -40 -18 10.4 21 0.8 25 0 6
+#nw98p add box -40 -30 5 20 10 1 0 2
+add box -40 -30 5 20 10 1 0 2 flags=16
+#nw98p add box -40 -18 10.4 21 0.8 25 0 6
+add box -40 -18 10.4 21 0.8 25 0 6 flags=16
 # The boiler, its header pipe, and the coal bunker.
-add cyl -43 -25 4 2.4 2.4 4 16 0 5
-add box -40 -28.4 6.6 18 0.8 0.8 0 5
-add cyl -32 -28.4 6.6 0.5 0.5 1.2 8 0 5
-add box -36 -10 0.75 3 1.5 3 0 7
-add box -47 -12 1 2 2 2 0 7
+#nw98p add cyl -43 -25 4 2.4 2.4 4 16 0 5
+add cyl -43 -25 4 2.4 2.4 4 16 0 5 flags=16
+#nw98p add box -40 -28.4 6.6 18 0.8 0.8 0 5
+add box -40 -28.4 6.6 18 0.8 0.8 0 5 flags=16
+#nw98p add cyl -32 -28.4 6.6 0.5 0.5 1.2 8 0 5
+add cyl -32 -28.4 6.6 0.5 0.5 1.2 8 0 5 flags=16
+#nw98p add box -36 -10 0.75 3 1.5 3 0 7
+add box -36 -10 0.75 3 1.5 3 0 7 flags=16
+#nw98p add box -47 -12 1 2 2 2 0 7
+add box -47 -12 1 2 2 2 0 7 flags=16
 light point -40 -20 7 255 190 120 0.8 17 effect=4
 
 # ============================================================================
@@ -250,24 +327,34 @@ light point -40 -20 7 255 190 120 0.8 17 effect=4
 # East-west leg, y 96..104. Its south wall stops at x 66, because the corner is
 # the turn into the north-south leg - running it to 74 sealed the junction.
 add box 59.5 100 -0.4 30 0.8 10 0 4
-add box 55 96 4 22 8 1 0 2
-add box 59.5 104 4 30 8 1 0 2
-add box 59.5 100 8.4 30 0.8 10 0 6
+#nw98p add box 55 96 4 22 8 1 0 2
+add box 55 96 4 22 8 1 0 2 flags=16
+#nw98p add box 59.5 104 4 30 8 1 0 2
+add box 59.5 104 4 30 8 1 0 2 flags=16
+#nw98p add box 59.5 100 8.4 30 0.8 10 0 6
+add box 59.5 100 8.4 30 0.8 10 0 6 flags=16
 # North-south leg, x 66..74. The WEST wall must stop at y 96 (the east-west
 # leg's south edge): running it the full 44..105 to close the outside corner
 # walls the leg off from the east-west leg at x 66, which left both halves of
 # the trench as blind stubs you had to walk back out of. Only the OUTER (east)
 # wall runs the whole length.
 add box 70 74.5 -0.4 10 0.8 61 0 4
-add box 66 70 4 1 8 52 0 2
-add box 74 74.5 4 1 8 61 0 2
-add box 70 74.5 8.4 10 0.8 61 0 6
+#nw98p add box 66 70 4 1 8 52 0 2
+add box 66 70 4 1 8 52 0 2 flags=16
+#nw98p add box 74 74.5 4 1 8 61 0 2
+add box 74 74.5 4 1 8 61 0 2 flags=16
+#nw98p add box 70 74.5 8.4 10 0.8 61 0 6
+add box 70 74.5 8.4 10 0.8 61 0 6 flags=16
 # Wall pipe runs at 6.5: 6.1 of clearance under them, so the floor below stays
 # jumpable. The valve bodies are 2.6, which leaves 5.4.
-add box 60 97.4 6.5 28 0.8 0.8 0 5
-add box 70.6 62 6.5 0.8 0.8 30 0 5
-add cyl 68 90 2.6 1.1 1.1 2.6 12 0 5
-add cyl 68 90 5.4 0.9 0.9 0.6 12 0 5
+#nw98p add box 60 97.4 6.5 28 0.8 0.8 0 5
+add box 60 97.4 6.5 28 0.8 0.8 0 5 flags=16
+#nw98p add box 70.6 62 6.5 0.8 0.8 30 0 5
+add box 70.6 62 6.5 0.8 0.8 30 0 5 flags=16
+#nw98p add cyl 68 90 2.6 1.1 1.1 2.6 12 0 5
+add cyl 68 90 2.6 1.1 1.1 2.6 12 0 5 flags=16
+#nw98p add cyl 68 90 5.4 0.9 0.9 0.6 12 0 5
+add cyl 68 90 5.4 0.9 0.9 0.6 12 0 5 flags=16
 light point 70 99 7 255 200 150 0.8 19 effect=4
 
 # ============================================================================
@@ -280,19 +367,29 @@ light point 70 99 7 255 200 150 0.8 19 effect=4
 # corridor.
 # East-west leg, y -104..-96. Its north wall stops at x -66 (the junction).
 add box -59.5 -100 -0.4 30 0.8 10 0 4
-add box -55 -96 4 22 8 1 0 2
-add box -59.5 -104 4 30 8 1 0 2
-add box -59.5 -100 8.4 30 0.8 10 0 6
+#nw98p add box -55 -96 4 22 8 1 0 2
+add box -55 -96 4 22 8 1 0 2 flags=16
+#nw98p add box -59.5 -104 4 30 8 1 0 2
+add box -59.5 -104 4 30 8 1 0 2 flags=16
+#nw98p add box -59.5 -100 8.4 30 0.8 10 0 6
+add box -59.5 -100 8.4 30 0.8 10 0 6 flags=16
 # North-south leg, x -74..-66. The inner (east) wall stops at y -96.
 add box -70 -74.5 -0.4 10 0.8 61 0 4
-add box -66 -70 4 1 8 52 0 2
-add box -74 -74.5 4 1 8 61 0 2
-add box -70 -74.5 8.4 10 0.8 61 0 6
+#nw98p add box -66 -70 4 1 8 52 0 2
+add box -66 -70 4 1 8 52 0 2 flags=16
+#nw98p add box -74 -74.5 4 1 8 61 0 2
+add box -74 -74.5 4 1 8 61 0 2 flags=16
+#nw98p add box -70 -74.5 8.4 10 0.8 61 0 6
+add box -70 -74.5 8.4 10 0.8 61 0 6 flags=16
 # Pipe runs at 6.5 and a valve, same clearances as the pipe trench.
-add box -60 -97.4 6.5 28 0.8 0.8 0 5
-add box -70.6 -62 6.5 0.8 0.8 30 0 5
-add cyl -68 -90 2.6 1.1 1.1 2.6 12 0 5
-add cyl -68 -90 5.4 0.9 0.9 0.6 12 0 5
+#nw98p add box -60 -97.4 6.5 28 0.8 0.8 0 5
+add box -60 -97.4 6.5 28 0.8 0.8 0 5 flags=16
+#nw98p add box -70.6 -62 6.5 0.8 0.8 30 0 5
+add box -70.6 -62 6.5 0.8 0.8 30 0 5 flags=16
+#nw98p add cyl -68 -90 2.6 1.1 1.1 2.6 12 0 5
+add cyl -68 -90 2.6 1.1 1.1 2.6 12 0 5 flags=16
+#nw98p add cyl -68 -90 5.4 0.9 0.9 0.6 12 0 5
+add cyl -68 -90 5.4 0.9 0.9 0.6 12 0 5 flags=16
 light point -70 -99 7 255 170 110 0.8 19 effect=4
 
 # ============================================================================
@@ -301,88 +398,149 @@ light point -70 -99 7 255 170 110 0.8 19 effect=4
 # North yard (x -45..45, y 50..120): door at x -6..6, plus the trench door at
 # y 96..104. The trench interior is 8 high, so the opening is too and the lintel
 # is only the 2 units above it.
-add box -25.5 50 5 39 10 1 0 2
-add box 25.5 50 5 39 10 1 0 2
-add box 0 120 5 90 10 1 0 2
-add box -45 85 5 1 10 70 0 2
-add box 45 73 5 1 10 46 0 2
-add box 45 112 5 1 10 16 0 2
-add box 45 100 9 1 2 8 0 2
+#nw98p add box -25.5 50 5 39 10 1 0 2
+add box -25.5 50 5 39 10 1 0 2 flags=16
+#nw98p add box 25.5 50 5 39 10 1 0 2
+add box 25.5 50 5 39 10 1 0 2 flags=16
+#nw98p add box 0 120 5 90 10 1 0 2
+add box 0 120 5 90 10 1 0 2 flags=16
+#nw98p add box -45 85 5 1 10 70 0 2
+add box -45 85 5 1 10 70 0 2 flags=16
+#nw98p add box 45 73 5 1 10 46 0 2
+add box 45 73 5 1 10 46 0 2 flags=16
+#nw98p add box 45 112 5 1 10 16 0 2
+add box 45 112 5 1 10 16 0 2 flags=16
+#nw98p add box 45 100 9 1 2 8 0 2
+add box 45 100 9 1 2 8 0 2 flags=16
 # South yard (x -45..45, y -120..-50): door at x -6..6
-add box -25.5 -50 5 39 10 1 0 2
-add box 25.5 -50 5 39 10 1 0 2
-add box 0 -120 5 90 10 1 0 2
+#nw98p add box -25.5 -50 5 39 10 1 0 2
+add box -25.5 -50 5 39 10 1 0 2 flags=16
+#nw98p add box 25.5 -50 5 39 10 1 0 2
+add box 25.5 -50 5 39 10 1 0 2 flags=16
+#nw98p add box 0 -120 5 90 10 1 0 2
+add box 0 -120 5 90 10 1 0 2 flags=16
 # West wall carries the slag-trench door at y -104..-96 (mirror of the north
 # yard's east-wall trench door), lintel over the 8-high trench opening.
-add box -45 -73 5 1 10 46 0 2
-add box -45 -112 5 1 10 16 0 2
-add box -45 -100 9 1 2 8 0 2
-add box 45 -85 5 1 10 70 0 2
+#nw98p add box -45 -73 5 1 10 46 0 2
+add box -45 -73 5 1 10 46 0 2 flags=16
+#nw98p add box -45 -112 5 1 10 16 0 2
+add box -45 -112 5 1 10 16 0 2 flags=16
+#nw98p add box -45 -100 9 1 2 8 0 2
+add box -45 -100 9 1 2 8 0 2 flags=16
+#nw98p add box 45 -85 5 1 10 70 0 2
+add box 45 -85 5 1 10 70 0 2 flags=16
 # West yard (x -120..-50, y -45..45): door at y -6..6, plus the boiler-room
 # door at y -24..-16 (the hall's second way out this side).
-add box -50 -34.5 5 1 10 21 0 2
-add box -50 -11 5 1 10 10 0 2
-add box -50 -20 8 1 4 8 0 2
-add box -50 25.5 5 1 10 39 0 2
-add box -120 0 5 1 10 90 0 2
-add box -85 45 5 70 10 1 0 2
+#nw98p add box -50 -34.5 5 1 10 21 0 2
+add box -50 -34.5 5 1 10 21 0 2 flags=16
+#nw98p add box -50 -11 5 1 10 10 0 2
+add box -50 -11 5 1 10 10 0 2 flags=16
+#nw98p add box -50 -20 8 1 4 8 0 2
+add box -50 -20 8 1 4 8 0 2 flags=16
+#nw98p add box -50 25.5 5 1 10 39 0 2
+add box -50 25.5 5 1 10 39 0 2 flags=16
+#nw98p add box -120 0 5 1 10 90 0 2
+add box -120 0 5 1 10 90 0 2 flags=16
+#nw98p add box -85 45 5 70 10 1 0 2
+add box -85 45 5 70 10 1 0 2 flags=16
 # South wall: the slag-trench door at x -74..-66 (mirror of the east yard's).
-add box -58 -45 5 16 10 1 0 2
-add box -97 -45 5 46 10 1 0 2
-add box -70 -45 9 8 2 1 0 2
+#nw98p add box -58 -45 5 16 10 1 0 2
+add box -58 -45 5 16 10 1 0 2 flags=16
+#nw98p add box -97 -45 5 46 10 1 0 2
+add box -97 -45 5 46 10 1 0 2 flags=16
+#nw98p add box -70 -45 9 8 2 1 0 2
+add box -70 -45 9 8 2 1 0 2 flags=16
 # East yard (x 50..120, y -45..45): door at y -6..6, plus the trench door at
 # x 66..74 on the north wall.
-add box 50 -25.5 5 1 10 39 0 2
-add box 50 25.5 5 1 10 39 0 2
-add box 120 0 5 1 10 90 0 2
-add box 58 45 5 16 10 1 0 2
-add box 97 45 5 46 10 1 0 2
-add box 70 45 9 8 2 1 0 2
-add box 85 -45 5 70 10 1 0 2
+#nw98p add box 50 -25.5 5 1 10 39 0 2
+add box 50 -25.5 5 1 10 39 0 2 flags=16
+#nw98p add box 50 25.5 5 1 10 39 0 2
+add box 50 25.5 5 1 10 39 0 2 flags=16
+#nw98p add box 120 0 5 1 10 90 0 2
+add box 120 0 5 1 10 90 0 2 flags=16
+#nw98p add box 58 45 5 16 10 1 0 2
+add box 58 45 5 16 10 1 0 2 flags=16
+#nw98p add box 97 45 5 46 10 1 0 2
+add box 97 45 5 46 10 1 0 2 flags=16
+#nw98p add box 70 45 9 8 2 1 0 2
+add box 70 45 9 8 2 1 0 2 flags=16
+#nw98p add box 85 -45 5 70 10 1 0 2
+add box 85 -45 5 70 10 1 0 2 flags=16
 
 # ============================================================================
 # North yard - tank farm
 # ============================================================================
-add cyl -25 72 14 6 6 14 16 0 2
-add cyl 25 72 14 6 6 14 16 0 2
-add cyl 0 100 12 5 5 12 16 0 2
+#nw98p add cyl -25 72 14 6 6 14 16 0 2
+add cyl -25 72 14 6 6 14 16 0 2 flags=16
+#nw98p add cyl 25 72 14 6 6 14 16 0 2
+add cyl 25 72 14 6 6 14 16 0 2 flags=16
+#nw98p add cyl 0 100 12 5 5 12 16 0 2
+add cyl 0 100 12 5 5 12 16 0 2 flags=16
 # Tank hatches, sitting on the cylinder tops.
-add cyl -25 72 14.6 1.2 1.2 0.6 12 0 5
-add cyl 25 72 14.6 1.2 1.2 0.6 12 0 5
-add cyl 0 100 12.6 1.0 1.0 0.6 12 0 5
+#nw98p add cyl -25 72 14.6 1.2 1.2 0.6 12 0 5
+add cyl -25 72 14.6 1.2 1.2 0.6 12 0 5 flags=16
+#nw98p add cyl 25 72 14.6 1.2 1.2 0.6 12 0 5
+add cyl 25 72 14.6 1.2 1.2 0.6 12 0 5 flags=16
+#nw98p add cyl 0 100 12.6 1.0 1.0 0.6 12 0 5
+add cyl 0 100 12.6 1.0 1.0 0.6 12 0 5 flags=16
 # Overhead pipe runs between the front tanks and the back of the yard.
-add box -25 86 8 1.2 1.2 16 0 5
-add box 25 86 8 1.2 1.2 16 0 5
+#nw98p add box -25 86 8 1.2 1.2 16 0 5
+add box -25 86 8 1.2 1.2 16 0 5 flags=16
+#nw98p add box 25 86 8 1.2 1.2 16 0 5
+add box 25 86 8 1.2 1.2 16 0 5 flags=16
 # Crates and a pump block - cover that tops out over 1.5.
-add box 15 62 1.5 3 3 3 0 7
-add box 18 65 1 2 2 2 0 7
-add box -15 62 1.5 3 3 3 0 7
-add box -36 100 1.5 3 3 3 0 7
-add box 38 104 1.5 3 3 3 0 7
-add box -10 108 1 2 2 2 0 4
+#nw98p add box 15 62 1.5 3 3 3 0 7
+add box 15 62 1.5 3 3 3 0 7 flags=16
+#nw98p add box 18 65 1 2 2 2 0 7
+add box 18 65 1 2 2 2 0 7 flags=16
+#nw98p add box -15 62 1.5 3 3 3 0 7
+add box -15 62 1.5 3 3 3 0 7 flags=16
+#nw98p add box -36 100 1.5 3 3 3 0 7
+add box -36 100 1.5 3 3 3 0 7 flags=16
+#nw98p add box 38 104 1.5 3 3 3 0 7
+add box 38 104 1.5 3 3 3 0 7 flags=16
+#nw98p add box -10 108 1 2 2 2 0 4
+add box -10 108 1 2 2 2 0 4 flags=16
 # Snow drifts - 0.4 high, walkable, purely to break up the flat white.
-add box -38 66 0.2 10 0.4 8 0 8
-add box 30 100 0.2 12 0.4 10 0 8
+#nw98p add box -38 66 0.2 10 0.4 8 0 8
+add box -38 66 0.2 10 0.4 8 0 8 flags=16
+#nw98p add box 30 100 0.2 12 0.4 10 0 8
+add box 30 100 0.2 12 0.4 10 0 8 flags=16
 # Manifold header between the two front tanks, and a riser on each.
-add box 0 72 6.5 38 0.7 0.7 0 5
-add cyl -19 72 6 0.5 0.5 6 8 0 5
-add cyl 19 72 6 0.5 0.5 6 8 0 5
+#nw98p add box 0 72 6.5 38 0.7 0.7 0 5
+add box 0 72 6.5 38 0.7 0.7 0 5 flags=16
+#nw98p add cyl -19 72 6 0.5 0.5 6 8 0 5
+add cyl -19 72 6 0.5 0.5 6 8 0 5 flags=16
+#nw98p add cyl 19 72 6 0.5 0.5 6 8 0 5
+add cyl 19 72 6 0.5 0.5 6 8 0 5 flags=16
 # Containment bund round the back tank: 1.2 high, so it reads as a wall and
 # still clears a jump.
-add box 0 93.5 0.6 16 1.2 1 0 6
-add box 0 106.5 0.6 16 1.2 1 0 6
-add box -8 100 0.6 1 1.2 14 0 6
-add box 8 100 0.6 1 1.2 14 0 6
+#nw98p add box 0 93.5 0.6 16 1.2 1 0 6
+add box 0 93.5 0.6 16 1.2 1 0 6 flags=16
+#nw98p add box 0 106.5 0.6 16 1.2 1 0 6
+add box 0 106.5 0.6 16 1.2 1 0 6 flags=16
+#nw98p add box -8 100 0.6 1 1.2 14 0 6
+add box -8 100 0.6 1 1.2 14 0 6 flags=16
+#nw98p add box 8 100 0.6 1 1.2 14 0 6
+add box 8 100 0.6 1 1.2 14 0 6 flags=16
 # Loading gantry across the yard on two legs, plus a floodlight mast.
-add box -30 62 4 0.8 8 0.8 0 4
-add box 30 62 4 0.8 8 0.8 0 4
-add box 0 62 8.4 61 0.8 0.8 0 5
-add box 6 62 7.5 4 1 1.6 0 7
-add box -43 108 4 0.5 8 0.5 0 4
-add box -43 108 8.3 1.6 0.6 1 0 0 flags=16384 surfGlow=(1,0.85,0.55)
+#nw98p add box -30 62 4 0.8 8 0.8 0 4
+add box -30 62 4 0.8 8 0.8 0 4 flags=16
+#nw98p add box 30 62 4 0.8 8 0.8 0 4
+add box 30 62 4 0.8 8 0.8 0 4 flags=16
+#nw98p add box 0 62 8.4 61 0.8 0.8 0 5
+add box 0 62 8.4 61 0.8 0.8 0 5 flags=16
+#nw98p add box 6 62 7.5 4 1 1.6 0 7
+add box 6 62 7.5 4 1 1.6 0 7 flags=16
+#nw98p add box -43 108 4 0.5 8 0.5 0 4
+add box -43 108 4 0.5 8 0.5 0 4 flags=16
+#nw98p add box -43 108 8.3 1.6 0.6 1 0 0 flags=16384 surfGlow=(1,0.85,0.55)
+add box -43 108 8.3 1.6 0.6 1 0 0 flags=16
 # A parked tanker trailer behind the gantry.
-add box 12 92 1.6 4 3.2 12 0 4
-add box 12 92 3.4 3.6 0.4 11 0 7
+#nw98p add box 12 92 1.6 4 3.2 12 0 4
+add box 12 92 1.6 4 3.2 12 0 4 flags=16
+#nw98p add box 12 92 3.4 3.6 0.4 11 0 7
+add box 12 92 3.4 3.6 0.4 11 0 7 flags=16
 # Reindeer, wandering the tank yard (the pack's quadruped reads naturally in its
 # bind pose; the humanoid packs do not - see the note in World-and-Physics).
 Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/reindeer.fbx 10 68 0 200 scale=1.0
@@ -391,125 +549,207 @@ Mesh.Static GameData/Worlds/Northwind_Refinery/Models/xmas/reindeer.fbx 10 68 0 
 # South yard - furnace court
 # ============================================================================
 # The stack. cz=40 is the top, so it spans 0..40.
-add cyl 0 -95 40 3 4 40 16 0 5
-add box 0 -95 0.25 12 0.5 12 0 4
+#nw98p add cyl 0 -95 40 3 4 40 16 0 5
+add cyl 0 -95 40 3 4 40 16 0 5 flags=16
+#nw98p add box 0 -95 0.25 12 0.5 12 0 4
+add box 0 -95 0.25 12 0.5 12 0 4 flags=16
 # Furnace house with its own vent stack.
-add box -22 -80 5 18 10 12 0 4
-add cyl -22 -80 16 1.5 2 6 12 0 5
-add box -22 -80 10.4 14 0.8 8 0 6
+#nw98p add box -22 -80 5 18 10 12 0 4
+add box -22 -80 5 18 10 12 0 4 flags=16
+#nw98p add cyl -22 -80 16 1.5 2 6 12 0 5
+add cyl -22 -80 16 1.5 2 6 12 0 5 flags=16
+#nw98p add box -22 -80 10.4 14 0.8 8 0 6
+add box -22 -80 10.4 14 0.8 8 0 6 flags=16
 # Conveyor run on legs.
-add box 12 -78 1.5 20 3 3 0 7
-add box 4 -78 0.75 1 1.5 1 0 4
-add box 20 -78 0.75 1 1.5 1 0 4
+#nw98p add box 12 -78 1.5 20 3 3 0 7
+add box 12 -78 1.5 20 3 3 0 7 flags=16
+#nw98p add box 4 -78 0.75 1 1.5 1 0 4
+add box 4 -78 0.75 1 1.5 1 0 4 flags=16
+#nw98p add box 20 -78 0.75 1 1.5 1 0 4
+add box 20 -78 0.75 1 1.5 1 0 4 flags=16
 # Crates and a drift.
-add box 25 -100 1.5 3 3 3 0 7
-add box -30 -105 1.5 3 3 3 0 7
-add box 30 -60 1 2 2 2 0 7
-add box -32 -112 0.2 10 0.4 8 0 8
+#nw98p add box 25 -100 1.5 3 3 3 0 7
+add box 25 -100 1.5 3 3 3 0 7 flags=16
+#nw98p add box -30 -105 1.5 3 3 3 0 7
+add box -30 -105 1.5 3 3 3 0 7 flags=16
+#nw98p add box 30 -60 1 2 2 2 0 7
+add box 30 -60 1 2 2 2 0 7 flags=16
+#nw98p add box -32 -112 0.2 10 0.4 8 0 8
+add box -32 -112 0.2 10 0.4 8 0 8 flags=16
 # Cooling tower - the yard's landmark, and the tallest thing on this side.
-add cyl 30 -110 16 5 8 16 16 0 2
-add box 30 -110 16.4 11 0.8 11 0 6
+#nw98p add cyl 30 -110 16 5 8 16 16 0 2
+add cyl 30 -110 16 5 8 16 16 0 2 flags=16
+#nw98p add box 30 -110 16.4 11 0.8 11 0 6
+add box 30 -110 16.4 11 0.8 11 0 6 flags=16
 # Quench pit: a glowing spill inside a 1.4-high rim. The rim clears a jump and
 # the slab inside is a normal step, and the whole thing is under open sky.
-add box -8 -108 0.15 10 0.3 10 0 0 flags=16384 surfGlow=(1,0.32,0.05)
-add box -8 -113.5 0.7 12 1.4 1 0 6
-add box -8 -102.5 0.7 12 1.4 1 0 6
-add box -13.5 -108 0.7 1 1.4 12 0 6
-add box -2.5 -108 0.7 1 1.4 12 0 6
+#nw98p add box -8 -108 0.15 10 0.3 10 0 0 flags=16384 surfGlow=(1,0.32,0.05)
+add box -8 -108 0.15 10 0.3 10 0 0 flags=16
+#nw98p add box -8 -113.5 0.7 12 1.4 1 0 6
+add box -8 -113.5 0.7 12 1.4 1 0 6 flags=16
+#nw98p add box -8 -102.5 0.7 12 1.4 1 0 6
+add box -8 -102.5 0.7 12 1.4 1 0 6 flags=16
+#nw98p add box -13.5 -108 0.7 1 1.4 12 0 6
+add box -13.5 -108 0.7 1 1.4 12 0 6 flags=16
+#nw98p add box -2.5 -108 0.7 1 1.4 12 0 6
+add box -2.5 -108 0.7 1 1.4 12 0 6 flags=16
 # A second conveyor. Solid to the floor like the first one - a floating slab is
 # a low ceiling, not a conveyor.
-add box -14 -66 1.75 18 3.5 3 0 7
-add box -14 -66 3.6 3 0.3 2 0 4
+#nw98p add box -14 -66 1.75 18 3.5 3 0 7
+add box -14 -66 1.75 18 3.5 3 0 7 flags=16
+#nw98p add box -14 -66 3.6 3 0.3 2 0 4
+add box -14 -66 3.6 3 0.3 2 0 4 flags=16
 # A scrap pump block and a drift.
-add box 10 -112 1.5 4 3 4 0 5
-add box 38 -62 0.2 10 0.4 8 0 8
+#nw98p add box 10 -112 1.5 4 3 4 0 5
+add box 10 -112 1.5 4 3 4 0 5 flags=16
+#nw98p add box 38 -62 0.2 10 0.4 8 0 8
+add box 38 -62 0.2 10 0.4 8 0 8 flags=16
 
 # ============================================================================
 # West yard - loading dock
 # ============================================================================
 # The dock is exactly 1.0 high, which is the walk-up step limit.
-add box -85 -30 0.5 60 1 16 0 3
+#nw98p add box -85 -30 0.5 60 1 16 0 3
+add box -85 -30 0.5 60 1 16 0 3 flags=16
 # Pipe racks run the length of the open yard at 8. They stop at y=-20 so they
 # never pass over the 1.0-high dock, and 7.9 of clearance keeps the ground under
 # them a normal place to walk and jump.
-add box -70 10 8.5 1.2 1.2 60 0 5
-add box -62 10 8 1 1 60 0 4
-add box -70 -20 3.95 1 7.9 1 0 4
-add box -70 30 3.95 1 7.9 1 0 4
-add box -62 -20 3.75 1 7.5 1 0 4
-add box -62 30 3.75 1 7.5 1 0 4
+#nw98p add box -70 10 8.5 1.2 1.2 60 0 5
+add box -70 10 8.5 1.2 1.2 60 0 5 flags=16
+#nw98p add box -62 10 8 1 1 60 0 4
+add box -62 10 8 1 1 60 0 4 flags=16
+#nw98p add box -70 -20 3.95 1 7.9 1 0 4
+add box -70 -20 3.95 1 7.9 1 0 4 flags=16
+#nw98p add box -70 30 3.95 1 7.9 1 0 4
+add box -70 30 3.95 1 7.9 1 0 4 flags=16
+#nw98p add box -62 -20 3.75 1 7.5 1 0 4
+add box -62 -20 3.75 1 7.5 1 0 4 flags=16
+#nw98p add box -62 30 3.75 1 7.5 1 0 4
+add box -62 30 3.75 1 7.5 1 0 4 flags=16
 # Crates and a drift.
-add box -60 20 1.5 3 3 3 0 7
-add box -110 -20 1.5 3 3 3 0 7
-add box -100 40 0.2 10 0.4 8 0 8
+#nw98p add box -60 20 1.5 3 3 3 0 7
+add box -60 20 1.5 3 3 3 0 7 flags=16
+#nw98p add box -110 -20 1.5 3 3 3 0 7
+add box -110 -20 1.5 3 3 3 0 7 flags=16
+#nw98p add box -100 40 0.2 10 0.4 8 0 8
+add box -100 40 0.2 10 0.4 8 0 8 flags=16
 # Truck canopy over the dock bay. Underside 6.75 over a 1.0-high dock leaves
 # 5.75, so the bay floor is still a place you can jump.
-add box -85 -30 7 46 0.5 18 0 6
-add box -106 -22.5 3.875 1 5.75 1 0 4
-add box -64 -22.5 3.875 1 5.75 1 0 4
-add box -106 -37.5 3.875 1 5.75 1 0 4
-add box -64 -37.5 3.875 1 5.75 1 0 4
+#nw98p add box -85 -30 7 46 0.5 18 0 6
+add box -85 -30 7 46 0.5 18 0 6 flags=16
+#nw98p add box -106 -22.5 3.875 1 5.75 1 0 4
+add box -106 -22.5 3.875 1 5.75 1 0 4 flags=16
+#nw98p add box -64 -22.5 3.875 1 5.75 1 0 4
+add box -64 -22.5 3.875 1 5.75 1 0 4 flags=16
+#nw98p add box -106 -37.5 3.875 1 5.75 1 0 4
+add box -106 -37.5 3.875 1 5.75 1 0 4 flags=16
+#nw98p add box -64 -37.5 3.875 1 5.75 1 0 4
+add box -64 -37.5 3.875 1 5.75 1 0 4 flags=16
 # Stacked containers, deliberately west of the pipe racks so nothing stands
 # under a 7.5-high pipe with less than a jump of clearance.
-add box -102 6 1.2 12 2.4 5 0 7
-add box -102 6 3.6 12 2.4 5 0 4
-add box -88 6 1.2 12 2.4 5 0 7
+#nw98p add box -102 6 1.2 12 2.4 5 0 7
+add box -102 6 1.2 12 2.4 5 0 7 flags=16
+#nw98p add box -102 6 3.6 12 2.4 5 0 4
+add box -102 6 3.6 12 2.4 5 0 4 flags=16
+#nw98p add box -88 6 1.2 12 2.4 5 0 7
+add box -88 6 1.2 12 2.4 5 0 7 flags=16
 # Gatehouse at the west end: 10 x 8, 6 high, open on its east side. Interior is
 # exactly 6, which clears the 5.05 a jump needs, so it stays empty on purpose.
-add box -114 -17 3 10 6 1 0 2
-add box -114 -7 3 10 6 1 0 2
-add box -119 -12 3 1 6 10 0 2
-add box -109 -15 3 1 6 4 0 2
-add box -109 -8 3 1 6 2 0 2
-add box -114 -12 6.4 11 0.8 11 0 6
+#nw98p add box -114 -17 3 10 6 1 0 2
+add box -114 -17 3 10 6 1 0 2 flags=16
+#nw98p add box -114 -7 3 10 6 1 0 2
+add box -114 -7 3 10 6 1 0 2 flags=16
+#nw98p add box -119 -12 3 1 6 10 0 2
+add box -119 -12 3 1 6 10 0 2 flags=16
+#nw98p add box -109 -15 3 1 6 4 0 2
+add box -109 -15 3 1 6 4 0 2 flags=16
+#nw98p add box -109 -8 3 1 6 2 0 2
+add box -109 -8 3 1 6 2 0 2 flags=16
+#nw98p add box -114 -12 6.4 11 0.8 11 0 6
+add box -114 -12 6.4 11 0.8 11 0 6 flags=16
 light point -114 -12 4 255 200 140 0.7 15 effect=4
 
 # ============================================================================
 # East yard - processing
 # ============================================================================
-add box 62 20 6 6 12 6 0 4
-add box 72 20 6 6 12 6 0 4
-add box 67 30 5 6 10 6 0 5
+#nw98p add box 62 20 6 6 12 6 0 4
+add box 62 20 6 6 12 6 0 4 flags=16
+#nw98p add box 72 20 6 6 12 6 0 4
+add box 72 20 6 6 12 6 0 4 flags=16
+#nw98p add box 67 30 5 6 10 6 0 5
+add box 67 30 5 6 10 6 0 5 flags=16
 # Pipe run along the yard.
-add box 90 -20 6.5 1 1 50 0 5
+#nw98p add box 90 -20 6.5 1 1 50 0 5
+add box 90 -20 6.5 1 1 50 0 5 flags=16
 # Control hut: interior 6 high, doorway the full height of the south wall.
-add box 72 10 3 4 6 1 0 2
-add box 80 10 3 4 6 1 0 2
-add box 76 22 3 12 6 1 0 2
-add box 70 16 3 1 6 12 0 2
-add box 82 16 3 1 6 12 0 2
-add box 76 16 6.4 13 0.8 13 0 6
+#nw98p add box 72 10 3 4 6 1 0 2
+add box 72 10 3 4 6 1 0 2 flags=16
+#nw98p add box 80 10 3 4 6 1 0 2
+add box 80 10 3 4 6 1 0 2 flags=16
+#nw98p add box 76 22 3 12 6 1 0 2
+add box 76 22 3 12 6 1 0 2 flags=16
+#nw98p add box 70 16 3 1 6 12 0 2
+add box 70 16 3 1 6 12 0 2 flags=16
+#nw98p add box 82 16 3 1 6 12 0 2
+add box 82 16 3 1 6 12 0 2 flags=16
+#nw98p add box 76 16 6.4 13 0.8 13 0 6
+add box 76 16 6.4 13 0.8 13 0 6 flags=16
 # Crates and a drift.
-add box 55 -30 1.5 3 3 3 0 7
-add box 110 30 1.5 3 3 3 0 7
-add box 105 -20 0.2 10 0.4 8 0 8
+#nw98p add box 55 -30 1.5 3 3 3 0 7
+add box 55 -30 1.5 3 3 3 0 7 flags=16
+#nw98p add box 110 30 1.5 3 3 3 0 7
+add box 110 30 1.5 3 3 3 0 7 flags=16
+#nw98p add box 105 -20 0.2 10 0.4 8 0 8
+add box 105 -20 0.2 10 0.4 8 0 8 flags=16
 # Distillation column, 20 up, with two ring platforms and a stair up to the
 # lower one. The rings are 6.5 above the floor - the same clearance the hall
 # catwalk has - so the ground beside the column is not a trap.
-add cyl 64 -12 20 2.5 2.5 20 16 0 4
-add box 64 -16 6.75 10 0.5 2 0 4
-add box 64 -8 6.75 10 0.5 2 0 4
-add box 60 -12 6.75 2 0.5 6 0 4
-add box 68 -12 6.75 2 0.5 6 0 4
-add box 64 -16 12.75 10 0.5 2 0 4
-add box 64 -8 12.75 10 0.5 2 0 4
-add box 60 -12 12.75 2 0.5 6 0 4
-add box 68 -12 12.75 2 0.5 6 0 4
-add box 61 -23.5 0.5 2 1 1 0 5
-add box 61 -22.5 1 2 2 1 0 5
-add box 61 -21.5 1.5 2 3 1 0 5
-add box 61 -20.5 2 2 4 1 0 5
-add box 61 -19.5 2.5 2 5 1 0 5
-add box 61 -18.5 3 2 6 1 0 5
-add box 61 -17.5 3.5 2 7 1 0 5
+#nw98p add cyl 64 -12 20 2.5 2.5 20 16 0 4
+add cyl 64 -12 20 2.5 2.5 20 16 0 4 flags=16
+#nw98p add box 64 -16 6.75 10 0.5 2 0 4
+add box 64 -16 6.75 10 0.5 2 0 4 flags=16
+#nw98p add box 64 -8 6.75 10 0.5 2 0 4
+add box 64 -8 6.75 10 0.5 2 0 4 flags=16
+#nw98p add box 60 -12 6.75 2 0.5 6 0 4
+add box 60 -12 6.75 2 0.5 6 0 4 flags=16
+#nw98p add box 68 -12 6.75 2 0.5 6 0 4
+add box 68 -12 6.75 2 0.5 6 0 4 flags=16
+#nw98p add box 64 -16 12.75 10 0.5 2 0 4
+add box 64 -16 12.75 10 0.5 2 0 4 flags=16
+#nw98p add box 64 -8 12.75 10 0.5 2 0 4
+add box 64 -8 12.75 10 0.5 2 0 4 flags=16
+#nw98p add box 60 -12 12.75 2 0.5 6 0 4
+add box 60 -12 12.75 2 0.5 6 0 4 flags=16
+#nw98p add box 68 -12 12.75 2 0.5 6 0 4
+add box 68 -12 12.75 2 0.5 6 0 4 flags=16
+#nw98p add box 61 -23.5 0.5 2 1 1 0 5
+add box 61 -23.5 0.5 2 1 1 0 5 flags=16
+#nw98p add box 61 -22.5 1 2 2 1 0 5
+add box 61 -22.5 1 2 2 1 0 5 flags=16
+#nw98p add box 61 -21.5 1.5 2 3 1 0 5
+add box 61 -21.5 1.5 2 3 1 0 5 flags=16
+#nw98p add box 61 -20.5 2 2 4 1 0 5
+add box 61 -20.5 2 2 4 1 0 5 flags=16
+#nw98p add box 61 -19.5 2.5 2 5 1 0 5
+add box 61 -19.5 2.5 2 5 1 0 5 flags=16
+#nw98p add box 61 -18.5 3 2 6 1 0 5
+add box 61 -18.5 3 2 6 1 0 5 flags=16
+#nw98p add box 61 -17.5 3.5 2 7 1 0 5
+add box 61 -17.5 3.5 2 7 1 0 5 flags=16
 # Exchanger bank along the south wall, tied together by a header.
-add box 76 -34 3 8 6 4 0 4
-add box 90 -34 3 8 6 4 0 4
-add box 104 -34 3 8 6 4 0 4
-add box 90 -34 6.5 30 0.8 0.8 0 5
+#nw98p add box 76 -34 3 8 6 4 0 4
+add box 76 -34 3 8 6 4 0 4 flags=16
+#nw98p add box 90 -34 3 8 6 4 0 4
+add box 90 -34 3 8 6 4 0 4 flags=16
+#nw98p add box 104 -34 3 8 6 4 0 4
+add box 104 -34 3 8 6 4 0 4 flags=16
+#nw98p add box 90 -34 6.5 30 0.8 0.8 0 5
+add box 90 -34 6.5 30 0.8 0.8 0 5 flags=16
 # Pumps flanking the trench exit, so the door is not a bare hole in the wall.
-add box 78 40 1.5 3 3 3 0 7
-add box 62 40 1.5 3 3 3 0 7
+#nw98p add box 78 40 1.5 3 3 3 0 7
+add box 78 40 1.5 3 3 3 0 7 flags=16
+#nw98p add box 62 40 1.5 3 3 3 0 7
+add box 62 40 1.5 3 3 3 0 7 flags=16
 light point 56 -30 10 200 220 255 0.8 24 effect=4
 
 # ============================================================================
@@ -551,586 +791,996 @@ add cyl 94 26 1.5 1.0 1.0 1.5 12 0 0 flags=32
 # something to silhouette against. Nothing here is reachable or connected: it
 # only shows over the walls from the yards, which is what an open box of a map
 # otherwise lacks at eye level. All inside the sky zone.
-add cyl 95 95 34 3.5 3.5 34 16 0 2
-add box 108 72 8 14 16 14 0 2
-add box 78 116 7 18 14 10 0 2
-add cyl -92 92 30 3 3 30 16 0 2
-add box -70 110 6 22 12 14 0 2
-add box 92 -92 9 20 18 16 0 2
-add cyl 74 -112 22 4 4 22 16 0 2
-add box -92 -92 8 24 16 16 0 2
+#nw98p add cyl 95 95 34 3.5 3.5 34 16 0 2
+add cyl 95 95 34 3.5 3.5 34 16 0 2 flags=16
+#nw98p add box 108 72 8 14 16 14 0 2
+add box 108 72 8 14 16 14 0 2 flags=16
+#nw98p add box 78 116 7 18 14 10 0 2
+add box 78 116 7 18 14 10 0 2 flags=16
+#nw98p add cyl -92 92 30 3 3 30 16 0 2
+add cyl -92 92 30 3 3 30 16 0 2 flags=16
+#nw98p add box -70 110 6 22 12 14 0 2
+add box -70 110 6 22 12 14 0 2 flags=16
+#nw98p add box 92 -92 9 20 18 16 0 2
+add box 92 -92 9 20 18 16 0 2 flags=16
+#nw98p add cyl 74 -112 22 4 4 22 16 0 2
+add cyl 74 -112 22 4 4 22 16 0 2 flags=16
+#nw98p add box -92 -92 8 24 16 16 0 2
+add box -92 -92 8 24 16 16 0 2 flags=16
 # (was at -74,-60: inside what is now the slag trench's north-south leg)
-add cyl -90 -62 18 3.5 3.5 18 16 0 2
+#nw98p add cyl -90 -62 18 3.5 3.5 18 16 0 2
+add cyl -90 -62 18 3.5 3.5 18 16 0 2 flags=16
 
 # >>> GENERATED geometry (tools/gen_northwind_refinery.py) - do not edit by hand; re-run the generator ---
 # --- Snow: a cap on every roof, wall top and tank (decorative; they sit above anything reachable) ---
-add box 0.00 0.00 14.94 61.25 0.28 61.25 0 1
-add box 0.00 50.00 10.14 12.60 0.28 1.60 0 1
-add box 0.00 -50.00 10.14 12.60 0.28 1.60 0 1
-add box -50.00 0.00 10.14 1.60 0.28 12.60 0 1
-add box 50.00 0.00 10.14 1.60 0.28 12.60 0 1
-add box 0.00 40.00 8.94 13.25 0.28 20.25 0 1
-add box 0.00 -40.00 8.94 13.25 0.28 20.25 0 1
-add box -40.00 0.00 8.94 20.25 0.28 13.25 0 1
-add box 40.00 0.00 8.94 20.25 0.28 13.25 0 1
-add box -40.00 -18.00 10.94 21.25 0.28 25.25 0 1
-add box 59.50 100.00 8.94 30.25 0.28 10.25 0 1
-add box 70.00 74.50 8.94 10.25 0.28 61.25 0 1
-add box -59.50 -100.00 8.94 30.25 0.28 10.25 0 1
-add box -70.00 -74.50 8.94 10.25 0.28 61.25 0 1
-add box -25.50 50.00 10.14 39.60 0.28 1.60 0 1
-add box 25.50 50.00 10.14 39.60 0.28 1.60 0 1
-add box 0.00 120.00 10.14 90.60 0.28 1.60 0 1
-add box -45.00 85.00 10.14 1.60 0.28 70.60 0 1
-add box 45.00 73.00 10.14 1.60 0.28 46.60 0 1
-add box 45.00 112.00 10.14 1.60 0.28 16.60 0 1
-add box 45.00 100.00 10.14 1.60 0.28 8.60 0 1
-add box -25.50 -50.00 10.14 39.60 0.28 1.60 0 1
-add box 25.50 -50.00 10.14 39.60 0.28 1.60 0 1
-add box 0.00 -120.00 10.14 90.60 0.28 1.60 0 1
-add box -45.00 -73.00 10.14 1.60 0.28 46.60 0 1
-add box -45.00 -112.00 10.14 1.60 0.28 16.60 0 1
-add box -45.00 -100.00 10.14 1.60 0.28 8.60 0 1
-add box 45.00 -85.00 10.14 1.60 0.28 70.60 0 1
-add box -50.00 -34.50 10.14 1.60 0.28 21.60 0 1
-add box -50.00 25.50 10.14 1.60 0.28 39.60 0 1
-add box -120.00 0.00 10.14 1.60 0.28 90.60 0 1
-add box -85.00 45.00 10.14 70.60 0.28 1.60 0 1
-add box -58.00 -45.00 10.14 16.60 0.28 1.60 0 1
-add box -97.00 -45.00 10.14 46.60 0.28 1.60 0 1
-add box -70.00 -45.00 10.14 8.60 0.28 1.60 0 1
-add box 50.00 -25.50 10.14 1.60 0.28 39.60 0 1
-add box 50.00 25.50 10.14 1.60 0.28 39.60 0 1
-add box 120.00 0.00 10.14 1.60 0.28 90.60 0 1
-add box 58.00 45.00 10.14 16.60 0.28 1.60 0 1
-add box 97.00 45.00 10.14 46.60 0.28 1.60 0 1
-add box 70.00 45.00 10.14 8.60 0.28 1.60 0 1
-add box 85.00 -45.00 10.14 70.60 0.28 1.60 0 1
-add box 15.00 62.00 3.14 3.25 0.28 3.25 0 1
-add box 18.00 65.00 2.14 2.25 0.28 2.25 0 1
-add box -15.00 62.00 3.14 3.25 0.28 3.25 0 1
-add box -36.00 100.00 3.14 3.25 0.28 3.25 0 1
-add box 38.00 104.00 3.14 3.25 0.28 3.25 0 1
-add box -10.00 108.00 2.14 2.25 0.28 2.25 0 1
-add box 12.00 92.00 3.74 3.85 0.28 11.25 0 1
-add cyl -22.00 -80.00 16.26 2.15 2.15 0.26 16 0 1
-add box 12.00 -78.00 3.14 20.25 0.28 3.25 0 1
-add box 25.00 -100.00 3.14 3.25 0.28 3.25 0 1
-add box -30.00 -105.00 3.14 3.25 0.28 3.25 0 1
-add box 30.00 -60.00 2.14 2.25 0.28 2.25 0 1
-add box 30.00 -110.00 16.94 11.25 0.28 11.25 0 1
-add box -14.00 -66.00 3.89 3.25 0.28 2.25 0 1
-add box 10.00 -112.00 3.14 4.25 0.28 4.25 0 1
-add box -60.00 20.00 3.14 3.25 0.28 3.25 0 1
-add box -110.00 -20.00 3.14 3.25 0.28 3.25 0 1
-add box -85.00 -30.00 7.39 46.25 0.28 18.25 0 1
-add box -102.00 6.00 4.94 12.25 0.28 5.25 0 1
-add box -88.00 6.00 2.54 12.25 0.28 5.25 0 1
-add box -114.00 -12.00 6.94 11.25 0.28 11.25 0 1
-add box 62.00 20.00 12.14 6.25 0.28 6.25 0 1
-add box 72.00 20.00 12.14 6.25 0.28 6.25 0 1
-add box 67.00 30.00 10.14 6.25 0.28 6.25 0 1
-add box 76.00 16.00 6.94 13.25 0.28 13.25 0 1
-add box 55.00 -30.00 3.14 3.25 0.28 3.25 0 1
-add box 110.00 30.00 3.14 3.25 0.28 3.25 0 1
-add cyl 64.00 -12.00 20.26 2.65 2.65 0.26 16 0 1
-add box 64.00 -16.00 7.14 10.25 0.28 2.25 0 1
-add box 64.00 -8.00 7.14 10.25 0.28 2.25 0 1
-add box 60.00 -12.00 7.14 2.25 0.28 6.25 0 1
-add box 68.00 -12.00 7.14 2.25 0.28 6.25 0 1
-add box 64.00 -16.00 13.14 10.25 0.28 2.25 0 1
-add box 64.00 -8.00 13.14 10.25 0.28 2.25 0 1
-add box 60.00 -12.00 13.14 2.25 0.28 6.25 0 1
-add box 68.00 -12.00 13.14 2.25 0.28 6.25 0 1
-add box 76.00 -34.00 6.14 8.25 0.28 4.25 0 1
-add box 104.00 -34.00 6.14 8.25 0.28 4.25 0 1
-add box 78.00 40.00 3.14 3.25 0.28 3.25 0 1
-add box 62.00 40.00 3.14 3.25 0.28 3.25 0 1
-add box 108.00 72.00 16.14 14.25 0.28 14.25 0 1
-add box 78.00 116.00 14.14 18.25 0.28 10.25 0 1
-add cyl -92.00 92.00 30.26 3.15 3.15 0.26 16 0 1
-add box -70.00 110.00 12.14 22.25 0.28 14.25 0 1
-add box 92.00 -92.00 18.14 20.25 0.28 16.25 0 1
-add cyl 74.00 -112.00 22.26 4.15 4.15 0.26 16 0 1
-add box -92.00 -92.00 16.14 24.25 0.28 16.25 0 1
-add cyl -90.00 -62.00 18.26 3.65 3.65 0.26 16 0 1
+#nw98p add box 0.00 0.00 14.94 61.25 0.28 61.25 0 1
+add box 0.00 0.00 14.94 61.25 0.28 61.25 0 1 flags=16
+#nw98p add box 0.00 50.00 10.14 12.60 0.28 1.60 0 1
+add box 0.00 50.00 10.14 12.60 0.28 1.60 0 1 flags=16
+#nw98p add box 0.00 -50.00 10.14 12.60 0.28 1.60 0 1
+add box 0.00 -50.00 10.14 12.60 0.28 1.60 0 1 flags=16
+#nw98p add box -50.00 0.00 10.14 1.60 0.28 12.60 0 1
+add box -50.00 0.00 10.14 1.60 0.28 12.60 0 1 flags=16
+#nw98p add box 50.00 0.00 10.14 1.60 0.28 12.60 0 1
+add box 50.00 0.00 10.14 1.60 0.28 12.60 0 1 flags=16
+#nw98p add box 0.00 40.00 8.94 13.25 0.28 20.25 0 1
+add box 0.00 40.00 8.94 13.25 0.28 20.25 0 1 flags=16
+#nw98p add box 0.00 -40.00 8.94 13.25 0.28 20.25 0 1
+add box 0.00 -40.00 8.94 13.25 0.28 20.25 0 1 flags=16
+#nw98p add box -40.00 0.00 8.94 20.25 0.28 13.25 0 1
+add box -40.00 0.00 8.94 20.25 0.28 13.25 0 1 flags=16
+#nw98p add box 40.00 0.00 8.94 20.25 0.28 13.25 0 1
+add box 40.00 0.00 8.94 20.25 0.28 13.25 0 1 flags=16
+#nw98p add box -40.00 -18.00 10.94 21.25 0.28 25.25 0 1
+add box -40.00 -18.00 10.94 21.25 0.28 25.25 0 1 flags=16
+#nw98p add box 59.50 100.00 8.94 30.25 0.28 10.25 0 1
+add box 59.50 100.00 8.94 30.25 0.28 10.25 0 1 flags=16
+#nw98p add box 70.00 74.50 8.94 10.25 0.28 61.25 0 1
+add box 70.00 74.50 8.94 10.25 0.28 61.25 0 1 flags=16
+#nw98p add box -59.50 -100.00 8.94 30.25 0.28 10.25 0 1
+add box -59.50 -100.00 8.94 30.25 0.28 10.25 0 1 flags=16
+#nw98p add box -70.00 -74.50 8.94 10.25 0.28 61.25 0 1
+add box -70.00 -74.50 8.94 10.25 0.28 61.25 0 1 flags=16
+#nw98p add box -25.50 50.00 10.14 39.60 0.28 1.60 0 1
+add box -25.50 50.00 10.14 39.60 0.28 1.60 0 1 flags=16
+#nw98p add box 25.50 50.00 10.14 39.60 0.28 1.60 0 1
+add box 25.50 50.00 10.14 39.60 0.28 1.60 0 1 flags=16
+#nw98p add box 0.00 120.00 10.14 90.60 0.28 1.60 0 1
+add box 0.00 120.00 10.14 90.60 0.28 1.60 0 1 flags=16
+#nw98p add box -45.00 85.00 10.14 1.60 0.28 70.60 0 1
+add box -45.00 85.00 10.14 1.60 0.28 70.60 0 1 flags=16
+#nw98p add box 45.00 73.00 10.14 1.60 0.28 46.60 0 1
+add box 45.00 73.00 10.14 1.60 0.28 46.60 0 1 flags=16
+#nw98p add box 45.00 112.00 10.14 1.60 0.28 16.60 0 1
+add box 45.00 112.00 10.14 1.60 0.28 16.60 0 1 flags=16
+#nw98p add box 45.00 100.00 10.14 1.60 0.28 8.60 0 1
+add box 45.00 100.00 10.14 1.60 0.28 8.60 0 1 flags=16
+#nw98p add box -25.50 -50.00 10.14 39.60 0.28 1.60 0 1
+add box -25.50 -50.00 10.14 39.60 0.28 1.60 0 1 flags=16
+#nw98p add box 25.50 -50.00 10.14 39.60 0.28 1.60 0 1
+add box 25.50 -50.00 10.14 39.60 0.28 1.60 0 1 flags=16
+#nw98p add box 0.00 -120.00 10.14 90.60 0.28 1.60 0 1
+add box 0.00 -120.00 10.14 90.60 0.28 1.60 0 1 flags=16
+#nw98p add box -45.00 -73.00 10.14 1.60 0.28 46.60 0 1
+add box -45.00 -73.00 10.14 1.60 0.28 46.60 0 1 flags=16
+#nw98p add box -45.00 -112.00 10.14 1.60 0.28 16.60 0 1
+add box -45.00 -112.00 10.14 1.60 0.28 16.60 0 1 flags=16
+#nw98p add box -45.00 -100.00 10.14 1.60 0.28 8.60 0 1
+add box -45.00 -100.00 10.14 1.60 0.28 8.60 0 1 flags=16
+#nw98p add box 45.00 -85.00 10.14 1.60 0.28 70.60 0 1
+add box 45.00 -85.00 10.14 1.60 0.28 70.60 0 1 flags=16
+#nw98p add box -50.00 -34.50 10.14 1.60 0.28 21.60 0 1
+add box -50.00 -34.50 10.14 1.60 0.28 21.60 0 1 flags=16
+#nw98p add box -50.00 25.50 10.14 1.60 0.28 39.60 0 1
+add box -50.00 25.50 10.14 1.60 0.28 39.60 0 1 flags=16
+#nw98p add box -120.00 0.00 10.14 1.60 0.28 90.60 0 1
+add box -120.00 0.00 10.14 1.60 0.28 90.60 0 1 flags=16
+#nw98p add box -85.00 45.00 10.14 70.60 0.28 1.60 0 1
+add box -85.00 45.00 10.14 70.60 0.28 1.60 0 1 flags=16
+#nw98p add box -58.00 -45.00 10.14 16.60 0.28 1.60 0 1
+add box -58.00 -45.00 10.14 16.60 0.28 1.60 0 1 flags=16
+#nw98p add box -97.00 -45.00 10.14 46.60 0.28 1.60 0 1
+add box -97.00 -45.00 10.14 46.60 0.28 1.60 0 1 flags=16
+#nw98p add box -70.00 -45.00 10.14 8.60 0.28 1.60 0 1
+add box -70.00 -45.00 10.14 8.60 0.28 1.60 0 1 flags=16
+#nw98p add box 50.00 -25.50 10.14 1.60 0.28 39.60 0 1
+add box 50.00 -25.50 10.14 1.60 0.28 39.60 0 1 flags=16
+#nw98p add box 50.00 25.50 10.14 1.60 0.28 39.60 0 1
+add box 50.00 25.50 10.14 1.60 0.28 39.60 0 1 flags=16
+#nw98p add box 120.00 0.00 10.14 1.60 0.28 90.60 0 1
+add box 120.00 0.00 10.14 1.60 0.28 90.60 0 1 flags=16
+#nw98p add box 58.00 45.00 10.14 16.60 0.28 1.60 0 1
+add box 58.00 45.00 10.14 16.60 0.28 1.60 0 1 flags=16
+#nw98p add box 97.00 45.00 10.14 46.60 0.28 1.60 0 1
+add box 97.00 45.00 10.14 46.60 0.28 1.60 0 1 flags=16
+#nw98p add box 70.00 45.00 10.14 8.60 0.28 1.60 0 1
+add box 70.00 45.00 10.14 8.60 0.28 1.60 0 1 flags=16
+#nw98p add box 85.00 -45.00 10.14 70.60 0.28 1.60 0 1
+add box 85.00 -45.00 10.14 70.60 0.28 1.60 0 1 flags=16
+#nw98p add box 15.00 62.00 3.14 3.25 0.28 3.25 0 1
+add box 15.00 62.00 3.14 3.25 0.28 3.25 0 1 flags=16
+#nw98p add box 18.00 65.00 2.14 2.25 0.28 2.25 0 1
+add box 18.00 65.00 2.14 2.25 0.28 2.25 0 1 flags=16
+#nw98p add box -15.00 62.00 3.14 3.25 0.28 3.25 0 1
+add box -15.00 62.00 3.14 3.25 0.28 3.25 0 1 flags=16
+#nw98p add box -36.00 100.00 3.14 3.25 0.28 3.25 0 1
+add box -36.00 100.00 3.14 3.25 0.28 3.25 0 1 flags=16
+#nw98p add box 38.00 104.00 3.14 3.25 0.28 3.25 0 1
+add box 38.00 104.00 3.14 3.25 0.28 3.25 0 1 flags=16
+#nw98p add box -10.00 108.00 2.14 2.25 0.28 2.25 0 1
+add box -10.00 108.00 2.14 2.25 0.28 2.25 0 1 flags=16
+#nw98p add box 12.00 92.00 3.74 3.85 0.28 11.25 0 1
+add box 12.00 92.00 3.74 3.85 0.28 11.25 0 1 flags=16
+#nw98p add cyl -22.00 -80.00 16.26 2.15 2.15 0.26 16 0 1
+add cyl -22.00 -80.00 16.26 2.15 2.15 0.26 16 0 1 flags=16
+#nw98p add box 12.00 -78.00 3.14 20.25 0.28 3.25 0 1
+add box 12.00 -78.00 3.14 20.25 0.28 3.25 0 1 flags=16
+#nw98p add box 25.00 -100.00 3.14 3.25 0.28 3.25 0 1
+add box 25.00 -100.00 3.14 3.25 0.28 3.25 0 1 flags=16
+#nw98p add box -30.00 -105.00 3.14 3.25 0.28 3.25 0 1
+add box -30.00 -105.00 3.14 3.25 0.28 3.25 0 1 flags=16
+#nw98p add box 30.00 -60.00 2.14 2.25 0.28 2.25 0 1
+add box 30.00 -60.00 2.14 2.25 0.28 2.25 0 1 flags=16
+#nw98p add box 30.00 -110.00 16.94 11.25 0.28 11.25 0 1
+add box 30.00 -110.00 16.94 11.25 0.28 11.25 0 1 flags=16
+#nw98p add box -14.00 -66.00 3.89 3.25 0.28 2.25 0 1
+add box -14.00 -66.00 3.89 3.25 0.28 2.25 0 1 flags=16
+#nw98p add box 10.00 -112.00 3.14 4.25 0.28 4.25 0 1
+add box 10.00 -112.00 3.14 4.25 0.28 4.25 0 1 flags=16
+#nw98p add box -60.00 20.00 3.14 3.25 0.28 3.25 0 1
+add box -60.00 20.00 3.14 3.25 0.28 3.25 0 1 flags=16
+#nw98p add box -110.00 -20.00 3.14 3.25 0.28 3.25 0 1
+add box -110.00 -20.00 3.14 3.25 0.28 3.25 0 1 flags=16
+#nw98p add box -85.00 -30.00 7.39 46.25 0.28 18.25 0 1
+add box -85.00 -30.00 7.39 46.25 0.28 18.25 0 1 flags=16
+#nw98p add box -102.00 6.00 4.94 12.25 0.28 5.25 0 1
+add box -102.00 6.00 4.94 12.25 0.28 5.25 0 1 flags=16
+#nw98p add box -88.00 6.00 2.54 12.25 0.28 5.25 0 1
+add box -88.00 6.00 2.54 12.25 0.28 5.25 0 1 flags=16
+#nw98p add box -114.00 -12.00 6.94 11.25 0.28 11.25 0 1
+add box -114.00 -12.00 6.94 11.25 0.28 11.25 0 1 flags=16
+#nw98p add box 62.00 20.00 12.14 6.25 0.28 6.25 0 1
+add box 62.00 20.00 12.14 6.25 0.28 6.25 0 1 flags=16
+#nw98p add box 72.00 20.00 12.14 6.25 0.28 6.25 0 1
+add box 72.00 20.00 12.14 6.25 0.28 6.25 0 1 flags=16
+#nw98p add box 67.00 30.00 10.14 6.25 0.28 6.25 0 1
+add box 67.00 30.00 10.14 6.25 0.28 6.25 0 1 flags=16
+#nw98p add box 76.00 16.00 6.94 13.25 0.28 13.25 0 1
+add box 76.00 16.00 6.94 13.25 0.28 13.25 0 1 flags=16
+#nw98p add box 55.00 -30.00 3.14 3.25 0.28 3.25 0 1
+add box 55.00 -30.00 3.14 3.25 0.28 3.25 0 1 flags=16
+#nw98p add box 110.00 30.00 3.14 3.25 0.28 3.25 0 1
+add box 110.00 30.00 3.14 3.25 0.28 3.25 0 1 flags=16
+#nw98p add cyl 64.00 -12.00 20.26 2.65 2.65 0.26 16 0 1
+add cyl 64.00 -12.00 20.26 2.65 2.65 0.26 16 0 1 flags=16
+#nw98p add box 64.00 -16.00 7.14 10.25 0.28 2.25 0 1
+add box 64.00 -16.00 7.14 10.25 0.28 2.25 0 1 flags=16
+#nw98p add box 64.00 -8.00 7.14 10.25 0.28 2.25 0 1
+add box 64.00 -8.00 7.14 10.25 0.28 2.25 0 1 flags=16
+#nw98p add box 60.00 -12.00 7.14 2.25 0.28 6.25 0 1
+add box 60.00 -12.00 7.14 2.25 0.28 6.25 0 1 flags=16
+#nw98p add box 68.00 -12.00 7.14 2.25 0.28 6.25 0 1
+add box 68.00 -12.00 7.14 2.25 0.28 6.25 0 1 flags=16
+#nw98p add box 64.00 -16.00 13.14 10.25 0.28 2.25 0 1
+add box 64.00 -16.00 13.14 10.25 0.28 2.25 0 1 flags=16
+#nw98p add box 64.00 -8.00 13.14 10.25 0.28 2.25 0 1
+add box 64.00 -8.00 13.14 10.25 0.28 2.25 0 1 flags=16
+#nw98p add box 60.00 -12.00 13.14 2.25 0.28 6.25 0 1
+add box 60.00 -12.00 13.14 2.25 0.28 6.25 0 1 flags=16
+#nw98p add box 68.00 -12.00 13.14 2.25 0.28 6.25 0 1
+add box 68.00 -12.00 13.14 2.25 0.28 6.25 0 1 flags=16
+#nw98p add box 76.00 -34.00 6.14 8.25 0.28 4.25 0 1
+add box 76.00 -34.00 6.14 8.25 0.28 4.25 0 1 flags=16
+#nw98p add box 104.00 -34.00 6.14 8.25 0.28 4.25 0 1
+add box 104.00 -34.00 6.14 8.25 0.28 4.25 0 1 flags=16
+#nw98p add box 78.00 40.00 3.14 3.25 0.28 3.25 0 1
+add box 78.00 40.00 3.14 3.25 0.28 3.25 0 1 flags=16
+#nw98p add box 62.00 40.00 3.14 3.25 0.28 3.25 0 1
+add box 62.00 40.00 3.14 3.25 0.28 3.25 0 1 flags=16
+#nw98p add box 108.00 72.00 16.14 14.25 0.28 14.25 0 1
+add box 108.00 72.00 16.14 14.25 0.28 14.25 0 1 flags=16
+#nw98p add box 78.00 116.00 14.14 18.25 0.28 10.25 0 1
+add box 78.00 116.00 14.14 18.25 0.28 10.25 0 1 flags=16
+#nw98p add cyl -92.00 92.00 30.26 3.15 3.15 0.26 16 0 1
+add cyl -92.00 92.00 30.26 3.15 3.15 0.26 16 0 1 flags=16
+#nw98p add box -70.00 110.00 12.14 22.25 0.28 14.25 0 1
+add box -70.00 110.00 12.14 22.25 0.28 14.25 0 1 flags=16
+#nw98p add box 92.00 -92.00 18.14 20.25 0.28 16.25 0 1
+add box 92.00 -92.00 18.14 20.25 0.28 16.25 0 1 flags=16
+#nw98p add cyl 74.00 -112.00 22.26 4.15 4.15 0.26 16 0 1
+add cyl 74.00 -112.00 22.26 4.15 4.15 0.26 16 0 1 flags=16
+#nw98p add box -92.00 -92.00 16.14 24.25 0.28 16.25 0 1
+add box -92.00 -92.00 16.14 24.25 0.28 16.25 0 1 flags=16
+#nw98p add cyl -90.00 -62.00 18.26 3.65 3.65 0.26 16 0 1
+add cyl -90.00 -62.00 18.26 3.65 3.65 0.26 16 0 1 flags=16
 # --- Yard perimeter: buttress pilasters every ~14u, hazard thresholds, colour-coded door plates ---
-add box -32.50 51.10 4.90 1.30 9.80 1.30 0 2
-add box -32.50 51.10 9.95 1.70 0.30 1.70 0 3
-add box -18.50 51.10 4.90 1.30 9.80 1.30 0 2
-add box -18.50 51.10 9.95 1.70 0.30 1.70 0 3
-add box 18.50 51.10 4.90 1.30 9.80 1.30 0 2
-add box 18.50 51.10 9.95 1.70 0.30 1.70 0 3
-add box 32.50 51.10 4.90 1.30 9.80 1.30 0 2
-add box 32.50 51.10 9.95 1.70 0.30 1.70 0 3
-add box -35.00 118.90 4.90 1.30 9.80 1.30 0 2
-add box -35.00 118.90 9.95 1.70 0.30 1.70 0 3
-add box -7.00 118.90 4.90 1.30 9.80 1.30 0 2
-add box -7.00 118.90 9.95 1.70 0.30 1.70 0 3
-add box 7.00 118.90 4.90 1.30 9.80 1.30 0 2
-add box 7.00 118.90 9.95 1.70 0.30 1.70 0 3
-add box 21.00 118.90 4.90 1.30 9.80 1.30 0 2
-add box 21.00 118.90 9.95 1.70 0.30 1.70 0 3
-add box 35.00 118.90 4.90 1.30 9.80 1.30 0 2
-add box 35.00 118.90 9.95 1.70 0.30 1.70 0 3
-add box -43.90 57.00 4.90 1.30 9.80 1.30 0 2
-add box -43.90 57.00 9.95 1.70 0.30 1.70 0 3
-add box -43.90 85.00 4.90 1.30 9.80 1.30 0 2
-add box -43.90 85.00 9.95 1.70 0.30 1.70 0 3
-add box -43.90 99.00 4.90 1.30 9.80 1.30 0 2
-add box -43.90 99.00 9.95 1.70 0.30 1.70 0 3
-add box -43.90 113.00 4.90 1.30 9.80 1.30 0 2
-add box -43.90 113.00 9.95 1.70 0.30 1.70 0 3
-add box 43.90 59.00 4.90 1.30 9.80 1.30 0 2
-add box 43.90 59.00 9.95 1.70 0.30 1.70 0 3
-add box 43.90 73.00 4.90 1.30 9.80 1.30 0 2
-add box 43.90 73.00 9.95 1.70 0.30 1.70 0 3
-add box 43.90 87.00 4.90 1.30 9.80 1.30 0 2
-add box 43.90 87.00 9.95 1.70 0.30 1.70 0 3
-add box 43.90 112.00 4.90 1.30 9.80 1.30 0 2
-add box 43.90 112.00 9.95 1.70 0.30 1.70 0 3
-add box -32.50 -51.10 4.90 1.30 9.80 1.30 0 2
-add box -32.50 -51.10 9.95 1.70 0.30 1.70 0 3
-add box -18.50 -51.10 4.90 1.30 9.80 1.30 0 2
-add box -18.50 -51.10 9.95 1.70 0.30 1.70 0 3
-add box 18.50 -51.10 4.90 1.30 9.80 1.30 0 2
-add box 18.50 -51.10 9.95 1.70 0.30 1.70 0 3
-add box 32.50 -51.10 4.90 1.30 9.80 1.30 0 2
-add box 32.50 -51.10 9.95 1.70 0.30 1.70 0 3
-add box -35.00 -118.90 4.90 1.30 9.80 1.30 0 2
-add box -35.00 -118.90 9.95 1.70 0.30 1.70 0 3
-add box -21.00 -118.90 4.90 1.30 9.80 1.30 0 2
-add box -21.00 -118.90 9.95 1.70 0.30 1.70 0 3
-add box -7.00 -118.90 4.90 1.30 9.80 1.30 0 2
-add box -7.00 -118.90 9.95 1.70 0.30 1.70 0 3
-add box 7.00 -118.90 4.90 1.30 9.80 1.30 0 2
-add box 7.00 -118.90 9.95 1.70 0.30 1.70 0 3
-add box -43.90 -87.00 4.90 1.30 9.80 1.30 0 2
-add box -43.90 -87.00 9.95 1.70 0.30 1.70 0 3
-add box -43.90 -73.00 4.90 1.30 9.80 1.30 0 2
-add box -43.90 -73.00 9.95 1.70 0.30 1.70 0 3
-add box -43.90 -59.00 4.90 1.30 9.80 1.30 0 2
-add box -43.90 -59.00 9.95 1.70 0.30 1.70 0 3
-add box -43.90 -112.00 4.90 1.30 9.80 1.30 0 2
-add box -43.90 -112.00 9.95 1.70 0.30 1.70 0 3
-add box 43.90 -113.00 4.90 1.30 9.80 1.30 0 2
-add box 43.90 -113.00 9.95 1.70 0.30 1.70 0 3
-add box 43.90 -99.00 4.90 1.30 9.80 1.30 0 2
-add box 43.90 -99.00 9.95 1.70 0.30 1.70 0 3
-add box 43.90 -85.00 4.90 1.30 9.80 1.30 0 2
-add box 43.90 -85.00 9.95 1.70 0.30 1.70 0 3
-add box 43.90 -71.00 4.90 1.30 9.80 1.30 0 2
-add box 43.90 -71.00 9.95 1.70 0.30 1.70 0 3
-add box -51.10 -34.50 4.90 1.30 9.80 1.30 0 2
-add box -51.10 -34.50 9.95 1.70 0.30 1.70 0 3
-add box -51.10 18.50 4.90 1.30 9.80 1.30 0 2
-add box -51.10 18.50 9.95 1.70 0.30 1.70 0 3
-add box -51.10 32.50 4.90 1.30 9.80 1.30 0 2
-add box -51.10 32.50 9.95 1.70 0.30 1.70 0 3
-add box -118.90 -35.00 4.90 1.30 9.80 1.30 0 2
-add box -118.90 -35.00 9.95 1.70 0.30 1.70 0 3
-add box -118.90 -21.00 4.90 1.30 9.80 1.30 0 2
-add box -118.90 -21.00 9.95 1.70 0.30 1.70 0 3
-add box -118.90 7.00 4.90 1.30 9.80 1.30 0 2
-add box -118.90 7.00 9.95 1.70 0.30 1.70 0 3
-add box -118.90 21.00 4.90 1.30 9.80 1.30 0 2
-add box -118.90 21.00 9.95 1.70 0.30 1.70 0 3
-add box -118.90 35.00 4.90 1.30 9.80 1.30 0 2
-add box -118.90 35.00 9.95 1.70 0.30 1.70 0 3
-add box -113.00 43.90 4.90 1.30 9.80 1.30 0 2
-add box -113.00 43.90 9.95 1.70 0.30 1.70 0 3
-add box -85.00 43.90 4.90 1.30 9.80 1.30 0 2
-add box -85.00 43.90 9.95 1.70 0.30 1.70 0 3
-add box -71.00 43.90 4.90 1.30 9.80 1.30 0 2
-add box -71.00 43.90 9.95 1.70 0.30 1.70 0 3
-add box -57.00 43.90 4.90 1.30 9.80 1.30 0 2
-add box -57.00 43.90 9.95 1.70 0.30 1.70 0 3
-add box -111.00 -43.90 4.90 1.30 9.80 1.30 0 2
-add box -111.00 -43.90 9.95 1.70 0.30 1.70 0 3
-add box -97.00 -43.90 4.90 1.30 9.80 1.30 0 2
-add box -97.00 -43.90 9.95 1.70 0.30 1.70 0 3
-add box -83.00 -43.90 4.90 1.30 9.80 1.30 0 2
-add box -83.00 -43.90 9.95 1.70 0.30 1.70 0 3
-add box 51.10 -32.50 4.90 1.30 9.80 1.30 0 2
-add box 51.10 -32.50 9.95 1.70 0.30 1.70 0 3
-add box 51.10 -18.50 4.90 1.30 9.80 1.30 0 2
-add box 51.10 -18.50 9.95 1.70 0.30 1.70 0 3
-add box 51.10 18.50 4.90 1.30 9.80 1.30 0 2
-add box 51.10 18.50 9.95 1.70 0.30 1.70 0 3
-add box 51.10 32.50 4.90 1.30 9.80 1.30 0 2
-add box 51.10 32.50 9.95 1.70 0.30 1.70 0 3
-add box 118.90 -35.00 4.90 1.30 9.80 1.30 0 2
-add box 118.90 -35.00 9.95 1.70 0.30 1.70 0 3
-add box 118.90 -21.00 4.90 1.30 9.80 1.30 0 2
-add box 118.90 -21.00 9.95 1.70 0.30 1.70 0 3
-add box 118.90 -7.00 4.90 1.30 9.80 1.30 0 2
-add box 118.90 -7.00 9.95 1.70 0.30 1.70 0 3
-add box 118.90 7.00 4.90 1.30 9.80 1.30 0 2
-add box 118.90 7.00 9.95 1.70 0.30 1.70 0 3
-add box 118.90 21.00 4.90 1.30 9.80 1.30 0 2
-add box 118.90 21.00 9.95 1.70 0.30 1.70 0 3
-add box 118.90 35.00 4.90 1.30 9.80 1.30 0 2
-add box 118.90 35.00 9.95 1.70 0.30 1.70 0 3
-add box 58.00 43.90 4.90 1.30 9.80 1.30 0 2
-add box 58.00 43.90 9.95 1.70 0.30 1.70 0 3
-add box 83.00 43.90 4.90 1.30 9.80 1.30 0 2
-add box 83.00 43.90 9.95 1.70 0.30 1.70 0 3
-add box 97.00 43.90 4.90 1.30 9.80 1.30 0 2
-add box 97.00 43.90 9.95 1.70 0.30 1.70 0 3
-add box 111.00 43.90 4.90 1.30 9.80 1.30 0 2
-add box 111.00 43.90 9.95 1.70 0.30 1.70 0 3
-add box 57.00 -43.90 4.90 1.30 9.80 1.30 0 2
-add box 57.00 -43.90 9.95 1.70 0.30 1.70 0 3
-add box 71.00 -43.90 4.90 1.30 9.80 1.30 0 2
-add box 71.00 -43.90 9.95 1.70 0.30 1.70 0 3
-add box 85.00 -43.90 4.90 1.30 9.80 1.30 0 2
-add box 85.00 -43.90 9.95 1.70 0.30 1.70 0 3
-add box 99.00 -43.90 4.90 1.30 9.80 1.30 0 2
-add box 99.00 -43.90 9.95 1.70 0.30 1.70 0 3
-add box 113.00 -43.90 4.90 1.30 9.80 1.30 0 2
-add box 113.00 -43.90 9.95 1.70 0.30 1.70 0 3
-add box 0.00 50.62 9.45 11.00 0.70 0.16 0 0 flags=16384 surfGlow=(0.30,0.80,1.00)
-add box 0.00 29.38 11.40 11.00 1.00 0.16 0 0 flags=16384 surfGlow=(0.30,0.80,1.00)
-add box 0.00 54.62 0.02 12.00 0.04 1.40 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.2500 texScaleV=0.2500
-add box 0.00 -50.62 9.45 11.00 0.70 0.16 0 0 flags=16384 surfGlow=(1.00,0.50,0.15)
-add box 0.00 -29.38 11.40 11.00 1.00 0.16 0 0 flags=16384 surfGlow=(1.00,0.50,0.15)
-add box 0.00 -54.62 0.02 12.00 0.04 1.40 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.2500 texScaleV=0.2500
-add box -50.62 0.00 9.45 0.16 0.70 11.00 0 0 flags=16384 surfGlow=(0.40,1.00,0.55)
-add box -29.38 0.00 11.40 0.16 1.00 11.00 0 0 flags=16384 surfGlow=(0.40,1.00,0.55)
-add box -54.62 0.00 0.02 1.40 0.04 12.00 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.2500 texScaleV=0.2500
-add box 50.62 0.00 9.45 0.16 0.70 11.00 0 0 flags=16384 surfGlow=(1.00,0.35,0.65)
-add box 29.38 0.00 11.40 0.16 1.00 11.00 0 0 flags=16384 surfGlow=(1.00,0.35,0.65)
-add box 54.62 0.00 0.02 1.40 0.04 12.00 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.2500 texScaleV=0.2500
-add cyl -40.00 60.00 8.30 0.28 0.40 8.30 8 0 2
-add box -40.00 60.00 8.55 0.60 0.30 0.60 0 2
-add box -40.00 60.00 8.72 0.80 0.14 0.80 0 0 flags=16384 surfGlow=(1.00,0.82,0.55)
-add cyl 40.00 110.00 8.30 0.28 0.40 8.30 8 0 2
-add box 40.00 110.00 8.55 0.60 0.30 0.60 0 2
-add box 40.00 110.00 8.72 0.80 0.14 0.80 0 0 flags=16384 surfGlow=(1.00,0.82,0.55)
-add cyl -40.00 -110.00 8.30 0.28 0.40 8.30 8 0 2
-add box -40.00 -110.00 8.55 0.60 0.30 0.60 0 2
-add box -40.00 -110.00 8.72 0.80 0.14 0.80 0 0 flags=16384 surfGlow=(1.00,0.82,0.55)
-add cyl 40.00 -60.00 8.30 0.28 0.40 8.30 8 0 2
-add box 40.00 -60.00 8.55 0.60 0.30 0.60 0 2
-add box 40.00 -60.00 8.72 0.80 0.14 0.80 0 0 flags=16384 surfGlow=(1.00,0.82,0.55)
-add cyl -110.00 0.00 8.30 0.28 0.40 8.30 8 0 2
-add box -110.00 0.00 8.55 0.60 0.30 0.60 0 2
-add box -110.00 0.00 8.72 0.80 0.14 0.80 0 0 flags=16384 surfGlow=(1.00,0.82,0.55)
-add cyl 110.00 0.00 8.30 0.28 0.40 8.30 8 0 2
-add box 110.00 0.00 8.55 0.60 0.30 0.60 0 2
-add box 110.00 0.00 8.72 0.80 0.14 0.80 0 0 flags=16384 surfGlow=(1.00,0.82,0.55)
+#nw98p add box -32.50 51.10 4.90 1.30 9.80 1.30 0 2
+add box -32.50 51.10 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -32.50 51.10 9.95 1.70 0.30 1.70 0 3
+add box -32.50 51.10 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -18.50 51.10 4.90 1.30 9.80 1.30 0 2
+add box -18.50 51.10 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -18.50 51.10 9.95 1.70 0.30 1.70 0 3
+add box -18.50 51.10 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 18.50 51.10 4.90 1.30 9.80 1.30 0 2
+add box 18.50 51.10 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 18.50 51.10 9.95 1.70 0.30 1.70 0 3
+add box 18.50 51.10 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 32.50 51.10 4.90 1.30 9.80 1.30 0 2
+add box 32.50 51.10 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 32.50 51.10 9.95 1.70 0.30 1.70 0 3
+add box 32.50 51.10 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -35.00 118.90 4.90 1.30 9.80 1.30 0 2
+add box -35.00 118.90 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -35.00 118.90 9.95 1.70 0.30 1.70 0 3
+add box -35.00 118.90 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -7.00 118.90 4.90 1.30 9.80 1.30 0 2
+add box -7.00 118.90 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -7.00 118.90 9.95 1.70 0.30 1.70 0 3
+add box -7.00 118.90 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 7.00 118.90 4.90 1.30 9.80 1.30 0 2
+add box 7.00 118.90 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 7.00 118.90 9.95 1.70 0.30 1.70 0 3
+add box 7.00 118.90 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 21.00 118.90 4.90 1.30 9.80 1.30 0 2
+add box 21.00 118.90 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 21.00 118.90 9.95 1.70 0.30 1.70 0 3
+add box 21.00 118.90 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 35.00 118.90 4.90 1.30 9.80 1.30 0 2
+add box 35.00 118.90 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 35.00 118.90 9.95 1.70 0.30 1.70 0 3
+add box 35.00 118.90 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -43.90 57.00 4.90 1.30 9.80 1.30 0 2
+add box -43.90 57.00 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -43.90 57.00 9.95 1.70 0.30 1.70 0 3
+add box -43.90 57.00 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -43.90 85.00 4.90 1.30 9.80 1.30 0 2
+add box -43.90 85.00 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -43.90 85.00 9.95 1.70 0.30 1.70 0 3
+add box -43.90 85.00 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -43.90 99.00 4.90 1.30 9.80 1.30 0 2
+add box -43.90 99.00 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -43.90 99.00 9.95 1.70 0.30 1.70 0 3
+add box -43.90 99.00 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -43.90 113.00 4.90 1.30 9.80 1.30 0 2
+add box -43.90 113.00 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -43.90 113.00 9.95 1.70 0.30 1.70 0 3
+add box -43.90 113.00 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 43.90 59.00 4.90 1.30 9.80 1.30 0 2
+add box 43.90 59.00 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 43.90 59.00 9.95 1.70 0.30 1.70 0 3
+add box 43.90 59.00 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 43.90 73.00 4.90 1.30 9.80 1.30 0 2
+add box 43.90 73.00 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 43.90 73.00 9.95 1.70 0.30 1.70 0 3
+add box 43.90 73.00 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 43.90 87.00 4.90 1.30 9.80 1.30 0 2
+add box 43.90 87.00 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 43.90 87.00 9.95 1.70 0.30 1.70 0 3
+add box 43.90 87.00 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 43.90 112.00 4.90 1.30 9.80 1.30 0 2
+add box 43.90 112.00 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 43.90 112.00 9.95 1.70 0.30 1.70 0 3
+add box 43.90 112.00 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -32.50 -51.10 4.90 1.30 9.80 1.30 0 2
+add box -32.50 -51.10 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -32.50 -51.10 9.95 1.70 0.30 1.70 0 3
+add box -32.50 -51.10 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -18.50 -51.10 4.90 1.30 9.80 1.30 0 2
+add box -18.50 -51.10 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -18.50 -51.10 9.95 1.70 0.30 1.70 0 3
+add box -18.50 -51.10 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 18.50 -51.10 4.90 1.30 9.80 1.30 0 2
+add box 18.50 -51.10 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 18.50 -51.10 9.95 1.70 0.30 1.70 0 3
+add box 18.50 -51.10 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 32.50 -51.10 4.90 1.30 9.80 1.30 0 2
+add box 32.50 -51.10 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 32.50 -51.10 9.95 1.70 0.30 1.70 0 3
+add box 32.50 -51.10 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -35.00 -118.90 4.90 1.30 9.80 1.30 0 2
+add box -35.00 -118.90 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -35.00 -118.90 9.95 1.70 0.30 1.70 0 3
+add box -35.00 -118.90 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -21.00 -118.90 4.90 1.30 9.80 1.30 0 2
+add box -21.00 -118.90 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -21.00 -118.90 9.95 1.70 0.30 1.70 0 3
+add box -21.00 -118.90 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -7.00 -118.90 4.90 1.30 9.80 1.30 0 2
+add box -7.00 -118.90 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -7.00 -118.90 9.95 1.70 0.30 1.70 0 3
+add box -7.00 -118.90 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 7.00 -118.90 4.90 1.30 9.80 1.30 0 2
+add box 7.00 -118.90 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 7.00 -118.90 9.95 1.70 0.30 1.70 0 3
+add box 7.00 -118.90 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -43.90 -87.00 4.90 1.30 9.80 1.30 0 2
+add box -43.90 -87.00 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -43.90 -87.00 9.95 1.70 0.30 1.70 0 3
+add box -43.90 -87.00 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -43.90 -73.00 4.90 1.30 9.80 1.30 0 2
+add box -43.90 -73.00 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -43.90 -73.00 9.95 1.70 0.30 1.70 0 3
+add box -43.90 -73.00 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -43.90 -59.00 4.90 1.30 9.80 1.30 0 2
+add box -43.90 -59.00 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -43.90 -59.00 9.95 1.70 0.30 1.70 0 3
+add box -43.90 -59.00 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -43.90 -112.00 4.90 1.30 9.80 1.30 0 2
+add box -43.90 -112.00 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -43.90 -112.00 9.95 1.70 0.30 1.70 0 3
+add box -43.90 -112.00 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 43.90 -113.00 4.90 1.30 9.80 1.30 0 2
+add box 43.90 -113.00 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 43.90 -113.00 9.95 1.70 0.30 1.70 0 3
+add box 43.90 -113.00 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 43.90 -99.00 4.90 1.30 9.80 1.30 0 2
+add box 43.90 -99.00 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 43.90 -99.00 9.95 1.70 0.30 1.70 0 3
+add box 43.90 -99.00 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 43.90 -85.00 4.90 1.30 9.80 1.30 0 2
+add box 43.90 -85.00 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 43.90 -85.00 9.95 1.70 0.30 1.70 0 3
+add box 43.90 -85.00 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 43.90 -71.00 4.90 1.30 9.80 1.30 0 2
+add box 43.90 -71.00 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 43.90 -71.00 9.95 1.70 0.30 1.70 0 3
+add box 43.90 -71.00 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -51.10 -34.50 4.90 1.30 9.80 1.30 0 2
+add box -51.10 -34.50 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -51.10 -34.50 9.95 1.70 0.30 1.70 0 3
+add box -51.10 -34.50 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -51.10 18.50 4.90 1.30 9.80 1.30 0 2
+add box -51.10 18.50 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -51.10 18.50 9.95 1.70 0.30 1.70 0 3
+add box -51.10 18.50 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -51.10 32.50 4.90 1.30 9.80 1.30 0 2
+add box -51.10 32.50 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -51.10 32.50 9.95 1.70 0.30 1.70 0 3
+add box -51.10 32.50 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -118.90 -35.00 4.90 1.30 9.80 1.30 0 2
+add box -118.90 -35.00 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -118.90 -35.00 9.95 1.70 0.30 1.70 0 3
+add box -118.90 -35.00 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -118.90 -21.00 4.90 1.30 9.80 1.30 0 2
+add box -118.90 -21.00 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -118.90 -21.00 9.95 1.70 0.30 1.70 0 3
+add box -118.90 -21.00 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -118.90 7.00 4.90 1.30 9.80 1.30 0 2
+add box -118.90 7.00 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -118.90 7.00 9.95 1.70 0.30 1.70 0 3
+add box -118.90 7.00 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -118.90 21.00 4.90 1.30 9.80 1.30 0 2
+add box -118.90 21.00 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -118.90 21.00 9.95 1.70 0.30 1.70 0 3
+add box -118.90 21.00 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -118.90 35.00 4.90 1.30 9.80 1.30 0 2
+add box -118.90 35.00 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -118.90 35.00 9.95 1.70 0.30 1.70 0 3
+add box -118.90 35.00 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -113.00 43.90 4.90 1.30 9.80 1.30 0 2
+add box -113.00 43.90 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -113.00 43.90 9.95 1.70 0.30 1.70 0 3
+add box -113.00 43.90 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -85.00 43.90 4.90 1.30 9.80 1.30 0 2
+add box -85.00 43.90 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -85.00 43.90 9.95 1.70 0.30 1.70 0 3
+add box -85.00 43.90 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -71.00 43.90 4.90 1.30 9.80 1.30 0 2
+add box -71.00 43.90 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -71.00 43.90 9.95 1.70 0.30 1.70 0 3
+add box -71.00 43.90 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -57.00 43.90 4.90 1.30 9.80 1.30 0 2
+add box -57.00 43.90 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -57.00 43.90 9.95 1.70 0.30 1.70 0 3
+add box -57.00 43.90 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -111.00 -43.90 4.90 1.30 9.80 1.30 0 2
+add box -111.00 -43.90 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -111.00 -43.90 9.95 1.70 0.30 1.70 0 3
+add box -111.00 -43.90 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -97.00 -43.90 4.90 1.30 9.80 1.30 0 2
+add box -97.00 -43.90 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -97.00 -43.90 9.95 1.70 0.30 1.70 0 3
+add box -97.00 -43.90 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box -83.00 -43.90 4.90 1.30 9.80 1.30 0 2
+add box -83.00 -43.90 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box -83.00 -43.90 9.95 1.70 0.30 1.70 0 3
+add box -83.00 -43.90 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 51.10 -32.50 4.90 1.30 9.80 1.30 0 2
+add box 51.10 -32.50 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 51.10 -32.50 9.95 1.70 0.30 1.70 0 3
+add box 51.10 -32.50 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 51.10 -18.50 4.90 1.30 9.80 1.30 0 2
+add box 51.10 -18.50 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 51.10 -18.50 9.95 1.70 0.30 1.70 0 3
+add box 51.10 -18.50 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 51.10 18.50 4.90 1.30 9.80 1.30 0 2
+add box 51.10 18.50 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 51.10 18.50 9.95 1.70 0.30 1.70 0 3
+add box 51.10 18.50 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 51.10 32.50 4.90 1.30 9.80 1.30 0 2
+add box 51.10 32.50 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 51.10 32.50 9.95 1.70 0.30 1.70 0 3
+add box 51.10 32.50 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 118.90 -35.00 4.90 1.30 9.80 1.30 0 2
+add box 118.90 -35.00 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 118.90 -35.00 9.95 1.70 0.30 1.70 0 3
+add box 118.90 -35.00 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 118.90 -21.00 4.90 1.30 9.80 1.30 0 2
+add box 118.90 -21.00 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 118.90 -21.00 9.95 1.70 0.30 1.70 0 3
+add box 118.90 -21.00 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 118.90 -7.00 4.90 1.30 9.80 1.30 0 2
+add box 118.90 -7.00 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 118.90 -7.00 9.95 1.70 0.30 1.70 0 3
+add box 118.90 -7.00 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 118.90 7.00 4.90 1.30 9.80 1.30 0 2
+add box 118.90 7.00 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 118.90 7.00 9.95 1.70 0.30 1.70 0 3
+add box 118.90 7.00 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 118.90 21.00 4.90 1.30 9.80 1.30 0 2
+add box 118.90 21.00 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 118.90 21.00 9.95 1.70 0.30 1.70 0 3
+add box 118.90 21.00 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 118.90 35.00 4.90 1.30 9.80 1.30 0 2
+add box 118.90 35.00 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 118.90 35.00 9.95 1.70 0.30 1.70 0 3
+add box 118.90 35.00 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 58.00 43.90 4.90 1.30 9.80 1.30 0 2
+add box 58.00 43.90 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 58.00 43.90 9.95 1.70 0.30 1.70 0 3
+add box 58.00 43.90 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 83.00 43.90 4.90 1.30 9.80 1.30 0 2
+add box 83.00 43.90 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 83.00 43.90 9.95 1.70 0.30 1.70 0 3
+add box 83.00 43.90 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 97.00 43.90 4.90 1.30 9.80 1.30 0 2
+add box 97.00 43.90 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 97.00 43.90 9.95 1.70 0.30 1.70 0 3
+add box 97.00 43.90 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 111.00 43.90 4.90 1.30 9.80 1.30 0 2
+add box 111.00 43.90 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 111.00 43.90 9.95 1.70 0.30 1.70 0 3
+add box 111.00 43.90 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 57.00 -43.90 4.90 1.30 9.80 1.30 0 2
+add box 57.00 -43.90 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 57.00 -43.90 9.95 1.70 0.30 1.70 0 3
+add box 57.00 -43.90 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 71.00 -43.90 4.90 1.30 9.80 1.30 0 2
+add box 71.00 -43.90 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 71.00 -43.90 9.95 1.70 0.30 1.70 0 3
+add box 71.00 -43.90 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 85.00 -43.90 4.90 1.30 9.80 1.30 0 2
+add box 85.00 -43.90 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 85.00 -43.90 9.95 1.70 0.30 1.70 0 3
+add box 85.00 -43.90 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 99.00 -43.90 4.90 1.30 9.80 1.30 0 2
+add box 99.00 -43.90 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 99.00 -43.90 9.95 1.70 0.30 1.70 0 3
+add box 99.00 -43.90 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98p add box 113.00 -43.90 4.90 1.30 9.80 1.30 0 2
+add box 113.00 -43.90 4.90 1.30 9.80 1.30 0 2 flags=16
+#nw98p add box 113.00 -43.90 9.95 1.70 0.30 1.70 0 3
+add box 113.00 -43.90 9.95 1.70 0.30 1.70 0 3 flags=16
+#nw98d add box 0.00 50.62 9.45 11.00 0.70 0.16 0 0 flags=16384 surfGlow=(0.30,0.80,1.00)
+#nw98d add box 0.00 29.38 11.40 11.00 1.00 0.16 0 0 flags=16384 surfGlow=(0.30,0.80,1.00)
+#nw98d add box 0.00 54.62 0.02 12.00 0.04 1.40 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.2500 texScaleV=0.2500
+#nw98d add box 0.00 -50.62 9.45 11.00 0.70 0.16 0 0 flags=16384 surfGlow=(1.00,0.50,0.15)
+#nw98d add box 0.00 -29.38 11.40 11.00 1.00 0.16 0 0 flags=16384 surfGlow=(1.00,0.50,0.15)
+#nw98d add box 0.00 -54.62 0.02 12.00 0.04 1.40 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.2500 texScaleV=0.2500
+#nw98d add box -50.62 0.00 9.45 0.16 0.70 11.00 0 0 flags=16384 surfGlow=(0.40,1.00,0.55)
+#nw98d add box -29.38 0.00 11.40 0.16 1.00 11.00 0 0 flags=16384 surfGlow=(0.40,1.00,0.55)
+#nw98d add box -54.62 0.00 0.02 1.40 0.04 12.00 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.2500 texScaleV=0.2500
+#nw98d add box 50.62 0.00 9.45 0.16 0.70 11.00 0 0 flags=16384 surfGlow=(1.00,0.35,0.65)
+#nw98d add box 29.38 0.00 11.40 0.16 1.00 11.00 0 0 flags=16384 surfGlow=(1.00,0.35,0.65)
+#nw98d add box 54.62 0.00 0.02 1.40 0.04 12.00 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.2500 texScaleV=0.2500
+#nw98p add cyl -40.00 60.00 8.30 0.28 0.40 8.30 8 0 2
+add cyl -40.00 60.00 8.30 0.28 0.40 8.30 8 0 2 flags=16
+#nw98p add box -40.00 60.00 8.55 0.60 0.30 0.60 0 2
+add box -40.00 60.00 8.55 0.60 0.30 0.60 0 2 flags=16
+#nw98d add box -40.00 60.00 8.72 0.80 0.14 0.80 0 0 flags=16384 surfGlow=(1.00,0.82,0.55)
+#nw98p add cyl 40.00 110.00 8.30 0.28 0.40 8.30 8 0 2
+add cyl 40.00 110.00 8.30 0.28 0.40 8.30 8 0 2 flags=16
+#nw98p add box 40.00 110.00 8.55 0.60 0.30 0.60 0 2
+add box 40.00 110.00 8.55 0.60 0.30 0.60 0 2 flags=16
+#nw98d add box 40.00 110.00 8.72 0.80 0.14 0.80 0 0 flags=16384 surfGlow=(1.00,0.82,0.55)
+#nw98p add cyl -40.00 -110.00 8.30 0.28 0.40 8.30 8 0 2
+add cyl -40.00 -110.00 8.30 0.28 0.40 8.30 8 0 2 flags=16
+#nw98p add box -40.00 -110.00 8.55 0.60 0.30 0.60 0 2
+add box -40.00 -110.00 8.55 0.60 0.30 0.60 0 2 flags=16
+#nw98d add box -40.00 -110.00 8.72 0.80 0.14 0.80 0 0 flags=16384 surfGlow=(1.00,0.82,0.55)
+#nw98p add cyl 40.00 -60.00 8.30 0.28 0.40 8.30 8 0 2
+add cyl 40.00 -60.00 8.30 0.28 0.40 8.30 8 0 2 flags=16
+#nw98p add box 40.00 -60.00 8.55 0.60 0.30 0.60 0 2
+add box 40.00 -60.00 8.55 0.60 0.30 0.60 0 2 flags=16
+#nw98d add box 40.00 -60.00 8.72 0.80 0.14 0.80 0 0 flags=16384 surfGlow=(1.00,0.82,0.55)
+#nw98p add cyl -110.00 0.00 8.30 0.28 0.40 8.30 8 0 2
+add cyl -110.00 0.00 8.30 0.28 0.40 8.30 8 0 2 flags=16
+#nw98p add box -110.00 0.00 8.55 0.60 0.30 0.60 0 2
+add box -110.00 0.00 8.55 0.60 0.30 0.60 0 2 flags=16
+#nw98d add box -110.00 0.00 8.72 0.80 0.14 0.80 0 0 flags=16384 surfGlow=(1.00,0.82,0.55)
+#nw98p add cyl 110.00 0.00 8.30 0.28 0.40 8.30 8 0 2
+add cyl 110.00 0.00 8.30 0.28 0.40 8.30 8 0 2 flags=16
+#nw98p add box 110.00 0.00 8.55 0.60 0.30 0.60 0 2
+add box 110.00 0.00 8.55 0.60 0.30 0.60 0 2 flags=16
+#nw98d add box 110.00 0.00 8.72 0.80 0.14 0.80 0 0 flags=16384 surfGlow=(1.00,0.82,0.55)
 # --- Cover: jersey barriers, drum stacks, crate stacks, pipe bundles and snow berms in the empty middle of each yard ---
-add box -16.78 88.09 0.55 0.90 1.10 4.00 0 3
-add box -16.78 88.09 1.17 1.04 0.14 4.14 0 1
-add box -13.58 88.09 0.55 0.90 1.10 4.00 0 3
-add box -13.58 88.09 1.17 1.04 0.14 4.14 0 1
-add box -6.21 81.01 0.55 4.00 1.10 0.90 0 3
-add box -6.21 81.01 1.17 4.14 0.14 1.04 0 1
-add box -6.21 84.21 0.55 4.00 1.10 0.90 0 3
-add box -6.21 84.21 1.17 4.14 0.14 1.04 0 1
-add box -27.89 104.73 0.55 4.50 1.10 0.90 0 3
-add box -27.89 104.73 1.17 4.64 0.14 1.04 0 1
-add box -29.69 106.93 0.55 0.90 1.10 3.60 0 3
-add box -29.69 106.93 1.17 1.04 0.14 3.74 0 1
-add box -15.78 100.58 0.55 4.00 1.10 0.90 0 3
-add box -15.78 100.58 1.17 4.14 0.14 1.04 0 1
-add box -15.78 103.78 0.55 4.00 1.10 0.90 0 3
-add box -15.78 103.78 1.17 4.14 0.14 1.04 0 1
-add cyl 8.95 113.05 1.15 0.50 0.50 1.15 10 0 2
-add cyl 10.05 113.05 1.15 0.50 0.50 1.15 10 0 2
-add cyl 9.50 114.00 1.15 0.50 0.50 1.15 10 0 2
-add cyl 9.50 113.45 2.25 0.50 0.50 1.10 10 0 2
-add cyl 7.21 79.24 1.15 0.50 0.50 1.15 10 0 2
-add cyl 8.31 79.24 1.15 0.50 0.50 1.15 10 0 2
-add cyl 7.76 80.19 1.15 0.50 0.50 1.15 10 0 2
+#nw98p add box -16.78 88.09 0.55 0.90 1.10 4.00 0 3
+add box -16.78 88.09 0.55 0.90 1.10 4.00 0 3 flags=16
+#nw98p add box -16.78 88.09 1.17 1.04 0.14 4.14 0 1
+add box -16.78 88.09 1.17 1.04 0.14 4.14 0 1 flags=16
+#nw98p add box -13.58 88.09 0.55 0.90 1.10 4.00 0 3
+add box -13.58 88.09 0.55 0.90 1.10 4.00 0 3 flags=16
+#nw98p add box -13.58 88.09 1.17 1.04 0.14 4.14 0 1
+add box -13.58 88.09 1.17 1.04 0.14 4.14 0 1 flags=16
+#nw98p add box -6.21 81.01 0.55 4.00 1.10 0.90 0 3
+add box -6.21 81.01 0.55 4.00 1.10 0.90 0 3 flags=16
+#nw98p add box -6.21 81.01 1.17 4.14 0.14 1.04 0 1
+add box -6.21 81.01 1.17 4.14 0.14 1.04 0 1 flags=16
+#nw98p add box -6.21 84.21 0.55 4.00 1.10 0.90 0 3
+add box -6.21 84.21 0.55 4.00 1.10 0.90 0 3 flags=16
+#nw98p add box -6.21 84.21 1.17 4.14 0.14 1.04 0 1
+add box -6.21 84.21 1.17 4.14 0.14 1.04 0 1 flags=16
+#nw98p add box -27.89 104.73 0.55 4.50 1.10 0.90 0 3
+add box -27.89 104.73 0.55 4.50 1.10 0.90 0 3 flags=16
+#nw98p add box -27.89 104.73 1.17 4.64 0.14 1.04 0 1
+add box -27.89 104.73 1.17 4.64 0.14 1.04 0 1 flags=16
+#nw98p add box -29.69 106.93 0.55 0.90 1.10 3.60 0 3
+add box -29.69 106.93 0.55 0.90 1.10 3.60 0 3 flags=16
+#nw98p add box -29.69 106.93 1.17 1.04 0.14 3.74 0 1
+add box -29.69 106.93 1.17 1.04 0.14 3.74 0 1 flags=16
+#nw98p add box -15.78 100.58 0.55 4.00 1.10 0.90 0 3
+add box -15.78 100.58 0.55 4.00 1.10 0.90 0 3 flags=16
+#nw98p add box -15.78 100.58 1.17 4.14 0.14 1.04 0 1
+add box -15.78 100.58 1.17 4.14 0.14 1.04 0 1 flags=16
+#nw98p add box -15.78 103.78 0.55 4.00 1.10 0.90 0 3
+add box -15.78 103.78 0.55 4.00 1.10 0.90 0 3 flags=16
+#nw98p add box -15.78 103.78 1.17 4.14 0.14 1.04 0 1
+add box -15.78 103.78 1.17 4.14 0.14 1.04 0 1 flags=16
+#nw98p add cyl 8.95 113.05 1.15 0.50 0.50 1.15 10 0 2
+add cyl 8.95 113.05 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl 10.05 113.05 1.15 0.50 0.50 1.15 10 0 2
+add cyl 10.05 113.05 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl 9.50 114.00 1.15 0.50 0.50 1.15 10 0 2
+add cyl 9.50 114.00 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl 9.50 113.45 2.25 0.50 0.50 1.10 10 0 2
+add cyl 9.50 113.45 2.25 0.50 0.50 1.10 10 0 2 flags=16
+#nw98p add cyl 7.21 79.24 1.15 0.50 0.50 1.15 10 0 2
+add cyl 7.21 79.24 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl 8.31 79.24 1.15 0.50 0.50 1.15 10 0 2
+add cyl 8.31 79.24 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl 7.76 80.19 1.15 0.50 0.50 1.15 10 0 2
+add cyl 7.76 80.19 1.15 0.50 0.50 1.15 10 0 2 flags=16
 # N yard: 6 cover pieces
-add box 19.38 -91.07 0.50 1.20 1.00 6.00 0 2
-add box 19.38 -91.07 1.15 1.20 0.30 5.40 0 4
-add box 19.38 -91.07 1.37 1.34 0.14 6.14 0 1
-add cyl 8.39 -67.54 1.15 0.50 0.50 1.15 10 0 2
-add cyl 9.49 -67.54 1.15 0.50 0.50 1.15 10 0 2
-add cyl 8.94 -66.59 1.15 0.50 0.50 1.15 10 0 2
-add cyl -39.49 -81.80 1.15 0.50 0.50 1.15 10 0 2
-add cyl -38.39 -81.80 1.15 0.50 0.50 1.15 10 0 2
-add cyl -38.94 -80.85 1.15 0.50 0.50 1.15 10 0 2
-add cyl -36.95 -58.30 1.15 0.50 0.50 1.15 10 0 2
-add cyl -35.85 -58.30 1.15 0.50 0.50 1.15 10 0 2
-add cyl -36.40 -57.35 1.15 0.50 0.50 1.15 10 0 2
-add cyl -36.40 -57.90 2.25 0.50 0.50 1.10 10 0 2
-add box -24.45 -58.97 0.55 4.00 1.10 0.90 0 3
-add box -24.45 -58.97 1.17 4.14 0.14 1.04 0 1
-add box -24.45 -55.77 0.55 4.00 1.10 0.90 0 3
-add box -24.45 -55.77 1.17 4.14 0.14 1.04 0 1
-add cyl -4.11 -78.49 1.15 0.50 0.50 1.15 10 0 2
-add cyl -3.01 -78.49 1.15 0.50 0.50 1.15 10 0 2
-add cyl -3.56 -77.54 1.15 0.50 0.50 1.15 10 0 2
-add box 19.08 -67.50 0.55 4.50 1.10 0.90 0 3
-add box 19.08 -67.50 1.17 4.64 0.14 1.04 0 1
-add box 17.28 -65.30 0.55 0.90 1.10 3.60 0 3
-add box 17.28 -65.30 1.17 1.04 0.14 3.74 0 1
-add cyl 26.94 -70.09 1.15 0.50 0.50 1.15 10 0 2
-add cyl 28.04 -70.09 1.15 0.50 0.50 1.15 10 0 2
-add cyl 27.49 -69.14 1.15 0.50 0.50 1.15 10 0 2
-add cyl -36.49 -89.67 1.15 0.50 0.50 1.15 10 0 2
-add cyl -35.39 -89.67 1.15 0.50 0.50 1.15 10 0 2
-add cyl -35.94 -88.72 1.15 0.50 0.50 1.15 10 0 2
-add cyl -35.94 -89.27 2.25 0.50 0.50 1.10 10 0 2
+#nw98p add box 19.38 -91.07 0.50 1.20 1.00 6.00 0 2
+add box 19.38 -91.07 0.50 1.20 1.00 6.00 0 2 flags=16
+#nw98p add box 19.38 -91.07 1.15 1.20 0.30 5.40 0 4
+add box 19.38 -91.07 1.15 1.20 0.30 5.40 0 4 flags=16
+#nw98p add box 19.38 -91.07 1.37 1.34 0.14 6.14 0 1
+add box 19.38 -91.07 1.37 1.34 0.14 6.14 0 1 flags=16
+#nw98p add cyl 8.39 -67.54 1.15 0.50 0.50 1.15 10 0 2
+add cyl 8.39 -67.54 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl 9.49 -67.54 1.15 0.50 0.50 1.15 10 0 2
+add cyl 9.49 -67.54 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl 8.94 -66.59 1.15 0.50 0.50 1.15 10 0 2
+add cyl 8.94 -66.59 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl -39.49 -81.80 1.15 0.50 0.50 1.15 10 0 2
+add cyl -39.49 -81.80 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl -38.39 -81.80 1.15 0.50 0.50 1.15 10 0 2
+add cyl -38.39 -81.80 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl -38.94 -80.85 1.15 0.50 0.50 1.15 10 0 2
+add cyl -38.94 -80.85 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl -36.95 -58.30 1.15 0.50 0.50 1.15 10 0 2
+add cyl -36.95 -58.30 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl -35.85 -58.30 1.15 0.50 0.50 1.15 10 0 2
+add cyl -35.85 -58.30 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl -36.40 -57.35 1.15 0.50 0.50 1.15 10 0 2
+add cyl -36.40 -57.35 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl -36.40 -57.90 2.25 0.50 0.50 1.10 10 0 2
+add cyl -36.40 -57.90 2.25 0.50 0.50 1.10 10 0 2 flags=16
+#nw98p add box -24.45 -58.97 0.55 4.00 1.10 0.90 0 3
+add box -24.45 -58.97 0.55 4.00 1.10 0.90 0 3 flags=16
+#nw98p add box -24.45 -58.97 1.17 4.14 0.14 1.04 0 1
+add box -24.45 -58.97 1.17 4.14 0.14 1.04 0 1 flags=16
+#nw98p add box -24.45 -55.77 0.55 4.00 1.10 0.90 0 3
+add box -24.45 -55.77 0.55 4.00 1.10 0.90 0 3 flags=16
+#nw98p add box -24.45 -55.77 1.17 4.14 0.14 1.04 0 1
+add box -24.45 -55.77 1.17 4.14 0.14 1.04 0 1 flags=16
+#nw98p add cyl -4.11 -78.49 1.15 0.50 0.50 1.15 10 0 2
+add cyl -4.11 -78.49 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl -3.01 -78.49 1.15 0.50 0.50 1.15 10 0 2
+add cyl -3.01 -78.49 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl -3.56 -77.54 1.15 0.50 0.50 1.15 10 0 2
+add cyl -3.56 -77.54 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add box 19.08 -67.50 0.55 4.50 1.10 0.90 0 3
+add box 19.08 -67.50 0.55 4.50 1.10 0.90 0 3 flags=16
+#nw98p add box 19.08 -67.50 1.17 4.64 0.14 1.04 0 1
+add box 19.08 -67.50 1.17 4.64 0.14 1.04 0 1 flags=16
+#nw98p add box 17.28 -65.30 0.55 0.90 1.10 3.60 0 3
+add box 17.28 -65.30 0.55 0.90 1.10 3.60 0 3 flags=16
+#nw98p add box 17.28 -65.30 1.17 1.04 0.14 3.74 0 1
+add box 17.28 -65.30 1.17 1.04 0.14 3.74 0 1 flags=16
+#nw98p add cyl 26.94 -70.09 1.15 0.50 0.50 1.15 10 0 2
+add cyl 26.94 -70.09 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl 28.04 -70.09 1.15 0.50 0.50 1.15 10 0 2
+add cyl 28.04 -70.09 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl 27.49 -69.14 1.15 0.50 0.50 1.15 10 0 2
+add cyl 27.49 -69.14 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl -36.49 -89.67 1.15 0.50 0.50 1.15 10 0 2
+add cyl -36.49 -89.67 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl -35.39 -89.67 1.15 0.50 0.50 1.15 10 0 2
+add cyl -35.39 -89.67 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl -35.94 -88.72 1.15 0.50 0.50 1.15 10 0 2
+add cyl -35.94 -88.72 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl -35.94 -89.27 2.25 0.50 0.50 1.10 10 0 2
+add cyl -35.94 -89.27 2.25 0.50 0.50 1.10 10 0 2 flags=16
 # S yard: 9 cover pieces
-add box -94.54 -6.77 0.55 0.90 1.10 4.00 0 3
-add box -94.54 -6.77 1.17 1.04 0.14 4.14 0 1
-add box -91.34 -6.77 0.55 0.90 1.10 4.00 0 3
-add box -91.34 -6.77 1.17 1.04 0.14 4.14 0 1
-add box -79.24 31.79 1.00 2.00 2.00 2.00 0 7
-add box -79.24 31.79 2.07 2.14 0.14 2.14 0 1
-add box -77.24 31.99 0.80 1.60 1.60 1.60 0 7
-add box -77.24 31.99 1.67 1.74 0.14 1.74 0 1
-add box -83.59 -3.54 0.55 0.90 1.10 4.00 0 3
-add box -83.59 -3.54 1.17 1.04 0.14 4.14 0 1
-add box -80.39 -3.54 0.55 0.90 1.10 4.00 0 3
-add box -80.39 -3.54 1.17 1.04 0.14 4.14 0 1
-add cyl -112.35 18.88 1.15 0.50 0.50 1.15 10 0 2
-add cyl -111.25 18.88 1.15 0.50 0.50 1.15 10 0 2
-add cyl -111.80 19.83 1.15 0.50 0.50 1.15 10 0 2
-add cyl -111.80 19.28 2.25 0.50 0.50 1.10 10 0 2
-add box -80.16 16.93 0.55 0.90 1.10 4.00 0 3
-add box -80.16 16.93 1.17 1.04 0.14 4.14 0 1
-add box -76.96 16.93 0.55 0.90 1.10 4.00 0 3
-add box -76.96 16.93 1.17 1.04 0.14 4.14 0 1
+#nw98p add box -94.54 -6.77 0.55 0.90 1.10 4.00 0 3
+add box -94.54 -6.77 0.55 0.90 1.10 4.00 0 3 flags=16
+#nw98p add box -94.54 -6.77 1.17 1.04 0.14 4.14 0 1
+add box -94.54 -6.77 1.17 1.04 0.14 4.14 0 1 flags=16
+#nw98p add box -91.34 -6.77 0.55 0.90 1.10 4.00 0 3
+add box -91.34 -6.77 0.55 0.90 1.10 4.00 0 3 flags=16
+#nw98p add box -91.34 -6.77 1.17 1.04 0.14 4.14 0 1
+add box -91.34 -6.77 1.17 1.04 0.14 4.14 0 1 flags=16
+#nw98p add box -79.24 31.79 1.00 2.00 2.00 2.00 0 7
+add box -79.24 31.79 1.00 2.00 2.00 2.00 0 7 flags=16
+#nw98p add box -79.24 31.79 2.07 2.14 0.14 2.14 0 1
+add box -79.24 31.79 2.07 2.14 0.14 2.14 0 1 flags=16
+#nw98p add box -77.24 31.99 0.80 1.60 1.60 1.60 0 7
+add box -77.24 31.99 0.80 1.60 1.60 1.60 0 7 flags=16
+#nw98p add box -77.24 31.99 1.67 1.74 0.14 1.74 0 1
+add box -77.24 31.99 1.67 1.74 0.14 1.74 0 1 flags=16
+#nw98p add box -83.59 -3.54 0.55 0.90 1.10 4.00 0 3
+add box -83.59 -3.54 0.55 0.90 1.10 4.00 0 3 flags=16
+#nw98p add box -83.59 -3.54 1.17 1.04 0.14 4.14 0 1
+add box -83.59 -3.54 1.17 1.04 0.14 4.14 0 1 flags=16
+#nw98p add box -80.39 -3.54 0.55 0.90 1.10 4.00 0 3
+add box -80.39 -3.54 0.55 0.90 1.10 4.00 0 3 flags=16
+#nw98p add box -80.39 -3.54 1.17 1.04 0.14 4.14 0 1
+add box -80.39 -3.54 1.17 1.04 0.14 4.14 0 1 flags=16
+#nw98p add cyl -112.35 18.88 1.15 0.50 0.50 1.15 10 0 2
+add cyl -112.35 18.88 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl -111.25 18.88 1.15 0.50 0.50 1.15 10 0 2
+add cyl -111.25 18.88 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl -111.80 19.83 1.15 0.50 0.50 1.15 10 0 2
+add cyl -111.80 19.83 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl -111.80 19.28 2.25 0.50 0.50 1.10 10 0 2
+add cyl -111.80 19.28 2.25 0.50 0.50 1.10 10 0 2 flags=16
+#nw98p add box -80.16 16.93 0.55 0.90 1.10 4.00 0 3
+add box -80.16 16.93 0.55 0.90 1.10 4.00 0 3 flags=16
+#nw98p add box -80.16 16.93 1.17 1.04 0.14 4.14 0 1
+add box -80.16 16.93 1.17 1.04 0.14 4.14 0 1 flags=16
+#nw98p add box -76.96 16.93 0.55 0.90 1.10 4.00 0 3
+add box -76.96 16.93 0.55 0.90 1.10 4.00 0 3 flags=16
+#nw98p add box -76.96 16.93 1.17 1.04 0.14 4.14 0 1
+add box -76.96 16.93 1.17 1.04 0.14 4.14 0 1 flags=16
 # W yard: 5 cover pieces
-add box 82.59 -15.96 1.00 2.00 2.00 2.00 0 7
-add box 82.59 -15.96 2.07 2.14 0.14 2.14 0 1
-add box 84.59 -15.76 0.80 1.60 1.60 1.60 0 7
-add box 84.59 -15.76 1.67 1.74 0.14 1.74 0 1
-add cyl 112.39 15.47 1.15 0.50 0.50 1.15 10 0 2
-add cyl 113.49 15.47 1.15 0.50 0.50 1.15 10 0 2
-add cyl 112.94 16.42 1.15 0.50 0.50 1.15 10 0 2
-add cyl 113.59 -27.89 1.15 0.50 0.50 1.15 10 0 2
-add cyl 114.69 -27.89 1.15 0.50 0.50 1.15 10 0 2
-add cyl 114.14 -26.94 1.15 0.50 0.50 1.15 10 0 2
-add cyl 70.93 -24.94 1.15 0.50 0.50 1.15 10 0 2
-add cyl 72.03 -24.94 1.15 0.50 0.50 1.15 10 0 2
-add cyl 71.48 -23.99 1.15 0.50 0.50 1.15 10 0 2
-add cyl 79.13 27.53 1.15 0.50 0.50 1.15 10 0 2
-add cyl 80.23 27.53 1.15 0.50 0.50 1.15 10 0 2
-add cyl 79.68 28.48 1.15 0.50 0.50 1.15 10 0 2
-add box 81.82 -4.96 0.55 4.00 1.10 0.90 0 3
-add box 81.82 -4.96 1.17 4.14 0.14 1.04 0 1
-add box 81.82 -1.76 0.55 4.00 1.10 0.90 0 3
-add box 81.82 -1.76 1.17 4.14 0.14 1.04 0 1
-add box 101.10 17.02 0.55 4.50 1.10 0.90 0 3
-add box 101.10 17.02 1.17 4.64 0.14 1.04 0 1
-add box 99.30 19.22 0.55 0.90 1.10 3.60 0 3
-add box 99.30 19.22 1.17 1.04 0.14 3.74 0 1
+#nw98p add box 82.59 -15.96 1.00 2.00 2.00 2.00 0 7
+add box 82.59 -15.96 1.00 2.00 2.00 2.00 0 7 flags=16
+#nw98p add box 82.59 -15.96 2.07 2.14 0.14 2.14 0 1
+add box 82.59 -15.96 2.07 2.14 0.14 2.14 0 1 flags=16
+#nw98p add box 84.59 -15.76 0.80 1.60 1.60 1.60 0 7
+add box 84.59 -15.76 0.80 1.60 1.60 1.60 0 7 flags=16
+#nw98p add box 84.59 -15.76 1.67 1.74 0.14 1.74 0 1
+add box 84.59 -15.76 1.67 1.74 0.14 1.74 0 1 flags=16
+#nw98p add cyl 112.39 15.47 1.15 0.50 0.50 1.15 10 0 2
+add cyl 112.39 15.47 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl 113.49 15.47 1.15 0.50 0.50 1.15 10 0 2
+add cyl 113.49 15.47 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl 112.94 16.42 1.15 0.50 0.50 1.15 10 0 2
+add cyl 112.94 16.42 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl 113.59 -27.89 1.15 0.50 0.50 1.15 10 0 2
+add cyl 113.59 -27.89 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl 114.69 -27.89 1.15 0.50 0.50 1.15 10 0 2
+add cyl 114.69 -27.89 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl 114.14 -26.94 1.15 0.50 0.50 1.15 10 0 2
+add cyl 114.14 -26.94 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl 70.93 -24.94 1.15 0.50 0.50 1.15 10 0 2
+add cyl 70.93 -24.94 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl 72.03 -24.94 1.15 0.50 0.50 1.15 10 0 2
+add cyl 72.03 -24.94 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl 71.48 -23.99 1.15 0.50 0.50 1.15 10 0 2
+add cyl 71.48 -23.99 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl 79.13 27.53 1.15 0.50 0.50 1.15 10 0 2
+add cyl 79.13 27.53 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl 80.23 27.53 1.15 0.50 0.50 1.15 10 0 2
+add cyl 80.23 27.53 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add cyl 79.68 28.48 1.15 0.50 0.50 1.15 10 0 2
+add cyl 79.68 28.48 1.15 0.50 0.50 1.15 10 0 2 flags=16
+#nw98p add box 81.82 -4.96 0.55 4.00 1.10 0.90 0 3
+add box 81.82 -4.96 0.55 4.00 1.10 0.90 0 3 flags=16
+#nw98p add box 81.82 -4.96 1.17 4.14 0.14 1.04 0 1
+add box 81.82 -4.96 1.17 4.14 0.14 1.04 0 1 flags=16
+#nw98p add box 81.82 -1.76 0.55 4.00 1.10 0.90 0 3
+add box 81.82 -1.76 0.55 4.00 1.10 0.90 0 3 flags=16
+#nw98p add box 81.82 -1.76 1.17 4.14 0.14 1.04 0 1
+add box 81.82 -1.76 1.17 4.14 0.14 1.04 0 1 flags=16
+#nw98p add box 101.10 17.02 0.55 4.50 1.10 0.90 0 3
+add box 101.10 17.02 0.55 4.50 1.10 0.90 0 3 flags=16
+#nw98p add box 101.10 17.02 1.17 4.64 0.14 1.04 0 1
+add box 101.10 17.02 1.17 4.64 0.14 1.04 0 1 flags=16
+#nw98p add box 99.30 19.22 0.55 0.90 1.10 3.60 0 3
+add box 99.30 19.22 0.55 0.90 1.10 3.60 0 3 flags=16
+#nw98p add box 99.30 19.22 1.17 1.04 0.14 3.74 0 1
+add box 99.30 19.22 1.17 1.04 0.14 3.74 0 1 flags=16
 # E yard: 7 cover pieces
 # --- Central hall: roof trusses, wall ribs, hazard floor frames, hanging lamp shades ---
-add box -24.00 0.00 13.68 0.70 0.64 55.00 0 2
-add box -16.00 0.00 13.68 0.70 0.64 55.00 0 2
-add box -8.00 0.00 13.68 0.70 0.64 55.00 0 2
-add box 8.00 0.00 13.68 0.70 0.64 55.00 0 2
-add box 16.00 0.00 13.68 0.70 0.64 55.00 0 2
-add box 24.00 0.00 13.68 0.70 0.64 55.00 0 2
-add box 0.00 -24.00 13.74 56.00 0.52 0.50 0 2
-add box 0.00 -12.00 13.74 56.00 0.52 0.50 0 2
-add box 0.00 12.00 13.74 56.00 0.52 0.50 0 2
-add box 0.00 24.00 13.74 56.00 0.52 0.50 0 2
-add box -22.00 -29.10 6.50 0.70 13.00 0.70 0 2
-add box -16.00 -29.10 6.50 0.70 13.00 0.70 0 2
-add box -10.00 -29.10 6.50 0.70 13.00 0.70 0 2
-add box 10.00 -29.10 6.50 0.70 13.00 0.70 0 2
-add box 16.00 -29.10 6.50 0.70 13.00 0.70 0 2
-add box 22.00 -29.10 6.50 0.70 13.00 0.70 0 2
-add box -22.00 29.10 6.50 0.70 13.00 0.70 0 2
-add box -16.00 29.10 6.50 0.70 13.00 0.70 0 2
-add box -10.00 29.10 6.50 0.70 13.00 0.70 0 2
-add box 10.00 29.10 6.50 0.70 13.00 0.70 0 2
-add box 16.00 29.10 6.50 0.70 13.00 0.70 0 2
-add box 22.00 29.10 6.50 0.70 13.00 0.70 0 2
-add box 0.00 6.60 0.02 17.00 0.04 1.00 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.3542 texScaleV=0.3542
-add box 0.00 -6.60 0.02 17.00 0.04 1.00 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.3542 texScaleV=0.3542
-add box 8.50 0.00 0.02 1.00 0.04 12.20 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.2542 texScaleV=0.2542
-add box -8.50 0.00 0.02 1.00 0.04 12.20 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.2542 texScaleV=0.2542
-add cyl -20.00 -20.00 13.95 0.55 1.40 0.70 10 0 2
-add box -20.00 -20.00 13.22 1.80 0.08 1.80 0 0 flags=16384 surfGlow=(1.00,0.84,0.60)
-add cyl 20.00 -20.00 13.95 0.55 1.40 0.70 10 0 2
-add box 20.00 -20.00 13.22 1.80 0.08 1.80 0 0 flags=16384 surfGlow=(1.00,0.84,0.60)
-add cyl -20.00 20.00 13.95 0.55 1.40 0.70 10 0 2
-add box -20.00 20.00 13.22 1.80 0.08 1.80 0 0 flags=16384 surfGlow=(1.00,0.84,0.60)
-add cyl 20.00 20.00 13.95 0.55 1.40 0.70 10 0 2
-add box 20.00 20.00 13.22 1.80 0.08 1.80 0 0 flags=16384 surfGlow=(1.00,0.84,0.60)
-add box 0.00 0.00 3.12 13.40 0.10 9.40 0 0 flags=16384 surfGlow=(0.18,0.30,0.20)
-add sph -14.00 12.00 2.15 0.18 6 flags=16384 surfGlow=(1.00,0.20,0.15)
-add sph 14.00 -12.00 2.15 0.18 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph -20.00 -10.00 2.15 0.18 6 flags=16384 surfGlow=(1.00,0.80,0.30)
-add sph 8.00 -13.00 2.15 0.18 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98p add box -24.00 0.00 13.68 0.70 0.64 55.00 0 2
+add box -24.00 0.00 13.68 0.70 0.64 55.00 0 2 flags=16
+#nw98p add box -16.00 0.00 13.68 0.70 0.64 55.00 0 2
+add box -16.00 0.00 13.68 0.70 0.64 55.00 0 2 flags=16
+#nw98p add box -8.00 0.00 13.68 0.70 0.64 55.00 0 2
+add box -8.00 0.00 13.68 0.70 0.64 55.00 0 2 flags=16
+#nw98p add box 8.00 0.00 13.68 0.70 0.64 55.00 0 2
+add box 8.00 0.00 13.68 0.70 0.64 55.00 0 2 flags=16
+#nw98p add box 16.00 0.00 13.68 0.70 0.64 55.00 0 2
+add box 16.00 0.00 13.68 0.70 0.64 55.00 0 2 flags=16
+#nw98p add box 24.00 0.00 13.68 0.70 0.64 55.00 0 2
+add box 24.00 0.00 13.68 0.70 0.64 55.00 0 2 flags=16
+#nw98p add box 0.00 -24.00 13.74 56.00 0.52 0.50 0 2
+add box 0.00 -24.00 13.74 56.00 0.52 0.50 0 2 flags=16
+#nw98p add box 0.00 -12.00 13.74 56.00 0.52 0.50 0 2
+add box 0.00 -12.00 13.74 56.00 0.52 0.50 0 2 flags=16
+#nw98p add box 0.00 12.00 13.74 56.00 0.52 0.50 0 2
+add box 0.00 12.00 13.74 56.00 0.52 0.50 0 2 flags=16
+#nw98p add box 0.00 24.00 13.74 56.00 0.52 0.50 0 2
+add box 0.00 24.00 13.74 56.00 0.52 0.50 0 2 flags=16
+#nw98p add box -22.00 -29.10 6.50 0.70 13.00 0.70 0 2
+add box -22.00 -29.10 6.50 0.70 13.00 0.70 0 2 flags=16
+#nw98p add box -16.00 -29.10 6.50 0.70 13.00 0.70 0 2
+add box -16.00 -29.10 6.50 0.70 13.00 0.70 0 2 flags=16
+#nw98p add box -10.00 -29.10 6.50 0.70 13.00 0.70 0 2
+add box -10.00 -29.10 6.50 0.70 13.00 0.70 0 2 flags=16
+#nw98p add box 10.00 -29.10 6.50 0.70 13.00 0.70 0 2
+add box 10.00 -29.10 6.50 0.70 13.00 0.70 0 2 flags=16
+#nw98p add box 16.00 -29.10 6.50 0.70 13.00 0.70 0 2
+add box 16.00 -29.10 6.50 0.70 13.00 0.70 0 2 flags=16
+#nw98p add box 22.00 -29.10 6.50 0.70 13.00 0.70 0 2
+add box 22.00 -29.10 6.50 0.70 13.00 0.70 0 2 flags=16
+#nw98p add box -22.00 29.10 6.50 0.70 13.00 0.70 0 2
+add box -22.00 29.10 6.50 0.70 13.00 0.70 0 2 flags=16
+#nw98p add box -16.00 29.10 6.50 0.70 13.00 0.70 0 2
+add box -16.00 29.10 6.50 0.70 13.00 0.70 0 2 flags=16
+#nw98p add box -10.00 29.10 6.50 0.70 13.00 0.70 0 2
+add box -10.00 29.10 6.50 0.70 13.00 0.70 0 2 flags=16
+#nw98p add box 10.00 29.10 6.50 0.70 13.00 0.70 0 2
+add box 10.00 29.10 6.50 0.70 13.00 0.70 0 2 flags=16
+#nw98p add box 16.00 29.10 6.50 0.70 13.00 0.70 0 2
+add box 16.00 29.10 6.50 0.70 13.00 0.70 0 2 flags=16
+#nw98p add box 22.00 29.10 6.50 0.70 13.00 0.70 0 2
+add box 22.00 29.10 6.50 0.70 13.00 0.70 0 2 flags=16
+#nw98d add box 0.00 6.60 0.02 17.00 0.04 1.00 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.3542 texScaleV=0.3542
+#nw98d add box 0.00 -6.60 0.02 17.00 0.04 1.00 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.3542 texScaleV=0.3542
+#nw98d add box 8.50 0.00 0.02 1.00 0.04 12.20 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.2542 texScaleV=0.2542
+#nw98d add box -8.50 0.00 0.02 1.00 0.04 12.20 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.2542 texScaleV=0.2542
+#nw98p add cyl -20.00 -20.00 13.95 0.55 1.40 0.70 10 0 2
+add cyl -20.00 -20.00 13.95 0.55 1.40 0.70 10 0 2 flags=16
+#nw98d add box -20.00 -20.00 13.22 1.80 0.08 1.80 0 0 flags=16384 surfGlow=(1.00,0.84,0.60)
+#nw98p add cyl 20.00 -20.00 13.95 0.55 1.40 0.70 10 0 2
+add cyl 20.00 -20.00 13.95 0.55 1.40 0.70 10 0 2 flags=16
+#nw98d add box 20.00 -20.00 13.22 1.80 0.08 1.80 0 0 flags=16384 surfGlow=(1.00,0.84,0.60)
+#nw98p add cyl -20.00 20.00 13.95 0.55 1.40 0.70 10 0 2
+add cyl -20.00 20.00 13.95 0.55 1.40 0.70 10 0 2 flags=16
+#nw98d add box -20.00 20.00 13.22 1.80 0.08 1.80 0 0 flags=16384 surfGlow=(1.00,0.84,0.60)
+#nw98p add cyl 20.00 20.00 13.95 0.55 1.40 0.70 10 0 2
+add cyl 20.00 20.00 13.95 0.55 1.40 0.70 10 0 2 flags=16
+#nw98d add box 20.00 20.00 13.22 1.80 0.08 1.80 0 0 flags=16384 surfGlow=(1.00,0.84,0.60)
+#nw98d add box 0.00 0.00 3.12 13.40 0.10 9.40 0 0 flags=16384 surfGlow=(0.18,0.30,0.20)
+#nw98d add sph -14.00 12.00 2.15 0.18 6 flags=16384 surfGlow=(1.00,0.20,0.15)
+#nw98d add sph 14.00 -12.00 2.15 0.18 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph -20.00 -10.00 2.15 0.18 6 flags=16384 surfGlow=(1.00,0.80,0.30)
+#nw98d add sph 8.00 -13.00 2.15 0.18 6 flags=16384 surfGlow=(0.35,0.55,1.00)
 # --- Corridors: hazard edge lines, ceiling conduit, colour-coded light strips ---
-add box -5.00 40.00 0.02 0.80 0.04 18.00 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.3750 texScaleV=0.3750
-add box -5.25 40.00 7.35 0.30 0.30 18.00 0 2
-add box 5.00 40.00 0.02 0.80 0.04 18.00 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.3750 texScaleV=0.3750
-add box 5.25 40.00 7.35 0.30 0.30 18.00 0 2
-add box 0.00 34.00 7.86 0.70 0.14 2.60 0 0 flags=16384 surfGlow=(0.30,0.80,1.00)
-add box 0.00 38.20 7.86 0.70 0.14 2.60 0 0 flags=16384 surfGlow=(0.30,0.80,1.00)
-add box 0.00 42.40 7.86 0.70 0.14 2.60 0 0 flags=16384 surfGlow=(0.30,0.80,1.00)
-add box 0.00 46.60 7.86 0.70 0.14 2.60 0 0 flags=16384 surfGlow=(0.30,0.80,1.00)
-add box -5.00 -40.00 0.02 0.80 0.04 18.00 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.3750 texScaleV=0.3750
-add box -5.25 -40.00 7.35 0.30 0.30 18.00 0 2
-add box 5.00 -40.00 0.02 0.80 0.04 18.00 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.3750 texScaleV=0.3750
-add box 5.25 -40.00 7.35 0.30 0.30 18.00 0 2
-add box 0.00 -46.00 7.86 0.70 0.14 2.60 0 0 flags=16384 surfGlow=(1.00,0.50,0.15)
-add box 0.00 -41.80 7.86 0.70 0.14 2.60 0 0 flags=16384 surfGlow=(1.00,0.50,0.15)
-add box 0.00 -37.60 7.86 0.70 0.14 2.60 0 0 flags=16384 surfGlow=(1.00,0.50,0.15)
-add box 0.00 -33.40 7.86 0.70 0.14 2.60 0 0 flags=16384 surfGlow=(1.00,0.50,0.15)
-add box -40.00 -5.00 0.02 18.00 0.04 0.80 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.3750 texScaleV=0.3750
-add box -40.00 -5.25 7.35 18.00 0.30 0.30 0 2
-add box -40.00 5.00 0.02 18.00 0.04 0.80 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.3750 texScaleV=0.3750
-add box -40.00 5.25 7.35 18.00 0.30 0.30 0 2
-add box -46.00 0.00 7.86 2.60 0.14 0.70 0 0 flags=16384 surfGlow=(0.40,1.00,0.55)
-add box -41.80 0.00 7.86 2.60 0.14 0.70 0 0 flags=16384 surfGlow=(0.40,1.00,0.55)
-add box -37.60 0.00 7.86 2.60 0.14 0.70 0 0 flags=16384 surfGlow=(0.40,1.00,0.55)
-add box -33.40 0.00 7.86 2.60 0.14 0.70 0 0 flags=16384 surfGlow=(0.40,1.00,0.55)
-add box 40.00 -5.00 0.02 18.00 0.04 0.80 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.3750 texScaleV=0.3750
-add box 40.00 -5.25 7.35 18.00 0.30 0.30 0 2
-add box 40.00 5.00 0.02 18.00 0.04 0.80 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.3750 texScaleV=0.3750
-add box 40.00 5.25 7.35 18.00 0.30 0.30 0 2
-add box 34.00 0.00 7.86 2.60 0.14 0.70 0 0 flags=16384 surfGlow=(1.00,0.35,0.65)
-add box 38.20 0.00 7.86 2.60 0.14 0.70 0 0 flags=16384 surfGlow=(1.00,0.35,0.65)
-add box 42.40 0.00 7.86 2.60 0.14 0.70 0 0 flags=16384 surfGlow=(1.00,0.35,0.65)
-add box 46.60 0.00 7.86 2.60 0.14 0.70 0 0 flags=16384 surfGlow=(1.00,0.35,0.65)
+#nw98d add box -5.00 40.00 0.02 0.80 0.04 18.00 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.3750 texScaleV=0.3750
+#nw98p add box -5.25 40.00 7.35 0.30 0.30 18.00 0 2
+add box -5.25 40.00 7.35 0.30 0.30 18.00 0 2 flags=16
+#nw98d add box 5.00 40.00 0.02 0.80 0.04 18.00 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.3750 texScaleV=0.3750
+#nw98p add box 5.25 40.00 7.35 0.30 0.30 18.00 0 2
+add box 5.25 40.00 7.35 0.30 0.30 18.00 0 2 flags=16
+#nw98d add box 0.00 34.00 7.86 0.70 0.14 2.60 0 0 flags=16384 surfGlow=(0.30,0.80,1.00)
+#nw98d add box 0.00 38.20 7.86 0.70 0.14 2.60 0 0 flags=16384 surfGlow=(0.30,0.80,1.00)
+#nw98d add box 0.00 42.40 7.86 0.70 0.14 2.60 0 0 flags=16384 surfGlow=(0.30,0.80,1.00)
+#nw98d add box 0.00 46.60 7.86 0.70 0.14 2.60 0 0 flags=16384 surfGlow=(0.30,0.80,1.00)
+#nw98d add box -5.00 -40.00 0.02 0.80 0.04 18.00 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.3750 texScaleV=0.3750
+#nw98p add box -5.25 -40.00 7.35 0.30 0.30 18.00 0 2
+add box -5.25 -40.00 7.35 0.30 0.30 18.00 0 2 flags=16
+#nw98d add box 5.00 -40.00 0.02 0.80 0.04 18.00 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.3750 texScaleV=0.3750
+#nw98p add box 5.25 -40.00 7.35 0.30 0.30 18.00 0 2
+add box 5.25 -40.00 7.35 0.30 0.30 18.00 0 2 flags=16
+#nw98d add box 0.00 -46.00 7.86 0.70 0.14 2.60 0 0 flags=16384 surfGlow=(1.00,0.50,0.15)
+#nw98d add box 0.00 -41.80 7.86 0.70 0.14 2.60 0 0 flags=16384 surfGlow=(1.00,0.50,0.15)
+#nw98d add box 0.00 -37.60 7.86 0.70 0.14 2.60 0 0 flags=16384 surfGlow=(1.00,0.50,0.15)
+#nw98d add box 0.00 -33.40 7.86 0.70 0.14 2.60 0 0 flags=16384 surfGlow=(1.00,0.50,0.15)
+#nw98d add box -40.00 -5.00 0.02 18.00 0.04 0.80 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.3750 texScaleV=0.3750
+#nw98p add box -40.00 -5.25 7.35 18.00 0.30 0.30 0 2
+add box -40.00 -5.25 7.35 18.00 0.30 0.30 0 2 flags=16
+#nw98d add box -40.00 5.00 0.02 18.00 0.04 0.80 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.3750 texScaleV=0.3750
+#nw98p add box -40.00 5.25 7.35 18.00 0.30 0.30 0 2
+add box -40.00 5.25 7.35 18.00 0.30 0.30 0 2 flags=16
+#nw98d add box -46.00 0.00 7.86 2.60 0.14 0.70 0 0 flags=16384 surfGlow=(0.40,1.00,0.55)
+#nw98d add box -41.80 0.00 7.86 2.60 0.14 0.70 0 0 flags=16384 surfGlow=(0.40,1.00,0.55)
+#nw98d add box -37.60 0.00 7.86 2.60 0.14 0.70 0 0 flags=16384 surfGlow=(0.40,1.00,0.55)
+#nw98d add box -33.40 0.00 7.86 2.60 0.14 0.70 0 0 flags=16384 surfGlow=(0.40,1.00,0.55)
+#nw98d add box 40.00 -5.00 0.02 18.00 0.04 0.80 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.3750 texScaleV=0.3750
+#nw98p add box 40.00 -5.25 7.35 18.00 0.30 0.30 0 2
+add box 40.00 -5.25 7.35 18.00 0.30 0.30 0 2 flags=16
+#nw98d add box 40.00 5.00 0.02 18.00 0.04 0.80 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.3750 texScaleV=0.3750
+#nw98p add box 40.00 5.25 7.35 18.00 0.30 0.30 0 2
+add box 40.00 5.25 7.35 18.00 0.30 0.30 0 2 flags=16
+#nw98d add box 34.00 0.00 7.86 2.60 0.14 0.70 0 0 flags=16384 surfGlow=(1.00,0.35,0.65)
+#nw98d add box 38.20 0.00 7.86 2.60 0.14 0.70 0 0 flags=16384 surfGlow=(1.00,0.35,0.65)
+#nw98d add box 42.40 0.00 7.86 2.60 0.14 0.70 0 0 flags=16384 surfGlow=(1.00,0.35,0.65)
+#nw98d add box 46.60 0.00 7.86 2.60 0.14 0.70 0 0 flags=16384 surfGlow=(1.00,0.35,0.65)
 # --- Landmarks ---
-add cyl 0.00 -95.00 24.00 3.20 3.50 2.00 16 0 3
-add cyl 0.00 -95.00 28.00 3.20 3.50 2.00 16 0 7
-add cyl 0.00 -95.00 32.00 3.20 3.50 2.00 16 0 3
-add cyl 0.00 -95.00 36.00 3.20 3.50 2.00 16 0 7
-add cyl 0.00 -95.00 41.20 3.40 3.20 1.20 16 0 2
-add sph 0.00 -95.00 41.90 0.60 6 flags=16384 surfGlow=(1.00,0.10,0.08)
-add box -12.92 -83.00 4.20 0.16 1.20 1.30 0 0 flags=16384 surfGlow=(1.00,0.46,0.10)
-add box -12.92 -80.90 4.20 0.16 1.20 1.30 0 0 flags=16384 surfGlow=(1.00,0.46,0.10)
-add box -12.92 -78.80 4.20 0.16 1.20 1.30 0 0 flags=16384 surfGlow=(1.00,0.46,0.10)
-add box -12.92 -76.70 4.20 0.16 1.20 1.30 0 0 flags=16384 surfGlow=(1.00,0.46,0.10)
-add box -22.00 -73.92 3.00 5.20 4.00 0.16 0 0 flags=16384 surfGlow=(1.00,0.40,0.08)
-add box -22.00 -72.50 0.03 5.20 0.04 1.60 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.1083 texScaleV=0.1083
-add cyl 30.00 -110.00 4.50 7.36 7.36 0.50 16 0 3
-add cyl 30.00 -110.00 9.50 6.46 6.46 0.50 16 0 3
-add cyl 30.00 -110.00 13.50 5.74 5.74 0.50 16 0 3
-add box 64.00 -12.00 20.30 5.40 0.30 5.40 0 0 flags=16384 surfGlow=(1.00,0.20,0.15)
+#nw98p add cyl 0.00 -95.00 24.00 3.20 3.50 2.00 16 0 3
+add cyl 0.00 -95.00 24.00 3.20 3.50 2.00 16 0 3 flags=16
+#nw98p add cyl 0.00 -95.00 28.00 3.20 3.50 2.00 16 0 7
+add cyl 0.00 -95.00 28.00 3.20 3.50 2.00 16 0 7 flags=16
+#nw98p add cyl 0.00 -95.00 32.00 3.20 3.50 2.00 16 0 3
+add cyl 0.00 -95.00 32.00 3.20 3.50 2.00 16 0 3 flags=16
+#nw98p add cyl 0.00 -95.00 36.00 3.20 3.50 2.00 16 0 7
+add cyl 0.00 -95.00 36.00 3.20 3.50 2.00 16 0 7 flags=16
+#nw98p add cyl 0.00 -95.00 41.20 3.40 3.20 1.20 16 0 2
+add cyl 0.00 -95.00 41.20 3.40 3.20 1.20 16 0 2 flags=16
+#nw98d add sph 0.00 -95.00 41.90 0.60 6 flags=16384 surfGlow=(1.00,0.10,0.08)
+#nw98d add box -12.92 -83.00 4.20 0.16 1.20 1.30 0 0 flags=16384 surfGlow=(1.00,0.46,0.10)
+#nw98d add box -12.92 -80.90 4.20 0.16 1.20 1.30 0 0 flags=16384 surfGlow=(1.00,0.46,0.10)
+#nw98d add box -12.92 -78.80 4.20 0.16 1.20 1.30 0 0 flags=16384 surfGlow=(1.00,0.46,0.10)
+#nw98d add box -12.92 -76.70 4.20 0.16 1.20 1.30 0 0 flags=16384 surfGlow=(1.00,0.46,0.10)
+#nw98d add box -22.00 -73.92 3.00 5.20 4.00 0.16 0 0 flags=16384 surfGlow=(1.00,0.40,0.08)
+#nw98d add box -22.00 -72.50 0.03 5.20 0.04 1.60 0 texPath=GameData/Worlds/Northwind_Refinery/oztex/hazard_stripe.png texScaleU=0.1083 texScaleV=0.1083
+#nw98p add cyl 30.00 -110.00 4.50 7.36 7.36 0.50 16 0 3
+add cyl 30.00 -110.00 4.50 7.36 7.36 0.50 16 0 3 flags=16
+#nw98p add cyl 30.00 -110.00 9.50 6.46 6.46 0.50 16 0 3
+add cyl 30.00 -110.00 9.50 6.46 6.46 0.50 16 0 3 flags=16
+#nw98p add cyl 30.00 -110.00 13.50 5.74 5.74 0.50 16 0 3
+add cyl 30.00 -110.00 13.50 5.74 5.74 0.50 16 0 3 flags=16
+#nw98p add box 64.00 -12.00 20.30 5.40 0.30 5.40 0 0 flags=16384 surfGlow=(1.00,0.20,0.15)
+add box 64.00 -12.00 20.30 5.40 0.30 5.40 0 0 flags=16
 # --- String lights along the gantry, catwalk rails, dock canopy and pipe racks ---
-add sph -30.00 62.00 7.85 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph -27.39 62.00 7.79 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph -24.78 62.00 7.74 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph -22.17 62.00 7.69 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph -19.57 62.00 7.65 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph -16.96 62.00 7.61 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph -14.35 62.00 7.58 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph -11.74 62.00 7.55 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph -9.13 62.00 7.53 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph -6.52 62.00 7.52 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph -3.91 62.00 7.51 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph -1.30 62.00 7.50 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph 1.30 62.00 7.50 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph 3.91 62.00 7.51 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph 6.52 62.00 7.52 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph 9.13 62.00 7.53 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph 11.74 62.00 7.55 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph 14.35 62.00 7.58 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph 16.96 62.00 7.61 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph 19.57 62.00 7.65 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph 22.17 62.00 7.69 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph 24.78 62.00 7.74 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph 27.39 62.00 7.79 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph 30.00 62.00 7.85 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph -106.00 -37.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph -103.20 -37.50 6.70 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph -100.40 -37.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph -97.60 -37.50 6.70 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph -94.80 -37.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph -92.00 -37.50 6.70 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph -89.20 -37.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph -86.40 -37.50 6.70 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph -83.60 -37.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph -80.80 -37.50 6.70 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph -78.00 -37.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph -75.20 -37.50 6.70 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph -72.40 -37.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph -69.60 -37.50 6.70 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph -66.80 -37.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph -64.00 -37.50 6.70 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph -106.00 -22.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph -103.20 -22.50 6.70 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph -100.40 -22.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph -97.60 -22.50 6.70 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph -94.80 -22.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph -92.00 -22.50 6.70 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph -89.20 -22.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph -86.40 -22.50 6.70 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph -83.60 -22.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph -80.80 -22.50 6.70 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph -78.00 -22.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph -75.20 -22.50 6.70 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph -72.40 -22.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph -69.60 -22.50 6.70 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph -66.80 -22.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph -64.00 -22.50 6.70 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph -26.00 -21.15 7.90 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph -23.74 -21.15 7.84 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph -21.48 -21.15 7.79 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph -19.22 -21.15 7.74 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph -16.96 -21.15 7.70 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph -14.70 -21.15 7.66 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph -12.43 -21.15 7.63 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph -10.17 -21.15 7.60 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph -7.91 -21.15 7.58 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph -5.65 -21.15 7.57 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph -3.39 -21.15 7.56 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph -1.13 -21.15 7.55 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph 1.13 -21.15 7.55 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph 3.39 -21.15 7.56 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph 5.65 -21.15 7.57 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph 7.91 -21.15 7.58 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph 10.17 -21.15 7.60 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph 12.43 -21.15 7.63 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph 14.70 -21.15 7.66 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph 16.96 -21.15 7.70 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph 19.22 -21.15 7.74 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph 21.48 -21.15 7.79 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph 23.74 -21.15 7.84 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph 26.00 -21.15 7.90 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph -26.00 24.15 7.90 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph -23.74 24.15 7.84 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph -21.48 24.15 7.79 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph -19.22 24.15 7.74 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph -16.96 24.15 7.70 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph -14.70 24.15 7.66 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph -12.43 24.15 7.63 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph -10.17 24.15 7.60 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph -7.91 24.15 7.58 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph -5.65 24.15 7.57 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph -3.39 24.15 7.56 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph -1.13 24.15 7.55 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph 1.13 24.15 7.55 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph 3.39 24.15 7.56 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph 5.65 24.15 7.57 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph 7.91 24.15 7.58 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph 10.17 24.15 7.60 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph 12.43 24.15 7.63 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph 14.70 24.15 7.66 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph 16.96 24.15 7.70 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph 19.22 24.15 7.74 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph 21.48 24.15 7.79 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph 23.74 24.15 7.84 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph 26.00 24.15 7.90 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph 75.50 -34.00 7.10 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph 77.92 -34.00 6.99 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph 80.33 -34.00 6.91 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph 82.75 -34.00 6.84 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph 85.17 -34.00 6.79 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph 87.58 -34.00 6.76 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph 90.00 -34.00 6.75 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph 92.42 -34.00 6.76 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph 94.83 -34.00 6.79 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
-add sph 97.25 -34.00 6.84 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
-add sph 99.67 -34.00 6.91 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
-add sph 102.08 -34.00 6.99 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
-add sph 104.50 -34.00 7.10 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph -30.00 62.00 7.85 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph -27.39 62.00 7.79 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph -24.78 62.00 7.74 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph -22.17 62.00 7.69 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph -19.57 62.00 7.65 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph -16.96 62.00 7.61 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph -14.35 62.00 7.58 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph -11.74 62.00 7.55 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph -9.13 62.00 7.53 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph -6.52 62.00 7.52 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph -3.91 62.00 7.51 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph -1.30 62.00 7.50 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph 1.30 62.00 7.50 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph 3.91 62.00 7.51 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph 6.52 62.00 7.52 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph 9.13 62.00 7.53 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph 11.74 62.00 7.55 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph 14.35 62.00 7.58 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph 16.96 62.00 7.61 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph 19.57 62.00 7.65 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph 22.17 62.00 7.69 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph 24.78 62.00 7.74 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph 27.39 62.00 7.79 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph 30.00 62.00 7.85 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph -106.00 -37.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph -103.20 -37.50 6.70 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph -100.40 -37.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph -97.60 -37.50 6.70 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph -94.80 -37.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph -92.00 -37.50 6.70 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph -89.20 -37.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph -86.40 -37.50 6.70 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph -83.60 -37.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph -80.80 -37.50 6.70 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph -78.00 -37.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph -75.20 -37.50 6.70 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph -72.40 -37.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph -69.60 -37.50 6.70 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph -66.80 -37.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph -64.00 -37.50 6.70 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph -106.00 -22.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph -103.20 -22.50 6.70 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph -100.40 -22.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph -97.60 -22.50 6.70 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph -94.80 -22.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph -92.00 -22.50 6.70 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph -89.20 -22.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph -86.40 -22.50 6.70 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph -83.60 -22.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph -80.80 -22.50 6.70 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph -78.00 -22.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph -75.20 -22.50 6.70 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph -72.40 -22.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph -69.60 -22.50 6.70 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph -66.80 -22.50 6.70 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph -64.00 -22.50 6.70 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph -26.00 -21.15 7.90 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph -23.74 -21.15 7.84 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph -21.48 -21.15 7.79 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph -19.22 -21.15 7.74 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph -16.96 -21.15 7.70 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph -14.70 -21.15 7.66 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph -12.43 -21.15 7.63 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph -10.17 -21.15 7.60 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph -7.91 -21.15 7.58 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph -5.65 -21.15 7.57 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph -3.39 -21.15 7.56 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph -1.13 -21.15 7.55 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph 1.13 -21.15 7.55 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph 3.39 -21.15 7.56 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph 5.65 -21.15 7.57 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph 7.91 -21.15 7.58 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph 10.17 -21.15 7.60 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph 12.43 -21.15 7.63 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph 14.70 -21.15 7.66 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph 16.96 -21.15 7.70 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph 19.22 -21.15 7.74 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph 21.48 -21.15 7.79 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph 23.74 -21.15 7.84 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph 26.00 -21.15 7.90 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph -26.00 24.15 7.90 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph -23.74 24.15 7.84 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph -21.48 24.15 7.79 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph -19.22 24.15 7.74 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph -16.96 24.15 7.70 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph -14.70 24.15 7.66 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph -12.43 24.15 7.63 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph -10.17 24.15 7.60 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph -7.91 24.15 7.58 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph -5.65 24.15 7.57 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph -3.39 24.15 7.56 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph -1.13 24.15 7.55 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph 1.13 24.15 7.55 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph 3.39 24.15 7.56 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph 5.65 24.15 7.57 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph 7.91 24.15 7.58 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph 10.17 24.15 7.60 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph 12.43 24.15 7.63 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph 14.70 24.15 7.66 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph 16.96 24.15 7.70 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph 19.22 24.15 7.74 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph 21.48 24.15 7.79 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph 23.74 24.15 7.84 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph 26.00 24.15 7.90 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph 75.50 -34.00 7.10 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph 77.92 -34.00 6.99 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph 80.33 -34.00 6.91 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph 82.75 -34.00 6.84 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph 85.17 -34.00 6.79 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph 87.58 -34.00 6.76 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph 90.00 -34.00 6.75 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph 92.42 -34.00 6.76 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph 94.83 -34.00 6.79 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
+#nw98d add sph 97.25 -34.00 6.84 0.13 6 flags=16384 surfGlow=(0.25,1.00,0.40)
+#nw98d add sph 99.67 -34.00 6.91 0.13 6 flags=16384 surfGlow=(1.00,0.82,0.30)
+#nw98d add sph 102.08 -34.00 6.99 0.13 6 flags=16384 surfGlow=(0.35,0.55,1.00)
+#nw98d add sph 104.50 -34.00 7.10 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
 # <<< GENERATED geometry ---
+
+# >>> GENERATED 98 pass (tools/gen_northwind98.py) - do not edit by hand; re-run the generator ---
+# '98 look: 626 brushes drawn as models (kept as flags=16 collision proxies), 181 decoration-only brushes dropped,
+# 871 icicles, 25 conduit runs, 76 drifts, 15 glow colours. Structure 33070 tris in 9 batches, detail 10088 tris in 9 batches (maxdist 120).
+# Converted hand lines are kept as '#nw98p/#nw98d/#nw98r <original>'; `--remove` restores them.
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/nw_s_0_0_0.glb -78.20 -68.56 0.00 0.0 scale=1.00
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/nw_s_0_1_0.glb -82.17 3.07 0.00 0.0 scale=1.00
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/nw_s_0_2_0.glb -86.17 88.73 0.00 0.0 scale=1.00
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/nw_s_1_0_0.glb -4.88 -83.54 0.00 0.0 scale=1.00
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/nw_s_1_1_0.glb -2.63 -2.20 0.00 0.0 scale=1.00
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/nw_s_1_2_0.glb 0.42 80.60 0.00 0.0 scale=1.00
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/nw_s_2_0_0.glb 70.54 -101.43 0.00 0.0 scale=1.00
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/nw_s_2_1_0.glb 86.58 -7.67 0.00 0.0 scale=1.00
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/nw_s_2_2_0.glb 82.16 86.94 0.00 0.0 scale=1.00
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/nw_d_0_0_0.glb -65.25 -75.01 0.00 0.0 scale=1.00 maxdist=120
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/nw_d_0_1_0.glb -80.66 -12.74 0.00 0.0 scale=1.00 maxdist=120
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/nw_d_0_2_0.glb -66.16 62.44 0.00 0.0 scale=1.00 maxdist=120
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/nw_d_1_0_0.glb 3.93 -86.23 0.00 0.0 scale=1.00 maxdist=120
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/nw_d_1_1_0.glb -5.63 -5.03 0.00 0.0 scale=1.00 maxdist=120
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/nw_d_1_2_0.glb -4.97 82.81 0.00 0.0 scale=1.00 maxdist=120
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/nw_d_2_0_0.glb 61.62 -63.98 0.00 0.0 scale=1.00 maxdist=120
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/nw_d_2_1_0.glb 82.64 3.84 0.00 0.0 scale=1.00 maxdist=120
+Mesh.Static GameData/Worlds/Northwind_Refinery/Models/nw_d_2_2_0.glb 65.48 75.19 0.00 0.0 scale=1.00 maxdist=120
+# <<< GENERATED 98 pass ---
 
 # ============================================================================
 # Lights
@@ -1142,7 +1792,8 @@ add sph 104.50 -34.00 7.10 0.13 6 flags=16384 surfGlow=(1.00,0.22,0.16)
 # term that would be "dim" on a dark texture still lands at midday on this map.
 # Keep it at 0.20 and let the lamps do the work. The authored point is where the
 # source IS - a positive z is what makes it light the ground.
-light directional -60 40 70 130 150 200 0.20
+#nw98r light directional -60 40 70 130 150 200 0.20
+light directional -60 45 40 138 158 214 0.27
 # A very weak cold bounce from the opposite side so shadowed faces are not black.
 light directional 70 -50 45 80 95 140 0.05
 # Yard lamps (poles at 9, so nothing is buried in a wall).
@@ -1159,19 +1810,16 @@ light point -20 20 10 255 210 160 0.8 28 effect=4
 light point 20 20 10 255 210 160 0.8 28 effect=4
 # The furnace glow in front of the stack, and the tree.
 light point 0 -88 4 255 140 60 1.6 30 effect=3
-light point 3 15 5 255 220 160 0.6 12
+#nw98d light point 3 15 5 255 220 160 0.6 12
 # New areas: the cooling tower's floodlight, and the dock canopy.
 light point 30 -96 9 255 165 85 0.9 26 effect=4
 light point -85 -30 5 255 215 160 0.7 22 effect=4
 
 # >>> GENERATED atmosphere ---
-# --- Lights: one identity colour per yard, a stack beacon and a tower flood; the originals above are untouched ---
+# --- Lights: one identity colour per yard (north, west, east); the originals above are untouched. 21 of 24 in all ---
 light point 0 80 8 76 204 255 0.55 42 effect=4
 light point -85 4 8 102 255 140 0.5 42 effect=4
 light point 85 4 8 255 90 166 0.5 42 effect=4
-light point -22 -62 8 255 90 40 0.55 34 effect=3
-light point 0 -95 43.2 255 26 20 0.9 26 effect=3
-light point 0 0 6 255 205 150 0.35 26
 # --- Particles: stack smoke, tower steam, pipe leaks, furnace embers, hall vents ---
 ParticleEmitter smoke 0.00 -95.00 41.40 12 9 2.4 9 2.0 10.0 78 76 92 38 38 54 -0.25 1.4 0.35 0 1 0
 ParticleEmitter smoke -22.00 -80.00 16.40 8 6 1.8 10 1.0 5.0 110 96 92 46 42 56 -0.2 1.0 0.3 0 1 0
@@ -1197,6 +1845,16 @@ ParticleEmitter mist 85.00 0.00 3.00 4 9 0.4 90 1.5 5.0 130 110 140 78 62 84 0.0
 # ============================================================================
 zone sky -130 -130 -20 130 130 60 1 name=northwind_sky
 zone reverb -30 -30 0 30 30 14 1 name=northwind_hall
+# Per-area ambience (zone sound): layered under Music/Main.mp3. The smallest sound zone the player is in wins,
+# so the outdoor bed is replaced inside the hall, the four corridors and the furnace court. Hall and corridors share
+# one loop, so walking between them does not restart it. The Atmo loops are quiet (~-38 dBFS), hence volume > 1.
+zone sound -128 -128 -20 128 128 60 1 name=northwind_amb_outdoor ambience=GameData/Audio/Ambience/Music_Atmo_1.wav volume=1.60
+zone sound -30 -30 0 30 30 14 1 name=northwind_amb_hall ambience=GameData/Audio/Ambience/Music_Atmo_3.wav volume=1.20
+zone sound -6 30 0 6 50 10 1 name=northwind_amb_corr_n ambience=GameData/Audio/Ambience/Music_Atmo_3.wav volume=0.90
+zone sound -6 -50 0 6 -30 10 1 name=northwind_amb_corr_s ambience=GameData/Audio/Ambience/Music_Atmo_3.wav volume=0.90
+zone sound 30 -6 0 50 6 10 1 name=northwind_amb_corr_e ambience=GameData/Audio/Ambience/Music_Atmo_3.wav volume=0.90
+zone sound -50 -6 0 -30 6 10 1 name=northwind_amb_corr_w ambience=GameData/Audio/Ambience/Music_Atmo_3.wav volume=0.90
+zone sound -45 -120 -5 45 -50 40 1 name=northwind_amb_furnace ambience=GameData/Audio/Ambience/Music_Atmo_2.wav volume=1.50
 
 # ============================================================================
 # Level rules and weather - NIGHT
@@ -1220,7 +1878,8 @@ zone reverb -30 -30 0 30 30 14 1 name=northwind_hall
 # `skycap=planar` on a gradient sky - `sky_grad_day/dusk` WANT the ray mapping,
 # because their top rows are the zenith colour and a flat cap would paint their
 # bright horizon band overhead.
-levelinfo 7 12 3 0 15 30 0 GameData/Tex/Global/Sky/sky_grad_night.png GameData/Tex/Global/Sky/sky_grad_night.png gametype=deathmatch skycap=planar
+#nw98r levelinfo 7 12 3 0 15 30 0 GameData/Global/Sky/sky_grad_night.png GameData/Global/Sky/sky_grad_night.png gametype=deathmatch skycap=planar
+levelinfo 7 12 3 1 15 30 0 GameData/Global/Sky/sky_grad_night.png GameData/Global/Sky/sky_grad_night.png gametype=deathmatch skycap=planar
 # Snowfall: type 1 = snow, density 220, speed 2, near-white flakes, slight drift.
 # Density is SPAWNS PER SECOND, and the steady-state field is density x the
 # flake's LIFETIME (~12.3 s: 11.4 s to cross the 50-unit box plus jitter), so
@@ -1305,4 +1964,10 @@ pickup ManaVial -80.41 12.07 1.2 30
 pickup Ammo 110.98 -28.99 1.2 30
 pickup ManaVial 113.45 12.41 1.2 30
 pickup HealthVial 80.33 24.49 1.2 30
+# DM weapon spread: one weapon per flank route - pipe trench corner, slag trench corner, west gatehouse.
+pickup flux_carbine 70.00 100.00 1.2 30
+pickup selenite_blade -70.00 -100.00 1.2 30
+pickup automag -114.00 -12.00 1.2 30
 # <<< GENERATED gameplay ---
+# Baked ground lightmap (AngelEd Tools > Build Lightmap, or Angels95 --bake-lightmap)
+lightmap oztex/lightmap.png -120.80 -120.80 241.60 241.93 -0.800 43.360 -0.7059 0.5294 0.4706

@@ -49,7 +49,8 @@ void PlayerController::HandleKeyToggles(bool& showInventory, bool& showSkillTree
     }
 
     // Inventory action (Tab by default; rebindable).
-    if (Keybinds::Pressed(GameAction::Inventory)) {
+    // Alt+Tab is the OS window switcher, not the inventory.
+    if (Keybinds::Pressed(GameAction::Inventory) && !IsKeyDown(KEY_LEFT_ALT) && !IsKeyDown(KEY_RIGHT_ALT)) {
         if (!consoleOpen) {
             showInventory = !showInventory;
             if (showInventory) {

@@ -1,0 +1,11 @@
+entity "d_herbalist_shadowsilk_offer" : dialogue {
+    stats {
+        text = "Fever in the marsh. I need five Shadowsilk Glands from the huntsman spiders, uncrushed."
+        choice1 = "I will do it."
+        next1 = d_herbalist_root
+        if1 = "quest:q_shadowsilk=available"
+        do1 = "accept:q_shadowsilk"
+        choice2 = "Not now."
+        next2 = d_herbalist_root
+    }
+}

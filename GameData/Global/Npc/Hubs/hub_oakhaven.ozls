@@ -1,0 +1,9 @@
+entity "hub_oakhaven" : hub {
+    // Monsters do not attack or enter here.
+    title = "Oakhaven Post"
+    stats {
+        world = Sektor_01_SilentPines
+        pos = (-90.0, 8.0, 18.0)
+        radius = 40
+    }
+}

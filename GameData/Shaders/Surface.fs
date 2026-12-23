@@ -1,4 +1,4 @@
-﻿#version 330
+#version 330
 
 // Surface.fs â€” LitFog.fs plus the UT99-style per-face surface properties.
 //
@@ -65,6 +65,34 @@ uniform Light lights[MAX_LIGHTS];
 // the lit room around it evaluate the same number of lights.
 uniform int uLightCount;
 uniform vec4 ambient;
+
+// ---- Baked ground lightmap (World/LightmapBaker.hpp) -----------------------
+// R = sun visibility, G = sky visibility, A = ground height. Sampled at the
+// fragment's world xz; faded out above the ground so a tree crown or a roof is
+// not darkened by the shade its own foot stands in. The sun channel gates only
+// the directional light the bake was made for (uLightmapSun), the sky channel
+// darkens ambient and the other (fill) directionals.
+uniform sampler2D uLightmap;
+uniform int  uHasLightmap = 0;
+uniform vec4 uLightmapRect = vec4(0.0, 0.0, 1.0, 1.0);   // x0, z0, 1/sizeX, 1/sizeZ (engine xz)
+uniform vec2 uLightmapY = vec2(0.0, 1.0);                // yMin, yRange of the ground-height channel
+uniform vec3 uLightmapSun = vec3(0.0, 1.0, 0.0);         // towards the baked sun (engine space)
+float g_lmSun = 1.0;
+float g_lmSky = 1.0;
+void SampleLightmap(vec3 wpos) {
+    g_lmSun = 1.0; g_lmSky = 1.0;
+    if (uHasLightmap != 1) return;
+    vec2 luv = (wpos.xz - uLightmapRect.xy) * uLightmapRect.zw;
+    if (luv.x < 0.0 || luv.y < 0.0 || luv.x > 1.0 || luv.y > 1.0) return;
+    vec4 lm = texture(uLightmap, luv);
+    float groundY = uLightmapY.x + lm.a * uLightmapY.y;
+    float fade = 1.0 - smoothstep(2.0, 9.0, wpos.y - groundY);
+    g_lmSun = mix(1.0, lm.r, fade);
+    g_lmSky = mix(1.0, 0.35 + 0.65 * lm.g, fade);
+}
+float LightmapGate(vec3 lightDir) {
+    return dot(lightDir, uLightmapSun) > 0.97 ? g_lmSun : g_lmSky;
+}
 uniform vec3 viewPos;
 uniform float uTime;
 
@@ -303,6 +331,7 @@ void main()
     // away from every light. Matches LitFog.fs.
     if (!gl_FrontFacing) N = -N;
     vec3 normal = applyNormalMap(N, uv);
+    SampleLightmap(fragPosition);
     if (HasFlag(SF_NO_SMOOTH)) normal = normal;   // reserved: flat shading hook
 
     vec3 viewDir = normalize(viewPos - fragPosition);
@@ -322,8 +351,10 @@ void main()
             float attenuation = 1.0;
             float spotFactor = 1.0;
 
-            if (lights[i].type == LIGHT_DIRECTIONAL)
+            if (lights[i].type == LIGHT_DIRECTIONAL) {
                 lightDir = -normalize(lights[i].target - lights[i].position);
+                attenuation = LightmapGate(lightDir);
+            }
 
             if (lights[i].type == LIGHT_POINT) {
                 lightDir = normalize(lights[i].position - fragPosition);
@@ -401,7 +432,7 @@ void main()
         lit = baseColor.rgb * (amb.rgb / 10.0) * colDiffuse.rgb;
     } else {
         lit = baseColor.rgb * ((colDiffuse.rgb + specAccum * uSpecularScale) * lightAccum);
-        lit += baseColor.rgb * amb.rgb * AMBIENT_GAIN * uAmbientBoost * colDiffuse.rgb;
+        lit += baseColor.rgb * amb.rgb * AMBIENT_GAIN * uAmbientBoost * colDiffuse.rgb * g_lmSky;
 
         // Same desaturation as LitFog.fs, so a surface brush does not sit in a
         // more saturated palette than the room it stands in.

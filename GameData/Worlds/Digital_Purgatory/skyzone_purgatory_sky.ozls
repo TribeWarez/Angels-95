@@ -5,12 +5,12 @@ entity "purgatory_sky" : skyzone {
     fog_color = (0.10, 0.12, 0.22)
     fog_density = 0.007
     ambient_light = (0.28, 0.30, 0.40)
-    skybox = "GameData/Tex/Global/Sky/sky_darknight.png"
+    skybox = "GameData/Global/Sky/sky_darknight.png"
     actions {
         on_enter {
             set_fog 0.10 0.12 0.22 0.007
             set_ambient 0.28 0.30 0.40
-            set_skybox "GameData/Tex/Global/Sky/sky_darknight.png"
+            set_skybox "GameData/Global/Sky/sky_darknight.png"
             say "Digital Purgatory - nothing here has been read in a long time"
         }
         on_exit {

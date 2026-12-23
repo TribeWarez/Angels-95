@@ -15,6 +15,7 @@
 // unloaded in Shutdown(), while the GL context is alive. Meshes stay in
 // MeshCache (intentionally process-lifetime, like every other renderer asset).
 // ---------------------------------------------------------------------------
+#include "../Renderer/GearRender.hpp"
 #include "raylib.h"
 #include "raymath.h"
 #include "../Renderer/Mesh/MeshCache.hpp"
@@ -87,6 +88,9 @@ public:
         return m_live.texture;
     }
 
+    // Gear drawn on the live preview (ids by equipment slot, 0 = empty).
+    void SetGear(const int (&ids)[8]) { for (int i = 0; i < 8; i++) m_gear[i] = ids[i]; }
+
     void Shutdown() {
         for (auto& [_, rt] : m_portraits)
             if (rt.id != 0) UnloadRenderTexture(rt);
@@ -106,6 +110,8 @@ private:
         if (rt.id != 0) SetTextureFilter(rt.texture, TEXTURE_FILTER_BILINEAR);
         return rt;
     }
+
+    int m_gear[8] = {};
 
     void InitLights() {
         if (m_lightsInit || m_shader.id == 0) return;
@@ -168,6 +174,10 @@ private:
         std::string meshPath = def.mesh;
         std::string texPath = def.texture;
         bool skeletal = (def.meshType == "skeletal");
+        // Leg armour hides the robe: use the robe-less variant (same bounds).
+        if (live && !skeletal && !def.meshLegs.empty() &&
+            m_gear[(int)EquipSlotType::LEGS] != 0)
+            meshPath = def.meshLegs;
         if (meshPath.empty()) {
             // No roster entry: use the same guaranteed default PlayerModel uses,
             // rather than showing a silhouette on a fresh install with no cfg.
@@ -191,8 +201,11 @@ private:
 
         const BoundingBox b = mesh->Bounds();
         const float localH = std::max(0.001f, b.max.y - b.min.y);
+        // Every character's BODY (feet to top of head, roster body_height) is
+        // drawn at the same height; wings and halos may rise above it.
         const float targetH = 2.6f;
-        const float s = targetH / localH;
+        const float bodyH = 1.95f;
+        const float s = bodyH / std::max(0.001f, localH * def.bodyHeight);
         const Vector3 c = {(b.min.x + b.max.x) * 0.5f,
                            (b.min.y + b.max.y) * 0.5f,
                            (b.min.z + b.max.z) * 0.5f};
@@ -201,8 +214,8 @@ private:
         const float need = std::max(spanX, spanZ);
 
         Camera3D cam{};
-        cam.position = {0.0f, targetH * 0.55f, std::max(5.2f, need * 2.2f)};
-        cam.target = {0.0f, targetH * 0.48f, 0.0f};
+        cam.position = {0.0f, targetH * 0.56f, std::max(5.6f, need * 2.2f)};
+        cam.target = {0.0f, targetH * 0.52f, 0.0f};
         cam.up = {0.0f, 1.0f, 0.0f};
         cam.fovy = live ? 32.0f : 30.0f;
         cam.projection = CAMERA_PERSPECTIVE;
@@ -213,7 +226,10 @@ private:
 
         BeginMode3D(cam);
         oz::MeshTransform mt;
-        mt.position = {-c.x * s, -b.min.y * s, -c.z * s};
+        // Turn about the body's own centre line, not the model origin (the
+        // arcanist sits well behind its origin and would swing in a circle).
+        const float cy = std::cos(yaw * DEG2RAD), sy = std::sin(yaw * DEG2RAD);
+        mt.position = {-(c.x * cy + c.z * sy) * s, -b.min.y * s, -(c.z * cy - c.x * sy) * s};
         mt.scale = {s, s, s};
         // FBX2glTF bakes a Z-up -> Y-up rotation; the engine's yaw 0 faces +Z,
         // so 180 faces the camera. Same correction PlayerModel applies.
@@ -223,6 +239,9 @@ private:
             skel->ApplyPose(clip, GetTime());
         }
         mesh->Draw(mt, m_shader);
+        if (live)
+            oz::gear::DrawWornGear(def.id, m_gear, {mt.position.x, 0.0f, mt.position.z}, yaw,
+                                   localH * s, 1.0f, m_shader);
         EndMode3D();
 
         // Nameplate shadow at the feet, drawn in 2D over the render.

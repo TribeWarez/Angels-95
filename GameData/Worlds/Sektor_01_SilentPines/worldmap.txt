@@ -1,0 +1,22 @@
+# World map window (M) for Sektor_01_SilentPines - see Source/UI/MapWindow.hpp.
+# Source art: gfx/World/Silent Pines.jpeg (2688 x 1512).
+image GameData/Tex/UI/Maps/SilentPines_Region.png
+title Silent Pines
+# point <OZONE x> <OZONE y> <pixel u> <pixel v>: landmarks matched to their painted position.
+# The painting enlarges the gorge, so the map is a smooth warp through these points; add points to correct it.
+point   -740    351    565    347   # Choir Hall door
+point   -430    290    962    396   # North Ridge
+point   -500     20    870    763   # crossroads
+point   -118      0   1297    778   # West Gate
+point   -840    -60    426    870   # Far West Watch
+point   -600   -280    740   1168   # Stonefall
+point    105    250   1709    452   # North Bank (cave trench)
+point     34    236   1577    472   # north bridge / ford
+point      2   -275   1556   1135   # South Ford
+point    420   -160   2005   1008   # East Bluffs
+point     77     40   1670    790   # shrine exit portal
+point    113     -2   1680    890   # The Scar
+point    -95      0   1425    835   # Ranger Outpost
+point   -790   -320    450   1085   # Pandora Grove
+point     17     75   1545    620   # river north mouth
+point     17    -75   1540    950   # river south mouth

@@ -1,0 +1,11 @@
+entity "catalog_blacksmith" : catalog {
+    // Ironbound is the first armour tier; its def names are the item names.
+    title = "Bram's Forge"
+    stats {
+        sell_rate = 0.3
+        item1 = "Ironbound_Helmet price=600 stock=2 restock=600"
+        item2 = "Ironbound_Cuirass price=1100 stock=2 restock=600 level=2"
+        item3 = "Ironbound_Gauntlets price=500 stock=2 restock=600"
+        item4 = "Ironbound_Boots price=500 stock=2 restock=600"
+    }
+}

@@ -1,0 +1,17 @@
+entity "npc_flightmaster" : character extends "NpcBase" {
+    title = "Corvin"
+    description = "Flight and Portal Master"
+    stats {
+        role = transport
+        world = Sektor_01_SilentPines
+        pos = (-84.0, -8.0, 18.0)
+        yaw = 90
+        dialogue = d_flight_root
+        greeting = "Where to?"
+        routes = "route_dock,route_watchtower,route_shadowfen,route_valendor"
+        patrol1 = (-84.0, -8.0, 18.0)
+        patrol2 = (-84.0, -2.0, 18.0)
+        patrol_wait = 7
+        tint = (150, 220, 255)
+    }
+}

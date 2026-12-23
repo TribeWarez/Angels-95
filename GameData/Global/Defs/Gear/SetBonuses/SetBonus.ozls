@@ -1,0 +1,9 @@
+// One set threshold: with `pieces` items of `tier` worn, add the bonus_* stats
+// and/or switch on `effect` (bastion, breacher, overcharge).
+entity "SetBonus" : gearset {
+    abstract = true
+    stats {
+        tier = 0
+        pieces = 0
+    }
+}

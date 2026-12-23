@@ -142,7 +142,7 @@ Working recipes:
 
 - **A light source** (portal, lava, gate): a *coloured* texture, `UNLIT`, and no
   glow at all. This is what `Dust_Ravine` does with its lava and acid pools:
-  `texPath=GameData/Tex/Global/EFX/liquid_lava.png flags=788480 panV=0.18`.
+  `texPath=GameData/Global/EFX/liquid_lava.png flags=788480 panV=0.18`.
 - **An accent** (window strip, grid inlay, shard): `flags=16384` on a dark texture
   with `surfGlowScale` <= 0.2. Above that, the doubling saturates.
 

@@ -1,0 +1,33 @@
+entity "Fit_Dissociate" : gearfit extends "GearFit" {
+    stats {
+        character = "dissociate"
+        head_at = (0, 0.668, 0.005)
+        head_size = (0.15, 0.13, 0.15)
+        chest_at = (0, 0.515, 0.005)
+        chest_size = (0.175, 0.17, 0.14)
+        belt_at = (0, 0.42, 0.005)
+        belt_size = (0.17, 0.045, 0.145)
+        amulet_at = (0, 0.548, 0.105)
+        amulet_size = (0.08, 0.105, 0.05)
+        ring_at = (-0.262, 0.522, 0.03)
+        ring_size = (0.026, 0.026, 0.026)
+        foot_r_at = (-0.048, 0.045, 0.124)
+        foot_r_size = (0.065, 0.08, 0.11)
+        foot_l_at = (0.048, 0.045, 0.124)
+        foot_l_size = (0.065, 0.08, 0.11)
+        leg_r_at = (-0.038, 0.299, 0.007)
+        leg_r_size = (0.086, 0.202, 0.086)
+        leg_l_at = (0.038, 0.299, 0.007)
+        leg_l_size = (0.086, 0.202, 0.086)
+        arm_r_at = (-0.215, 0.52, 0.02)
+        arm_r_size = (0.065, 0.1, 0.075)
+        arm_r_tilt = -76
+        arm_l_at = (0.085, 0.525, 0.105)
+        arm_l_size = (0.065, 0.095, 0.075)
+        arm_l_tilt = -55
+        foot_bare_r_at = (-0.042, 0.097, 0.012)
+        foot_bare_r_size = (0.057, 0.163, 0.122)
+        foot_bare_l_at = (0.042, 0.097, 0.012)
+        foot_bare_l_size = (0.057, 0.163, 0.122)
+    }
+}

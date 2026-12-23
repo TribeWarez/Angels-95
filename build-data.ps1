@@ -108,7 +108,7 @@ if (Test-Path $musicDir) {
 
 # --- Weapons (one package per weapon, so a weapon's def, model, textures and
 #     source art stay together and its def-relative stats keep resolving) ---
-$gunDir = "$GAMEDATA\Tex\Global\Gun"
+$gunDir = "$GAMEDATA\Global\Gun"
 if (Test-Path $gunDir) {
     Get-ChildItem $gunDir -Directory | ForEach-Object {
         $name = $_.Name
@@ -123,25 +123,40 @@ if (Test-Path $gunDir) {
 
 # --- Gear / objects (defs at the root next to the meshes and the plant folder;
 #     the registry reads packaged defs, so the whole folder is one package) ---
-$objDir = "$GAMEDATA\Tex\Global\Models"
+$objDir = "$GAMEDATA\Global\Models"
 if (Test-Path $objDir) {
     Run-OzPack "OZPK" $objDir "$OUT\models.ozpak"
 }
 
+# --- Data defs (base defs, set bonuses, gear rules and fit, equipment slots, HUD)
+#     and the tiered gear (defs, worn and pickup meshes, textures). ---
+foreach ($pair in @(@("Global\Defs", "defs"), @("Global\Gear", "gear"))) {
+    $dir = "$GAMEDATA\$($pair[0])"
+    if (Test-Path $dir) {
+        Run-OzPack "OZPK" $dir "$OUT\$($pair[1]).ozpak"
+    }
+}
+
+# --- NPCs, dialogue, quests, shops, loot, routes, safe hubs ---
+$npcDir = "$GAMEDATA\Global\Npc"
+if (Test-Path $npcDir) {
+    Run-OzPack "OZPK" $npcDir "$OUT\npc.ozpak"
+}
+
 # --- Items (item icons + MedMeshes) ---
-$itemsDir = "$GAMEDATA\Tex\Global\Items"
+$itemsDir = "$GAMEDATA\Global\Items"
 if (Test-Path $itemsDir) {
     Run-OzPack "OZTX" $itemsDir "$OUT_TEX\items.oztex"
 }
 
 # --- Skybox library (*.png panoramas used by levelinfo skybox paths) ---
-$skyDir = "$GAMEDATA\Tex\Global\Sky"
+$skyDir = "$GAMEDATA\Global\Sky"
 if (Test-Path $skyDir) {
     Run-OzPack "OZTX" $skyDir "$OUT_TEX\sky.oztex"
 }
 
 # --- Portal/effect textures ---
-$efxDir = "$GAMEDATA\Tex\Global\EFX"
+$efxDir = "$GAMEDATA\Global\EFX"
 if (Test-Path $efxDir) {
     Run-OzPack "OZTX" $efxDir "$OUT_TEX\efx.oztex"
 }
@@ -150,13 +165,13 @@ if (Test-Path $efxDir) {
 # These used to be packaged by neither script, so every packaged build shipped
 # spell defs whose icons did not exist. worldcheck --asset-refs could not see it
 # because the loose files are present in a checkout.
-$skillIconsDir = "$GAMEDATA\Tex\Global\Skills"
+$skillIconsDir = "$GAMEDATA\Global\Skills"
 if (Test-Path $skillIconsDir) {
     Run-OzPack "OZTX" $skillIconsDir "$OUT_TEX\skill_icons.oztex"
 }
 
-# --- Gore: blood splat decals (Tex/Global/Gibs/*.jpg) ---
-$gibsDir = "$GAMEDATA\Tex\Global\Gibs"
+# --- Gore: blood splat decals (Global/Gibs/*.jpg) ---
+$gibsDir = "$GAMEDATA\Global\Gibs"
 if (Test-Path $gibsDir) {
     Run-OzPack "OZTX" $gibsDir "$OUT_TEX\gibs.oztex"
 }

@@ -1,0 +1,13 @@
+# Heading-up radar, top right. range = world units from centre to rim of the face;
+# face = the part of the art inside its bezel.
+entity "Hud_Minimap" : hudelement extends "HudElement" {
+    stats {
+        visible = 1
+        art = "ui_minimap"
+        face = 0.875
+        radius = 86
+        range = 80
+        margin_right = 18
+        margin_top = 18
+    }
+}

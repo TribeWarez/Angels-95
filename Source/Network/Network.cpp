@@ -94,6 +94,9 @@ const char* message_type_string(MessageType type) {
         case MessageType::REQUEST_WORLD:    return "REQUEST_WORLD";
         case MessageType::WORLD_CHANGE:     return "WORLD_CHANGE";
         case MessageType::PLAYER_PROFILE:   return "PLAYER_PROFILE";
+        case MessageType::GEAR_STATE:       return "GEAR_STATE";
+        case MessageType::NPC_REQUEST:      return "NPC_REQUEST";
+        case MessageType::NPC_REPLY:        return "NPC_REPLY";
         case MessageType::PLAYER_STATE:     return "PLAYER_STATE";
         // These were missing, so OBJECTIVE_STATE (the co-op objective stream)
         // logged as UNKNOWN on every packet.

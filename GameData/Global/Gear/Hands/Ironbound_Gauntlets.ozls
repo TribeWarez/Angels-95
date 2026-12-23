@@ -1,0 +1,14 @@
+entity "Ironbound_Gauntlets" : armor extends "Gear_Ironbound" {
+    title = "Ironbound Gauntlets"
+    mesh = "GameData/Global/Gear/Ironbound_Gauntlets.obj"
+    texture = "GameData/Global/Gear/gear_t2.png"
+    icon = "GameData/Global/Gear/Ironbound_Gauntlets.png"
+    stats {
+        bonus_armor = 35
+        bonus_pierce = 5
+        bonus_attack_speed = 4
+        gear_id = 629
+        equip_slot = "accessory2"
+        respawn_time = 60.0
+    }
+}

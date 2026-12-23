@@ -153,6 +153,7 @@ public:
         Vector3 off{};       // camera-space translation (after mirror/bob/kick)
         Vector3 rotDeg{};    // rotation, degrees, after recoil/mirror/dip
         float fitScale = 1.0f;
+        Matrix extra{};      // slash / pump motion, applied after `local`
     };
     Frame ComputeFrame(const Camera3D& camera) const;
 
@@ -185,6 +186,9 @@ private:
 
     float m_recoil = 0.0f;       // 0..1 impulse
     float m_recoilMax = 1.0f;
+    float m_swingSeconds = 0.0f; // > 0: melee weapon, fire plays a slash
+    float m_swingT = -1.0f;      // seconds into the slash, -1 when idle
+    float m_pumpStroke = 0.0f;   // > 0: stroke multiplier for the "Forearm" bone
     float m_reloadT = 0.0f;      // reload motion timer (s)
     float m_reloadSeconds = 1.2f;
 

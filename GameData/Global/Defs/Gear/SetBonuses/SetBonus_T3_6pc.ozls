@@ -1,0 +1,11 @@
+entity "SetBonus_T3_6pc" : gearset extends "SetBonus" {
+    title = "Tactical Enforcer"
+    stats {
+        tier = 3
+        pieces = 6
+        effect = breacher
+        effect_value = 15
+        effect_seconds = 5
+        effect_title = "Breacher's Mark"
+    }
+}

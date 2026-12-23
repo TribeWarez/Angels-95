@@ -1,0 +1,14 @@
+entity "q_shadowsilk" : quest {
+    title = "Shadowsilk"
+    description = "The Herbalist needs glands for a fever remedy."
+    stats {
+        giver = npc_herbalist
+        level = 1
+        goal1 = "collect ShadowsilkGland 5"
+        goal1_text = "Shadowsilk Glands"
+        reward_xp = 150
+        reward_money = 650
+        reward_item1 = "ManaVial 2"
+        reward_rep = 60
+    }
+}

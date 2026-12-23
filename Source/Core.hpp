@@ -1,3 +1,4 @@
+#include "Pawn/SaveFormat.hpp"
 #include "Data.hpp"
 #include "Log.hpp"
 #include <chrono>
@@ -5,6 +6,7 @@
 #include "Client/JoinUri.hpp"
 #include "Network/NetworkSession.hpp"
 #include "PlayerProfile.hpp"
+#include "Game/Rpg/RpgClient.hpp"
 #include "Menu/CharacterRoster.hpp"
 #include "Renderer/OzAssetMapper.hpp"
 #include "Audio/SoundManager.hpp"
@@ -81,6 +83,7 @@ bool g_skipMenu = false;
 // UpdateEntities, consumed right after LoadWorld() repositions the player.
 bool g_portalTransitionPending = false;
 Vector3 g_portalSpawnPos = {0, 20, 0};
+bool g_portalUseWorldStart = false;   // arriving portal said spawn=start: keep LoadWorld's playerstart
 // One-shot: the server told us where to stand on join and the world was already
 // loaded (or a SCENE_UPDATE has a load queued, which would clobber an immediate
 // teleport). Applied after the scene block, once.
@@ -521,6 +524,13 @@ auto LoadWorld()
         // playtest passes --world <path>; assets then live beside the file).
         std::string worldLoad = g_world_to_load;
         bool directWorldPath = worldLoad.find(".ozone") != std::string::npos;
+        // A mission world entered during campaign / co-op play is now reached
+        // (unlocks its hub portals). Practice matches carry no active mission.
+        {
+            auto& gm = oz::game::GameManager::Instance();
+            if (!directWorldPath && !gm.ActiveMission().empty() && gm.FindMissionByWorld(worldLoad))
+                gm.MarkWorldReached(worldLoad);
+        }
         std::string assetPrefix;
         if (directWorldPath) {
             size_t slash = worldLoad.find_last_of("/\\");
@@ -954,6 +964,9 @@ void DrawLightFlares(Camera3D& camera)
     }
 
     BeginBlendMode(BLEND_ADDITIVE);
+    // Glows must not write depth: their transparent corners would hide the
+    // view-model and anything else drawn later.
+    rlDisableDepthMask();
     for (const auto& l : lights)
     {
         if (!l.active || (!l.flare && !l.corona)) continue;
@@ -966,7 +979,8 @@ void DrawLightFlares(Camera3D& camera)
             DrawBillboard(camera, g_lightGlowTex, l.position, base,
                           (Color){l.color.r, l.color.g, l.color.b, (unsigned char)(120 + l.intensity * 20)});
     }
-    EndBlendMode();
+    EndBlendMode();   // flushes the batched quads while depth writes are still off
+    rlEnableDepthMask();
 }
 
 // The LEVEL's fog, captured at startup.
@@ -1153,6 +1167,9 @@ void AngelTechInit()
             AngelTechData.PixelShader.id,
             AngelTechData.JitterShader.id, AngelTechData.Lights.id, AngelTechData.WindShader.id);
     OzoneLoader::Instance().SetLitFogShader(AngelTechData.Lights);
+    // Foliage draws with the wind program (Wind.vs + LitFog.fs): it samples the
+    // baked lightmap too, so the loader refreshes its uniforms every frame.
+    OzoneLoader::Instance().RegisterLightmapShader(AngelTechData.WindShader);
 
     // Initialize all lights to disabled
     for (int i = 0; i < MAX_LIGHTS; i++)
@@ -1273,6 +1290,7 @@ void PlaySplashScreen()
         UnloadTexture(splash);
 }
 
+#include "UI/AngelHud.hpp"
 #include "Menu/TitleMenu.hpp"
 
 // Move the borderless window with Alt+Left-drag.
@@ -1294,7 +1312,8 @@ inline void HandleBorderlessWindowDrag() {
     const Vector2 rel = GetMousePosition();
     const Vector2 global = { win.x + rel.x, win.y + rel.y };
 
-    if (alt && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+    // Not over a HUD element: Alt also frees the pointer to click those.
+    if (alt && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && !angelhud::PointerOverUi()) {
         dragging = true;
         lastGlobal = global;
     }
@@ -1423,6 +1442,7 @@ void ResetSessionState()
     LightningEntityManager::Instance().Init();
     // Backpack + coins are a plain global with no owner to reset them.
     gInventory = InventorySystem{};
+    oz::rpg::Client().NewSession();     // quests, reputation, buyback, shop stock
     // Campaign mission + objectives + world flags (a practice match is not the
     // previous campaign's next mission).
     oz::game::GameManager::Instance().ClearActiveMission();
@@ -1446,6 +1466,27 @@ void ResetSessionState()
     g_portalHasReturn = false;
     g_portalReturnWorld.clear();
     g_returnPortalId = -1;
+}
+
+// Hub portal gating (see ZonePortal::requiresWorld / mode). The reached set is read
+// from Campaign.sav once per process if no campaign save was loaded, so a hub
+// visited from a practice match or a co-op join still knows what is unlocked.
+static bool PortalUsable(const ZonePortal& p)
+{
+    if (p.mode == 1 && g_network_enabled) return false;
+    if (p.mode == 2 && !g_network_enabled) return false;
+    if (p.requiresWorld.empty()) return true;
+    auto& gm = oz::game::GameManager::Instance();
+    static bool s_reachedRead = false;
+    if (!s_reachedRead) {
+        s_reachedRead = true;
+        std::ifstream cf("GameData/Saves/Campaign.sav");
+        if (cf) {
+            std::string s((std::istreambuf_iterator<char>(cf)), std::istreambuf_iterator<char>());
+            gm.MergeReached(s);
+        }
+    }
+    return gm.IsWorldReached(p.requiresWorld);
 }
 
 // Defined below UpdateEntitiesSim's helpers; declared here because the mission
@@ -1639,6 +1680,23 @@ void UpdateEntitiesSim(float dt)
     else
     {
         ZonePortal* portal = ZoneManager::Instance().CheckPortalCollision(playerPos, g_playerMovement.PlayerBounds);
+        // Hub gating: a single-player ring portal is inert in a co-op session and
+        // the reverse; a `requires=` portal stays sealed until that world has been
+        // reached. A refused portal says why once, then latches for 2.5 s.
+        if (portal && !SetSceneFlag && !PortalUsable(*portal))
+        {
+            const std::string dest = portal->label.empty() ? portal->targetWorld : portal->label;
+            if (portal->mode == 1 && g_network_enabled)
+                AngelTechTextSystem.Write(TextFormat("%s: single-player ring - use the co-op ring", dest.c_str()));
+            else if (portal->mode == 2 && !g_network_enabled)
+                AngelTechTextSystem.Write(TextFormat("%s: co-op ring - host or join a co-op session", dest.c_str()));
+            else
+                AngelTechTextSystem.Write(TextFormat("%s is sealed - reach it in the campaign first", dest.c_str()));
+            OZ_INFO("Portal: '%s' refused (mode=%d, requires='%s', network=%d)", portal->targetWorld.c_str(),
+                    portal->mode, portal->requiresWorld.c_str(), (int)g_network_enabled);
+            g_portalCooldown = 2.5f;
+            portal = nullptr;
+        }
         if (portal && !SetSceneFlag)
         {
             OZ_INFO("Portal: entering level '%s'", portal->targetWorld.c_str());
@@ -1674,6 +1732,7 @@ void UpdateEntitiesSim(float dt)
             strncpy(g_world_to_load, portal->targetWorld.c_str(), sizeof(g_world_to_load) - 1);
             g_world_to_load[sizeof(g_world_to_load) - 1] = '\0';
             g_portalSpawnPos = portal->targetSpawn;
+            g_portalUseWorldStart = portal->useWorldStart;
             g_portalTransitionPending = true;
             SetSceneFlag = true;      // LoadWorld runs at end of frame
             g_portalCooldown = 3.0f;  // latch so the trigger can't re-fire mid-transition
@@ -1774,6 +1833,8 @@ void UpdateEntitiesSim(float dt)
             // Shared with the server via oz::MitigateDamage so both ends agree.
             auto& lem = LightningEntityManager::Instance();
             float mitigated = oz::MitigateDamage(damage, lem.GetPlayerDefense());
+            if (lem.RollDodge()) mitigated = 0.0f;
+            else                 lem.OnPlayerDamaged();
             lem.SetPlayerHealth(std::max(0.0f, lem.GetPlayerHealth() - mitigated));
             g_damageCooldown = 1.0f;
             if (AngelTechData.DamageFlash <= 0.0f)
@@ -1954,6 +2015,13 @@ void SaveGame()
     Outfile.open("GameData/Saves/TF.sav");
     Outfile << TFlags;
 
+    // Quests and level. Offline only: in co-op the server keeps them.
+    if (!oz::rpg::Client().online) {
+        auto& em = LightningEntityManager::Instance();
+        oz::rpg::Client().Save("GameData/Saves/Quests.sav", em.GetPlayerLevel(), em.GetPlayerXP(),
+                               em.GetPlayerXPToNext());
+    }
+
     wstring Position = to_wstring(AngelTechData.MainCamera.position.x) + L':' +
                        to_wstring(AngelTechData.MainCamera.position.y) + L':' +
                        to_wstring(AngelTechData.MainCamera.position.z) + L':' +
@@ -2016,37 +2084,22 @@ void LoadSave()
         }
     }
 
-    // Load EntityManager hotbar+equipment state (after first ':')
-    size_t emSectionStart = TFlags.find(L':', 100);
-    size_t emSectionEnd = string::npos;
-    if (emSectionStart != string::npos && emSectionStart + 1 < TFlags.size()) {
-        // EntityManager state ends at the next ':' (which separates from backpack data)
-        emSectionEnd = TFlags.find(L':', emSectionStart + 1);
-        if (emSectionEnd != string::npos) {
-            std::string emState(TFlags.begin() + emSectionStart + 1, TFlags.begin() + emSectionEnd);
-            LightningEntityManager::Instance().DeserializeState(emState);
-        }
+    // Entity state (hotbar, equipment, skills, spells), backpack and coins.
+    const oz::SaveSections save = oz::SplitSave(TFlags);
+    if (!save.entityState.empty()) {
+        std::string emState(save.entityState.begin(), save.entityState.end());
+        LightningEntityManager::Instance().DeserializeState(emState);
     }
-
-    // Load backpack data (after EntityManager state section)
-    size_t bpStart = emSectionEnd;
-    if (bpStart != string::npos && bpStart + 1 < TFlags.size())
     {
-        wstring bpData = TFlags.substr(bpStart + 1);
-        size_t secondColon = bpData.find(L':');
-        wstring slotData = (secondColon != string::npos) ? bpData.substr(0, secondColon) : bpData;
         // Parse slot data: "id,qty;id,qty;..."
         size_t pos = 0;
         int slotIdx = 0;
-        while (pos < slotData.size() && slotIdx < BACKPACK_SLOTS)
-        {
-            size_t semi = slotData.find(L';', pos);
-            if (semi == string::npos)
-                break;
-            wstring pair = slotData.substr(pos, semi - pos);
+        while (pos < save.backpack.size() && slotIdx < BACKPACK_SLOTS) {
+            size_t semi = save.backpack.find(L';', pos);
+            if (semi == string::npos) break;
+            wstring pair = save.backpack.substr(pos, semi - pos);
             size_t comma = pair.find(L',');
-            if (comma != string::npos)
-            {
+            if (comma != string::npos) {
                 try {
                     int id = stoi(pair.substr(0, comma));
                     int qty = stoi(pair.substr(comma + 1));
@@ -2057,13 +2110,17 @@ void LoadSave()
             pos = semi + 1;
             slotIdx++;
         }
-        // Coins
-        if (secondColon != string::npos)
-        {
-            wstring coinStr = bpData.substr(secondColon + 1);
-            if (!coinStr.empty()) {
-                try { gInventory.coins = stoi(coinStr); } catch (...) { }
-            }
+        if (!save.coins.empty()) {
+            try { gInventory.coins = stoi(save.coins); } catch (...) { }
+        }
+    }
+    {
+        int level = 1, xp = 0, next = 100;
+        if (oz::rpg::Client().Load("GameData/Saves/Quests.sav", level, xp, next)) {
+            auto& em = LightningEntityManager::Instance();
+            em.SetPlayerLevel(level);
+            em.SetPlayerXP(xp);
+            em.SetPlayerXPToNext(next);
         }
     }
 
@@ -2155,11 +2212,12 @@ static void SweepProjectilesVsWorld(float dt)
             // A spell splashes its element colour on the wall; a bullet keeps the
             // warm spark. The decal is tinted the same way so a frost bolt does
             // not leave a bullet hole.
-            const Color impactCol = p.spell ? p.tint : Color{255, 180, 60, 255};
-            CombatFX::Instance().SpawnImpact(hitPos, bestNormal,
-                                             impactCol, p.spell ? 14 : 12,
-                                             p.spell ? 7.0f : 6.0f);
-            CombatFX::Instance().AddDecal(hitPos, bestNormal, 0.35f, impactCol);
+            if (p.spell) {
+                CombatFX::Instance().SpawnImpact(hitPos, bestNormal, p.tint, 14, 7.0f);
+                CombatFX::Instance().AddDecal(hitPos, bestNormal, 0.35f, p.tint);
+            } else {
+                CombatFX::Instance().SpawnBulletImpact(hitPos, bestNormal);
+            }
             if (p.spell)
                 CombatFX::Instance().ArmTransientLight(hitPos, p.tint, 0.18f, 6.0f);
             // Tell the other players. Only the SHOOTER can detect a wall hit (the
@@ -2503,6 +2561,16 @@ if (inSkyZone)
         g_playerMovement.velocityUp = 0.0f;
     }
 
+    // On a flight path the flight master flies; physics has no say.
+    if (oz::rpg::Client().taxi.active) {
+        Camera3D& cam = AngelTechData.MainCamera;
+        const Vector3 look = Vector3Subtract(cam.target, cam.position);
+        cam.position = oz::rpg::Client().taxi.Step(GetFrameTime());
+        cam.target = Vector3Add(cam.position, look);
+        g_playerMovement.velocityUp = 0.0f;
+        g_playerMovement.onGround = false;
+    }
+
     UpdatePlayer();
 
     // Collision debug overlay (/showcollisions)
@@ -2558,6 +2626,8 @@ if (inSkyZone)
         PawnSystem::Instance().DrawProjectiles(AngelTechData.MainCamera, AngelTechData.Lights);
         CombatFX::Instance().Draw3D(AngelTechData.MainCamera);
         DrawRemotePlayers3D(AngelTechData.Lights);
+        oz::rpg::Client().npcs.Draw(AngelTechData.Lights);
+        oz::rpg::Client().herbs.Draw(AngelTechData.MainCamera, oz::rpg::Client().picked, GetTime());
         DrawRemoteProjectiles(AngelTechData.MainCamera);
     }
 
@@ -2662,6 +2732,9 @@ if (inSkyZone)
             OZ_PROFILE_SCOPE("world.entities");
             PawnSystem::Instance().DrawEntities(AngelTechData.MainCamera, AngelTechData.Lights, AngelTechData.WindShader);
         }
+        if (oz::diag::PerfOn("fx"))
+            PawnSystem::Instance().DrawBulletTracers(AngelTechData.MainCamera.position);
+
         if (oz::diag::PerfOn("lights")) {
             OZ_PROFILE_SCOPE("world.lightFlares");
             DrawLightFlares(AngelTechData.MainCamera);
@@ -2968,7 +3041,9 @@ if (inSkyZone)
             // Arriving via portal: place player at the portal's target spawn,
             // preserving view direction.
             Vector3 oldPos = AngelTechData.MainCamera.position;
-            AngelTechData.MainCamera.position = g_portalSpawnPos;
+            if (!g_portalUseWorldStart)
+                AngelTechData.MainCamera.position = g_portalSpawnPos;
+            g_portalUseWorldStart = false;
             // Never arrive under the terrain: lift the camera to the OZONE
             // heightmap surface at this XZ when the raw spawn sits below grade.
             float groundY = OzoneLoader::Instance().HasHeightmap()

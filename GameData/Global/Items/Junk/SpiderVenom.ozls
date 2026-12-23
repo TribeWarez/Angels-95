@@ -1,0 +1,14 @@
+entity "SpiderVenom" : item extends "InventoryItem" {
+    title = "Spider Venom"
+    description = "A sealed sac of huntsman venom. Alchemists pay well."
+    icon = "GameData/Global/Items/Junk/SpiderVenom.png"
+    stats {
+        item_id = 803
+        item_category = material
+        max_stack = 20
+        item_icon = GameData/Global/Items/Junk/SpiderVenom.png
+        value = 12
+        sell_price = 95
+        preview_color = (0.3, 0.8, 0.3)
+    }
+}

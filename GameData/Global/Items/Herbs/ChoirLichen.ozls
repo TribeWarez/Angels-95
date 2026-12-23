@@ -1,0 +1,14 @@
+entity "ChoirLichen" : item extends "InventoryItem" {
+    title = "Choir Lichen"
+    description = "Pale mottled lichen from the shaded ruins of Choir Hall."
+    icon = "GameData/Global/Items/Herbs/ChoirLichen.png"
+    stats {
+        item_id = 832
+        item_category = material
+        max_stack = 20
+        item_icon = GameData/Global/Items/Herbs/ChoirLichen.png
+        value = 6
+        sell_price = 40
+        preview_color = (0.6, 0.7, 0.5)
+    }
+}

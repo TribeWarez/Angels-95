@@ -1,6 +1,7 @@
 #pragma once
 #include "LightningEntityDef.hpp"
 #include "../Pawn/EquipSlots.hpp"
+#include "../Pawn/GearTable.hpp"
 #include "../Renderer/SpellElement.hpp"
 #include "LightningScriptContext.hpp"
 #include "raylib.h"
@@ -112,6 +113,7 @@ static constexpr int HOTBAR_SIZE = 8;
     // sides have to answer this question the same way.
     bool HasHotbarDef(const std::string& defName) const;
     void SelectSlot(int slot);
+    void PressSlot(int slot);   // number key: pinned consumable, else select
     // Move `dir` slots from `from`, skipping empty ones and wrapping. If every
     // slot is empty the selection is left where it was.
     void SelectSlotSkippingEmpty(int from, int dir);
@@ -139,6 +141,18 @@ static constexpr int HOTBAR_SIZE = 8;
     bool AutoEquip(const EntityDef* def);
     // Summed `defense` of all equipped items (incoming-damage mitigation).
     float GetPlayerDefense() const;
+
+    // --- Tiered gear (Pawn/GearTable.hpp) ---
+    void WornGearIds(int (&out)[EQUIP_SLOT_COUNT]) const;  // gear_id per slot, 0 = none
+    oz::gear::Totals GearTotals() const;  // pieces, sets, vial buff, Bastion Stride
+    // A local hit on an NPC: applies crit and Overcharged Core.
+    int  RollPlayerHit(int damage, bool* shock = nullptr);
+    bool RollDodge() const;
+    void OnPlayerDamaged();               // starts Bastion Stride
+    void DrinkVial(int tier);
+    float VialSecondsLeft() const { return m_vialTimer; }
+    int ActiveVialTier() const { return m_vialTimer > 0.0f ? m_vialTier : 0; }
+    void UpdateGear(float dt);
 
     // Returns the texture/icon pointer from the cache by index. Models go
     // through GetModelByResourceIdx, which returns a typed pointer.
@@ -339,6 +353,8 @@ static constexpr int HOTBAR_SIZE = 8;
     void SetSpellInSlot(int slot, const std::string& defName);
     // Cooldown remaining for a bar slot, in seconds. 0 = ready.
     float GetSpellCooldown(int slot) const;
+    // The wind-up in progress, for the cast bar. False when nothing is charging.
+    bool CurrentCast(std::string& name, float& elapsed, float& duration) const;
     // Mana (or PE, per the def) a slot's spell would cost right now.
     float GetSpellCost(int slot) const;
     // Resolve a live EntityInstance for a bar slot, spawning the def on first
@@ -449,6 +465,11 @@ private:
 
     // Equipment slots — instance index, -1 = empty
     int m_equipment[EQUIP_SLOT_COUNT];
+    int   m_gearHits = 0;
+    int   m_vialTier = 0;
+    float m_vialTimer = 0.0f;
+    float m_bastionTimer = 0.0f;
+    float m_bastionCooldown = 0.0f;
 
     // Player entity index (set during Init)
     int m_playerEntityIndex = -1;

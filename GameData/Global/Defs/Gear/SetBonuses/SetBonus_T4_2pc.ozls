@@ -1,0 +1,9 @@
+entity "SetBonus_T4_2pc" : gearset extends "SetBonus" {
+    title = "Aether-Forged Sovereign"
+    stats {
+        tier = 4
+        pieces = 2
+        bonus_pierce = 12
+        bonus_xp = 10
+    }
+}

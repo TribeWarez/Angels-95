@@ -3,6 +3,7 @@
 
 #include "../Audio/SoundManager.hpp"
 #include "../Screenshot.hpp"
+#include "../UI/HudLayout.hpp"
 
 using namespace std;
 
@@ -73,7 +74,8 @@ class TextSystem{
 // Draw log window background (bottom-left). Screenshot mode captures
             // the clean frame only, so the message log is skipped there (it is
             // HUD, and it was leaking "Collected ..." lines into captures).
-            if (!g_shot.active && !logHistory.empty()) {
+            const bool oldLog = !angelhud::g_chatWidgetActive;
+            if (oldLog && !g_shot.active && !logHistory.empty()) {
                 int logH = min((int)logHistory.size(), MAX_LOG_LINES) * LOG_LINE_HEIGHT + 10;
                 int logY = GetScreenHeight() - LOG_Y_OFFSET - logH;
                 DrawRectangle(LOG_X - 5, logY - 5, LOG_WIDTH + 10, logH + 10,
@@ -84,7 +86,7 @@ class TextSystem{
 
             // Draw log entries (newest at bottom)
             int drawY = GetScreenHeight() - LOG_Y_OFFSET - LOG_LINE_HEIGHT;
-            for (int i = (int)logHistory.size() - 1; i >= 0 && i >= (int)logHistory.size() - MAX_LOG_LINES; i--) {
+            for (int i = (int)logHistory.size() - 1; oldLog && i >= 0 && i >= (int)logHistory.size() - MAX_LOG_LINES; i--) {
                 auto& e = logHistory[i];
                 DrawTextEx(BarFont, e.text.c_str(),
                            { (float)LOG_X + 5, (float)drawY },
@@ -193,6 +195,7 @@ class TextSystem{
         }
 
         void Write(string SayLines){
+            if (angelhud::g_logSink) angelhud::g_logSink(SayLines);
             Red = 0;
             Blue = 0;
             Green = 0;

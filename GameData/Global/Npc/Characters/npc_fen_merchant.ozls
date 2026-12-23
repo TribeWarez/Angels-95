@@ -1,0 +1,15 @@
+entity "npc_fen_merchant" : character extends "NpcBase" {
+    title = "Osk"
+    description = "Trader"
+    stats {
+        role = merchant
+        world = Moonlit_Hill
+        pos = (-136.0, 110.0, 6.0)
+        yaw = 150
+        dialogue = d_fenmerchant_root
+        greeting = "Have a look."
+        model = GameData/Global/Models/Npc/merchant.glb
+        catalog = catalog_fenwares
+        tint = (205, 225, 200)
+    }
+}

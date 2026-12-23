@@ -7,7 +7,7 @@ entity "Sefirah_3_Oasis333" : sector {
         numerology = 3
         theme = zeroth_desert
         role = open_world
-        skybox = GameData/Tex/Global/Sky/sky_noon.png
+        skybox = GameData/Global/Sky/sky_noon.png
         missions = Aethelgard_Ruins,AlShaddai_Metropolis,Chasm_ForgottenMemories
     }
 }

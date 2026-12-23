@@ -1,0 +1,9 @@
+entity "loot_brute_hide" : loot {
+    stats {
+        source = Brute
+        item = TatteredHide
+        chance = 35
+        min = 1
+        max = 1
+    }
+}

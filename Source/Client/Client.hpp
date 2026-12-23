@@ -1,6 +1,7 @@
 #ifndef OMEGA_CLIENT_HPP
 #define OMEGA_CLIENT_HPP
 
+#include "../Game/Rpg/RpgWireTypes.hpp"
 #include "../Network/Network.hpp"
 #include <string>
 #include <vector>
@@ -67,6 +68,7 @@ struct RemotePlayer {
     bool active = false;
     uint32_t color_packed = 0xFFFFFFFF; // RGBA
     std::string characterId;            // roster id from PLAYER_PROFILE ("" = default)
+    int gear[8] = {};                   // worn gear ids by equipment slot (GEAR_STATE)
     int ammo = 0;           // current ammo in the remote player's selected weapon
     int magazine = 0;       // its magazine size
     uint8_t stance = 0;     // net::PlayerStance (crouch/sprint) for rendering
@@ -148,6 +150,11 @@ public:
     // Send weapon fire action. The tail (`def` + projectile stats) is what makes
     // the shot reproducible on the server; pass an empty def to keep the legacy
     // packet shape (older peers/servers still work).
+    void send_gear(const int (&ids)[8], int vial_tier);
+    // Ask the server to do something with an NPC; the answer arrives in
+    // set_on_rpg, possibly in several parts.
+    void send_rpg(const oz::rpg::WireRequest& request);
+    void set_on_rpg(std::function<void(const oz::rpg::WireReply&)> cb) { m_on_rpg = std::move(cb); }
     void send_weapon_fire(float ox, float oy, float oz,
                           float dx, float dy, float dz,
                           int weapon_type, int power = 10,
@@ -437,6 +444,7 @@ private:
     double m_intermissionAt = 0.0;
 
     std::function<void(const std::string&)> m_on_scene_received;
+    std::function<void(const oz::rpg::WireReply&)> m_on_rpg;
     std::function<void(const std::string&)> m_on_chat_received;
     std::function<void(int item_id, int quantity)> m_on_item_collected;
     std::function<void(const char* weapon_def_name)> m_on_weapon_collected;

@@ -1,0 +1,14 @@
+entity "npc_citadel_portal" : character extends "NpcBase" {
+    title = "Magister Orin"
+    description = "Portal Master"
+    stats {
+        role = transport
+        world = Moonlit_Hill
+        pos = (-11.0, 21.0, 1.72)
+        yaw = 180
+        dialogue = d_citadelportal_root
+        greeting = "Safe travels."
+        routes = "route_oakhaven,route_shadowfen"
+        tint = (170, 180, 255)
+    }
+}

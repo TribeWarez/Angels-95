@@ -1,0 +1,10 @@
+entity "EnergyCrystalItem" : item extends "InventoryItem" {
+    abstract = true
+    stats {
+        sound = "energy"
+        item_category = energy_crystal
+        max_stack = 5
+        item_icon = GameData/Global/Items/EnergyCrystal.png
+        drop_def = EnergyCrystal
+    }
+}

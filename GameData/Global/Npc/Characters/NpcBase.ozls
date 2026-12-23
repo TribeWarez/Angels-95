@@ -1,0 +1,12 @@
+entity "NpcBase" : character {
+    // Extend this for a new NPC. pos is OZONE x, y, z (the numbers World.ozone uses).
+    abstract = true
+    stats {
+        model = GameData/Pawn/Player/Plague_Arcanist.glb
+        height = 3.0
+        talk_radius = 5
+        look_radius = 14
+        greet_radius = 9
+        role = talk
+    }
+}

@@ -1,0 +1,14 @@
+entity "SunTouchedGlory" : item extends "InventoryItem" {
+    title = "Sun-Touched Glory"
+    description = "Golden-amber blossom of open slopes."
+    icon = "GameData/Global/Items/Herbs/SunTouchedGlory.png"
+    stats {
+        item_id = 822
+        item_category = material
+        max_stack = 20
+        item_icon = GameData/Global/Items/Herbs/SunTouchedGlory.png
+        value = 5
+        sell_price = 34
+        preview_color = (0.95, 0.75, 0.35)
+    }
+}

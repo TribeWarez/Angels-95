@@ -1,0 +1,9 @@
+entity "hub_valendor" : hub {
+    // Monsters do not attack or enter here.
+    title = "Valendor Citadel"
+    stats {
+        world = Moonlit_Hill
+        pos = (-24.0, 26.0, 1.72)
+        radius = 36
+    }
+}

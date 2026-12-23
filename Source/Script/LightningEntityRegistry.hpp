@@ -40,6 +40,13 @@ public:
     // the EntityDef pointer it would otherwise cache stays valid.
     uint32_t Revision() const { return m_revision; }
 
+    // True when `def` is `base` or extends it, directly or indirectly.
+    bool IsA(const EntityDef& def, const std::string& base) const;
+
+    // Every non-abstract def extending `base` that is visible in the current
+    // world, one per name, sorted by name.
+    void FindDerived(const std::string& base, std::vector<const EntityDef*>& out) const;
+
     // Direct access
     const std::unordered_map<std::string, EntityDef>& GetAll() const { return m_defs; }
 
@@ -101,7 +108,10 @@ public:
 private:
     LightningEntityRegistry() = default;
     std::unordered_map<std::string, EntityDef> m_defs;
-    std::vector<EntityDef> m_allDefs;
+    std::vector<EntityDef> m_allDefs;   // merged with their bases
+    std::vector<EntityDef> m_rawDefs;   // exactly as authored, same order
+
+    void Resolve();                     // m_rawDefs -> m_allDefs
 
     // Re-derive m_defs[name] from m_allDefs after the backing files changed.
     // Returns true when a def for `name` remains visible to Find(). Shared by

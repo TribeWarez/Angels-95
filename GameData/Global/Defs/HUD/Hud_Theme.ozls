@@ -1,0 +1,32 @@
+# HUD and menu colours, and which art each slot/button/card uses (a UI piece name or a path).
+entity "Hud_Theme" : hudelement extends "HudElement" {
+    stats {
+        panel_bg = (7,11,23)
+        title_bar = (14,24,46)
+        border = (104,128,164)
+        border_dim = (62,78,108)
+        button = (22,32,54)
+        button_hover = (42,64,104)
+        button_active = (58,96,150)
+        track = (12,18,34)
+        text = (226,233,244)
+        text_dim = (146,162,188)
+        text_soft = (192,204,224)
+        edge = (170,196,232)
+        box_corner = 14
+        box_full_size = 80
+        slot_normal = "ui_slot_normal"
+        slot_hover = "ui_slot_hover"
+        slot_selected = "ui_slot_selected"
+        slot_equipped = "ui_slot_equipped"
+        button_default = "ui_button_default"
+        button_hover = "ui_button_hover"
+        button_disabled = "ui_button_disabled"
+        button_warning = "ui_button_warning"
+        text_box = "ui_text_box"
+        known_card = "ui_known_card"
+        equipped_card = "ui_equipped_card"
+        node_card = "ui_node_card"
+        equip_row = "ui_equip_row"
+    }
+}

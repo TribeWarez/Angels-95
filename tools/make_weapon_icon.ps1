@@ -15,7 +15,7 @@
 #
 # Usage (from the repo root):
 #   powershell -ExecutionPolicy Bypass -File tools/make_weapon_icon.ps1 `
-#       -Source "GameData/Tex/Global/Gun/SMG_01/Textures/SMG_01_silhouette.png"
+#       -Source "GameData/Global/Gun/SMG_01/Textures/SMG_01_silhouette.png"
 #
 # Without -Out the source file is overwritten (the icon is derived from it).
 # Re-runnable: tinting an already-tinted icon is idempotent only through -Force;

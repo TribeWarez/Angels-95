@@ -137,7 +137,7 @@ function Save-Wav([string]$path, [double]$seconds, [double]$freqStart, [double]$
 # ------------------------------------------------------------------- gear/items
 # One box mesh + two-tone texture + initial icon per object def. Dimensions are
 # a plausible silhouette per item type, nothing more.
-$models = Ensure 'GameData\Tex\Global\Models'
+$models = Ensure 'GameData\Global\Models'
 $gear = @(
     @{ n = 'Accessory1'; w = 0.30; h = 0.16; d = 0.22; label = 'A1'; base = 190, 160, 90;  accent = 235, 210, 140 },
     @{ n = 'Accessory2'; w = 0.26; h = 0.20; d = 0.18; label = 'A2'; base = 120, 150, 190; accent = 175, 205, 235 },
@@ -168,7 +168,7 @@ foreach ($g in $gear) {
 
 # ------------------------------------------------------------------ selenite icon
 # The weapon is shipped; only its hotbar icon was missing. A blade silhouette.
-$selDir = Ensure 'GameData\Tex\Global\Gun\selenite_blade'
+$selDir = Ensure 'GameData\Global\Gun\selenite_blade'
 $selIcon = Join-Path $selDir 'selenite_blade_icon.png'
 if (Test-Path $selIcon) { Write-Host "  (exists) $selIcon" } else {
 $bmp = New-Object System.Drawing.Bitmap(32, 32)
@@ -191,7 +191,7 @@ Write-Host '  selenite_blade_icon.png'
 # Same reason as selenite: the etheral_waver def shipped with no icon key and no
 # icon asset at all, so the hotbar/slotbar drew an empty cell for it. A spectral
 # blade silhouette with a glow halo.
-$ethDir = Ensure 'GameData\Tex\Global\Gun\etheral_waver'
+$ethDir = Ensure 'GameData\Global\Gun\etheral_waver'
 $ethIcon = Join-Path $ethDir 'etheral_waver_icon.png'
 if (Test-Path $ethIcon) { Write-Host "  (exists) $ethIcon" } else {
 $bmp = New-Object System.Drawing.Bitmap(32, 32)
@@ -219,7 +219,7 @@ Write-Host '  etheral_waver_icon.png'
 # Same shape of bug as etheral_waver: the automag def shipped no `icon` and the
 # folder carried no icon asset, so the hotbar/slotbar cell for it was blank. A
 # compact SMG silhouette (the def's mesh is a 2.7-unit submachine gun).
-$autoDir = Ensure 'GameData\Tex\Global\Gun\automag'
+$autoDir = Ensure 'GameData\Global\Gun\automag'
 $autoIcon = Join-Path $autoDir 'automag_icon.png'
 if (Test-Path $autoIcon) { Write-Host "  (exists) $autoIcon" } else {
 $bmp = New-Object System.Drawing.Bitmap(128, 64)
@@ -259,7 +259,7 @@ Write-Host '  automag_icon.png'
 }
 
 # ------------------------------------------------------------------- spell icons
-$skills = Ensure 'GameData\Tex\Global\Skills'
+$skills = Ensure 'GameData\Global\Skills'
 $spells = @(
     @{ n = 'arc_bolt';      label = 'A'; c = 120, 190, 255 },
     @{ n = 'frost_lance';   label = 'F'; c = 170, 240, 255 },
@@ -298,7 +298,7 @@ Write-Host '  pawn screams (4)'
 # read as liquid once SURF_TRANSLUCENT / SURF_GLOW and panU/panV animate them;
 # the engine has no water/lava/acid texture of its own (shipped pools are
 # zone-only and invisible).
-$efxDir = Ensure 'GameData\Tex\Global\EFX'
+$efxDir = Ensure 'GameData\Global\EFX'
 function Save-Liquid([string]$name, [int]$size, [byte]$r0, [byte]$g0, [byte]$b0,
                      [byte]$r1, [byte]$g1, [byte]$b1, [double]$freq, [double]$wob) {
     $path = Join-Path $efxDir $name
@@ -329,7 +329,7 @@ Save-Liquid 'liquid_acid.png'  64 20 80 30    160 230 80   5.0 4.0
 # The mesh lines now point `tex=` at these; the model UVs are produced by the
 # FBX2glTF export, so a plain tiling needle texture is enough (the canopy is
 # real geometry, not crossed cards - no alpha cutout needed).
-$treeDir = Ensure 'GameData\Tex\Global\EFX'
+$treeDir = Ensure 'GameData\Global\EFX'
 $pine = Join-Path $treeDir 'tree_pine_needles.png'
 if (-not (Test-Path $pine)) {
     $size = 128

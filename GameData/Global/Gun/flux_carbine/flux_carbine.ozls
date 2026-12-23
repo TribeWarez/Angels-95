@@ -1,0 +1,37 @@
+entity "flux_carbine" : weapon {
+    mesh = "GameData/Global/Gun/automag/automag_lvl2_alt.obj"
+    texture = "GameData/Global/Gun/automag/automag_lvl1_texture.png"
+    icon = "flux_carbine_icon.png"
+    stats {
+        // 4.4-unit source mesh; see automag. 1.5 * 0.2 * 4.4 = 1.32 units.
+        mesh_scale = 0.2
+        damage = 18
+        fire_rate = 0.18
+        projectile_speed = 24.0
+        projectile_lifetime = 2.5
+        magazine = 24
+        reload_time = 1.6
+        spread = 2.0
+        // Sound stats: quote-free, space-free asset paths. The fastest-firing
+        // weapon, so pitched up a little to separate it from the rifle.
+        fire_sound = GameData/Audio/Sounds/Guns/flux_fire.wav
+        reload_sound = GameData/Audio/Sounds/Guns/flux_reload.wav
+        muzzle_size = 1.0
+        muzzle_sparks = 10
+        muzzle_smoke = 0.3
+        muzzle_shell = 0
+        muzzle_energy = 1
+        fire_volume = 0.85
+        // Same source orientation as automag (muzzle toward +Z), so it needs the
+        // same 180 deg yaw. Authored explicitly so it does not inherit another
+        // weapon's transform.
+        viewmodel_offset = (0.50, -0.23, 0.72)
+        viewmodel_rot = (0, 188, 0)
+        viewmodel_scale = 0.76
+    }
+    actions {
+        on_reload {
+            say "Flux carbine vents — reloading."
+        }
+    }
+}

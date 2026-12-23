@@ -198,6 +198,13 @@ Tags matching `b*` trigger a GitHub Release. The release contains:
   - `OzPack-<tag>-{linux-x86_64,windows-x86_64.exe}` — asset packer
   - `Angels95-<tag>-{linux-x86_64,windows-x86_64.exe}` — client (Windows copy needs the zip's DLLs)
   - `AngelEd-<tag>-windows-x86_64.exe` — editor (**Windows only**, Win32 native panels)
+  - `Angels95Patcher-<tag>-{linux-x86_64,windows-x86_64.exe}` — launcher / updater (see [Launcher](Launcher))
+  - `Angels95-Setup-<tag>.exe` and `System-<tag>-linux-x86_64.tar.gz` — self-contained installer and Linux bundle
+  - `angels95-vscode-<version>.vsix` — VS Code extension (b161+, see [VS Code extension](VSCode-Extension))
+
+The release body is `releases/<tag>.md` followed by `.github/release-downloads.md`; the launcher shows it as the
+patch notes. When a release changes the launcher, push the `AngelPatcher/` submodule commit to
+`TribeWarez/angels95-patcher` **before** `master` and the tag, or the tag build cannot check it out.
 
 `AngelMaster`/`OzPack` are self-contained; `Angels95`/`AngelEd` need the `System-<tag>.zip` contents (raylib/GLFW DLLs + `System/Data` packages). `AngelServ` is self-contained but reads loose world files, so point `--dir` at a `GameData/` checkout.
 

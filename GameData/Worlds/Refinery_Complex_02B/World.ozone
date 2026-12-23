@@ -53,7 +53,7 @@ add box -25.5 -24 -1 1 2 16 0 3
 add box -10.5 -24 -1 1 2 16 0 3
 add box -18 -31.5 -1 16 2 1 0 3
 add box -18 -16.5 -1 16 2 1 0 3
-add box -18 -24 -0.045 14 0.09 14 0 4 flags=268698752 texPath=GameData/Tex/Global/EFX/liquid_acid.png texScaleU=5 texScaleV=5 panU=0.02 panV=0.03 surfAlpha=0.82 surfGlow=(0.05,0.18,0.05) surfGlowScale=0.2
+add box -18 -24 -0.045 14 0.09 14 0 4 flags=268698752 texPath=GameData/Global/EFX/liquid_acid.png texScaleU=5 texScaleV=5 panU=0.02 panV=0.03 surfAlpha=0.82 surfGlow=(0.05,0.18,0.05) surfGlowScale=0.2
 # Kerbed rim and the feed pipe that keeps it topped up.
 add box -26.4 -24 0.125 0.8 0.25 17.6 0 3
 add box -9.6 -24 0.125 0.8 0.25 17.6 0 3
@@ -96,7 +96,7 @@ add box 0 14 0.6 12 1.2 1 0 2
 add box 0 14 9.25 12 7.5 1 0 2
 # The firebox mouth: 0.3 thick, glowing, so it is a light source you can
 # read across the hall without a lamp placement fighting the geometry.
-add box 0 13.85 3.35 12 4.3 0.3 0 4 flags=788480 texPath=GameData/Tex/Global/EFX/liquid_lava.png texScaleU=2 texScaleV=1 panV=0.18
+add box 0 13.85 3.35 12 4.3 0.3 0 4 flags=788480 texPath=GameData/Global/EFX/liquid_lava.png texScaleU=2 texScaleV=1 panV=0.18
 # Stack behind the hall.
 add cyl 0 18 26 2.4 3.2 26 16 0 2
 #
@@ -205,7 +205,7 @@ add box 30 -40 0.945 2.82 1.89 1.92 0 flags=16
 # ============================================================================
 # Entities
 # ============================================================================
-levelinfo 0 8 5 0 10 50 0 GameData/Tex/Global/Sky/sky_evening.png GameData/Tex/Global/Sky/sky_evening.png
+levelinfo 0 8 5 0 10 50 0 GameData/Global/Sky/sky_evening.png GameData/Global/Sky/sky_evening.png
 Mesh.Static GameData/Environment/Props/Rock_Medium_A.glb -40 -26 0 70 scale=0.6 tex=GameData/Environment/Props/Rock_Diffuse.png
 Mesh.Static GameData/Environment/Props/Rock_Small_A.glb 30 -40 0 15 scale=0.7 tex=GameData/Environment/Props/Rock_Diffuse.png
 Mesh.Static GameData/Environment/Props/Bush_Dry_B.glb 20 -44 0 120 scale=1.0

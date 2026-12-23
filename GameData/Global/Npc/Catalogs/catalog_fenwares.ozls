@@ -1,0 +1,9 @@
+entity "catalog_fenwares" : catalog {
+    title = "Fen Wares"
+    stats {
+        sell_rate = 0.3
+        item1 = "HealthVial price=110 stock=8 restock=300"
+        item2 = "ManaVial price=100 stock=8 restock=300"
+        item3 = "EnergyCrystal price=350 stock=3 restock=600 level=2"
+    }
+}

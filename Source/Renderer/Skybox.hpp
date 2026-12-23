@@ -49,9 +49,16 @@
 // The cube must enclose the frustum or the player sees the void past its corner.
 // The face is 2000 wide, so a corner sits sqrt(2)*1000 from the centre and the
 // cube covers atan(1000/dist) either side of the view axis: at 700 that is 55
-// degrees, comfortably past the corner angle for the default 45-degree FOV, and
-// 700 is well inside RL_CULL_DISTANCE_FAR (4000). The editor's 1000 covered the
-// same frustum but drew the sky at a different apparent size than the game.
+// degrees, comfortably past the corner angle for the default 45-degree FOV.
+//
+// The CORNERS must also stay inside the far plane: a cube corner sits sqrt(3)*D
+// from the camera. A stock raylib build clips at RL_CULL_DISTANCE_FAR = 1000, so
+// at D = 700 the corners (1212) were clipped and a black triangle of clear colour
+// showed 35 degrees above the horizon at each upper corner of the box (seen over
+// Silent Pines). 560 puts the corner at 970 - inside 1000 on any raylib build -
+// and the sky looks identical: Sky.fs samples by view direction, not distance.
+// The editor's 1000 covered the same frustum but drew the sky at a different
+// apparent size than the game.
 //
 // CAP PROJECTION
 // --------------
@@ -102,7 +109,7 @@ struct SkyboxFog {
 constexpr float kSkyHorizonBlend = 0.10f;
 
 // Cubes are centred on the camera, so this also sets the sky's angular coverage.
-constexpr float kSkyboxDist = 700.0f;
+constexpr float kSkyboxDist = 560.0f;
 
 class Skybox {
 public:

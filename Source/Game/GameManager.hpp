@@ -13,6 +13,7 @@
 // ---------------------------------------------------------------------------
 
 #include "GameDef.hpp"
+#include <set>
 #include <string>
 #include <vector>
 
@@ -82,8 +83,23 @@ public:
     // v1 format: "campaign=1\nmission=<name>". A file with no campaign= line
     // is the legacy single-line format and still loads; an unknown version is
     // rejected (returns false) so a future layout is never misread.
+    // v1 also carries `reached=<world>,<world>,...` (an unknown key to older
+    // readers, so the version stays 1).
     std::string SerializeState() const;
     bool DeserializeState(const std::string& data);
+
+    // Worlds the player has reached in campaign / co-op play. Hub portals with
+    // `requires=<world>` stay sealed until that world is in this set. The first
+    // mission world is always reached. A save without reached= (older saves)
+    // back-fills every world of the mission chain up to the active mission.
+    // ClearActiveMission() does NOT clear it: a practice match or a co-op join
+    // still sees what the player unlocked.
+    void MarkWorldReached(const std::string& world);
+    bool IsWorldReached(const std::string& world) const;
+    const std::set<std::string>& ReachedWorlds() const { return m_reached; }
+    // Merge only the reached= line of a Campaign.sav text (no mission change).
+    void MergeReached(const std::string& data);
+    void ClearReached() { m_reached.clear(); }
 
 private:
     GameManager() = default;
@@ -94,6 +110,7 @@ private:
     std::vector<MissionDef> m_missions;
     std::vector<LocalObjective> m_activeObjectives;
     std::string m_activeMission;
+    std::set<std::string> m_reached;
     bool m_loaded = false;
 };
 

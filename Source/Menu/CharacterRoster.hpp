@@ -30,6 +30,7 @@
 #include "../IniConfig.hpp"
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -41,6 +42,7 @@ struct CharacterDef {
     std::string id;
     std::string name;
     std::string mesh;
+    std::string meshLegs;              // optional: drawn instead of `mesh` while leg armour is worn (no robe)
     std::string texture;
     std::string meshType = "static";   // "static" | "skeletal"
     std::string portrait;              // optional authored override
@@ -48,6 +50,10 @@ struct CharacterDef {
     std::string animIdle;              // optional, for skeletal characters
     std::string animChase;
     int accent = 0;                    // palette index 0..7
+    // Fraction of the model's bounds height taken by the BODY (feet to the top
+    // of the head). Characters are sized by their body, so a halo, raised wings
+    // or a spear above the head no longer shrinks the figure. 1 = whole model.
+    float bodyHeight = 1.0f;
 };
 
 class CharacterRoster {
@@ -165,6 +171,7 @@ private:
         c.id = id;
         c.name = Trim(cfg.Get(id.c_str(), "name", ""));
         c.mesh = Trim(cfg.Get(id.c_str(), "mesh", ""));
+        c.meshLegs = Trim(cfg.Get(id.c_str(), "mesh_legs", ""));
         c.texture = Trim(cfg.Get(id.c_str(), "texture", ""));
         c.meshType = Trim(cfg.Get(id.c_str(), "mesh_type", "static"));
         c.portrait = Trim(cfg.Get(id.c_str(), "portrait", ""));
@@ -172,6 +179,11 @@ private:
         c.animIdle = Trim(cfg.Get(id.c_str(), "anim_idle", ""));
         c.animChase = Trim(cfg.Get(id.c_str(), "anim_chase", ""));
         c.accent = std::clamp(cfg.GetInt(id.c_str(), "accent", 0), 0, 7);
+        {
+            const std::string bh = Trim(cfg.Get(id.c_str(), "body_height", ""));
+            const float f = bh.empty() ? 1.0f : std::strtof(bh.c_str(), nullptr);
+            c.bodyHeight = (f > 0.2f && f <= 1.0f) ? f : 1.0f;
+        }
 
         if (c.name.empty()) {
             m_warnings.push_back("roster: '" + id + "' has no name");

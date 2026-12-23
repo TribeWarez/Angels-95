@@ -872,9 +872,14 @@ static void test_skybox_has_one_implementation() {
     const std::string coreCode = StripLineComments(core);
     const std::string edCode   = StripLineComments(ed);
 
-    check(boxCode.find("constexpr float kSkyboxDist = 700.0f;") != std::string::npos,
-          "oz::Skybox owns the cube distance (700) - it is a frustum-coverage "
+    check(boxCode.find("constexpr float kSkyboxDist = 560.0f;") != std::string::npos,
+          "oz::Skybox owns the cube distance (560) - it is a frustum-coverage "
           "decision and both callers must use the same one");
+    // The cube's corners sit sqrt(3)*D from the camera and must stay inside the far
+    // plane of a stock raylib build (RL_CULL_DISTANCE_FAR = 1000): at 700 they were
+    // clipped and a black triangle of clear colour showed at each upper corner.
+    check(1.7320508f * 560.0f < 1000.0f,
+          "skybox corners (sqrt(3) * kSkyboxDist) lie inside the 1000-unit far plane");
 
     // Exactly one construction site, comments excluded. Two means somebody copied
     // the cube again.

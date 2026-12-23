@@ -312,6 +312,6 @@ PathNode deck_s -9 78 10 radius=2.5 next=deck_n
 PathNode deck_n 0 97 10 radius=2.5 next=deck_s
 PathNode tower_top 0 88 20 radius=3 next=tower_top_e
 PathNode tower_top_e 6 88 20 radius=2.5 next=tower_top
-levelinfo 0 8 5 0 10 50 0 GameData/Tex/Global/Sky/sky_evening.png GameData/Tex/Global/Sky/sky_evening.png
+levelinfo 0 8 5 0 10 50 0 GameData/Global/Sky/sky_evening.png GameData/Global/Sky/sky_evening.png
 
 # End of OZONE export

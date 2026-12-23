@@ -144,7 +144,14 @@ public:
         s_BillboardModel.materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = tex;
         Vector3 cp = camera.position;
         float yaw = atan2f(cp.x - position.x, cp.z - position.z) * RAD2DEG;
+        // Cut out the see-through texels. Without this the whole quad writes
+        // depth, and anything drawn behind it afterwards disappears in a
+        // rectangle. Reset afterwards: brushes share this shader.
+        const int cutoffLoc = GetShaderLocation(shader, "uAlphaCutoff");
+        const float cutoff = 0.25f, off = 0.0f;
+        if (cutoffLoc >= 0) SetShaderValue(shader, cutoffLoc, &cutoff, SHADER_UNIFORM_FLOAT);
         DrawModelEx(s_BillboardModel, position, {0, 1, 0}, yaw, {size, size, size}, tint);
+        if (cutoffLoc >= 0) SetShaderValue(shader, cutoffLoc, &off, SHADER_UNIFORM_FLOAT);
     }
 
     // Draw a billboard at position, optionally with a lit shader.

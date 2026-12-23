@@ -1,0 +1,10 @@
+# Window chrome of the inventory and other panels.
+entity "Hud_Panels" : hudelement extends "HudElement" {
+    stats {
+        art = "ui_window_blank"
+        slice_left = 41
+        slice_top = 59
+        slice_right = 41
+        slice_bottom = 50
+    }
+}

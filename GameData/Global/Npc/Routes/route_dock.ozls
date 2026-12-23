@@ -1,0 +1,11 @@
+entity "route_dock" : route {
+    title = "River Dock"
+    stats {
+        kind = flight
+        world = Sektor_01_SilentPines
+        pos = (28.0, 50.0, 1.0)
+        price = 50
+        speed = 40
+        altitude = 30
+    }
+}

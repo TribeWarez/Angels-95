@@ -674,7 +674,14 @@ def tex_bytes(fn):
             TEX_BYTES[fn] = f.read()
     return TEX_BYTES[fn]
 
-def write_glb(name, mb):
+SMOOTH_PREFIX = ()   # GLB name prefixes painted for smooth, mipmapped sampling (the Silent Pines '98 kit adds "spz_")
+
+SHARED_TEX_PREFIX = ()   # GLB name prefixes that reference shared texture files instead of embedding them
+
+GLOW = {}                # material name -> emissive scale: the engine adds the diffuse back as emission ("oz_glow")
+
+def write_glb(name, mb, weld=False):
+    shared = name.startswith(tuple(SHARED_TEX_PREFIX))
     bin_chunks = []; views = []; accs = []; prims = []; mats = []; images = []; textures = []
     img_index = {}; mat_index = {}
     off = 0
@@ -690,6 +697,9 @@ def write_glb(name, mb):
         pos = np.array(P, dtype=np.float32); nrm = np.array(N, dtype=np.float32); uv = np.array(U, dtype=np.float32)
         pos = pos[:, [0, 2, 1]]; nrm = nrm[:, [0, 2, 1]]                      # engine swap (x,y,z)->(x,z,y)
         idx = np.arange(n, dtype=np.uint32).reshape(-1, 3)[:, [0, 2, 1]].reshape(-1)  # flip winding
+        if weld:                                                              # one copy of each identical vertex
+            _, first, inv = np.unique(np.hstack([pos, nrm, uv]).round(4), axis=0, return_index=True, return_inverse=True)
+            pos, nrm, uv = pos[first], nrm[first], uv[first]; idx = inv.ravel()[idx]; n = len(first)
         itype, icomp = (np.uint16, 5123) if n < 65535 else (np.uint32, 5125)
         idx = idx.astype(itype)
         a_pos = len(accs); accs.append({"bufferView": add_view(pos.tobytes()), "componentType": 5126, "count": n, "type": "VEC3",
@@ -697,6 +707,21 @@ def write_glb(name, mb):
         a_nrm = len(accs); accs.append({"bufferView": add_view(nrm.tobytes()), "componentType": 5126, "count": n, "type": "VEC3"})
         a_uv = len(accs); accs.append({"bufferView": add_view(uv.tobytes()), "componentType": 5126, "count": n, "type": "VEC2"})
         a_idx = len(accs); accs.append({"bufferView": add_view(idx.tobytes()), "componentType": icomp, "count": int(idx.size), "type": "SCALAR"})
+        if matname not in mat_index and shared:
+            # shared texture: the material names a world-relative file; the engine loads each file once
+            # (Mesh.cpp SharedTexture) instead of every GLB embedding and uploading its own copy
+            tfile, col, amode, dbl = MATS[matname]
+            tex_dir = os.path.join(MODELDIR, "..", "oztex")
+            tp = os.path.join(tex_dir, tfile)
+            data = tex_bytes(tfile)
+            if not os.path.exists(tp) or os.path.getsize(tp) != len(data):
+                os.makedirs(tex_dir, exist_ok=True)
+                with open(tp, "wb") as f: f.write(data)
+            m = {"name": matname, "alphaMode": amode, "doubleSided": dbl, "extras": {"oz_tex": "oztex/" + tfile},
+                 "pbrMetallicRoughness": {"baseColorFactor": list(col), "metallicFactor": 0.0, "roughnessFactor": 1.0}}
+            if amode == "MASK": m["alphaCutoff"] = 0.5
+            if matname in GLOW: m["extras"]["oz_glow"] = GLOW[matname]
+            mat_index[matname] = len(mats); mats.append(m)
         if matname not in mat_index:
             tfile, col, amode, dbl = MATS[matname]
             if tfile not in img_index:
@@ -708,15 +733,21 @@ def write_glb(name, mb):
                  "pbrMetallicRoughness": {"baseColorTexture": {"index": img_index[tfile]},
                                           "baseColorFactor": list(col), "metallicFactor": 0.0, "roughnessFactor": 1.0}}
             if amode == "MASK": m["alphaCutoff"] = 0.5
+            if matname in GLOW: m["extras"] = {"oz_glow": GLOW[matname]}
             mat_index[matname] = len(mats); mats.append(m)
         prims.append({"attributes": {"POSITION": a_pos, "NORMAL": a_nrm, "TEXCOORD_0": a_uv}, "indices": a_idx,
                       "material": mat_index[matname], "mode": 4})
     blob = b"".join(bin_chunks)
+    smooth = name.startswith(tuple(SMOOTH_PREFIX))
     gltf = {"asset": {"version": "2.0", "generator": "gen_moonlit_hill.py"}, "scene": 0,
             "scenes": [{"name": "Scene", "nodes": [0]}], "nodes": [{"name": name, "mesh": 0}],
             "meshes": [{"name": name, "primitives": prims}], "materials": mats, "images": images, "textures": textures,
-            "samplers": [{"magFilter": 9728, "minFilter": 9728, "wrapS": 10497, "wrapT": 10497}],
+            "samplers": [{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497} if smooth else
+                         {"magFilter": 9728, "minFilter": 9728, "wrapS": 10497, "wrapT": 10497}],
             "accessors": accs, "bufferViews": views, "buffers": [{"byteLength": len(blob)}]}
+    if smooth: gltf["asset"]["extras"] = {"oz_filter": "trilinear"}     # engine: skip the prop point filter (Mesh.cpp)
+    if not images:                                                       # all-shared: no image/texture/sampler arrays
+        for k in ("images", "textures", "samplers"): gltf.pop(k, None)
     js = json.dumps(gltf, separators=(",", ":")).encode()
     js += b" " * ((-len(js)) % 4)
     total = 12 + 8 + len(js) + 8 + len(blob)
@@ -892,17 +923,17 @@ def build_grass_tuft(name, n=22, seed=77, spread=0.55):
     for _ in range(n):
         r = spread * math.sqrt(rng.rand()); a0 = rng.uniform(0, 6.283)
         bx, by = r * math.cos(a0), r * math.sin(a0)
-        _blade(mb, "blade", bx, by, rng.uniform(0.6, 1.5) * (1.15 - 0.4 * r / spread), rng.uniform(0.05, 0.1), a0 + rng.uniform(-0.8, 0.8), rng.uniform(0.15, 0.6))
+        _blade(mb, "blade", bx, by, rng.uniform(0.6, 1.5) * (1.15 - 0.4 * r / spread), rng.uniform(0.07, 0.14), a0 + rng.uniform(-0.8, 0.8), rng.uniform(0.15, 0.6))
     return mb
 
 def build_fern(name, seed=41):
     mb = MB(name); rng = np.random.RandomState(seed); nf = 11
     for f in range(nf):
         ang = 2 * math.pi * f / nf + rng.uniform(-0.25, 0.25); L = rng.uniform(1.2, 2.0); d = V(math.cos(ang), math.sin(ang), 0); pr = V(-math.sin(ang), math.cos(ang), 0)
-        up = rng.uniform(0.8, 1.2); K = 8
+        up = rng.uniform(0.8, 1.2); K = 5
         pts = [V(0, 0, 0.05) + d * (L * (k / K)) + V(0, 0, 1) * (up * (1.2 * (k / K) - 0.95 * (k / K) ** 2) + 0.15) for k in range(K + 1)]
         for k in range(1, K):
-            t = k / K; wl = 0.42 * L * (1 - 0.75 * t) * 0.9
+            t = k / K; wl = 0.42 * L * (1 - 0.75 * t) * 1.05
             for sg in (-1, 1):
                 tipp = pts[k] + pr * (sg * wl) + d * 0.18 + V(0, 0, -0.1 - 0.12 * t)
                 for flip in (0, 1):
@@ -1320,7 +1351,7 @@ def build_mound(name, radius=6.0, h=1.5, seed=3):          # clean replacement o
 # ----------------------------------------------------------------------------
 # TERRAIN (heightmap) - the same function places every prop on the ground
 # ----------------------------------------------------------------------------
-HM_N = 129; SIZE = 240.0; SIZEY = 24.0; CELL = SIZE / (HM_N - 1)
+HM_N = 193; SIZE = 400.0; SIZEY = 24.0; CELL = SIZE / (HM_N - 1)
 HC = (46.0, -16.0); PLATEAU = 12.6; SKIRT = 5.6
 START = (-12.0, 18.0)
 MAZE = (-20.0, 64.0); HOUSE = (22.0, 64.0); GY = (40.0, 92.0)
@@ -1329,12 +1360,12 @@ A0 = math.radians(105.0); U0 = (math.cos(A0), math.sin(A0))        # ramp leaves
 
 def base_h(x, y):
     und = 0.55 * np.sin(x * 0.045 + 1.3) * np.cos(y * 0.05) + 0.35 * np.sin(x * 0.11 + y * 0.07 + 0.5)
-    ridge_n = 7.0 * smoothstep(28, 88, -y) * (0.85 + 0.15 * np.sin(x * 0.09))
-    ridge_w = 5.0 * smoothstep(-40, -100, x)
-    rim = 11.0 * smoothstep(88, 116, np.maximum(np.abs(x), np.abs(y)))
+    ridge_n = 7.0 * smoothstep(28, 88, -y) * (0.85 + 0.15 * np.sin(x * 0.09)) * (1 - 0.7 * smoothstep(95, 150, -y))
+    ridge_w = 5.0 * smoothstep(-40, -100, x) * (1 - 0.7 * smoothstep(-105, -150, x))
+    rim = 11.0 * smoothstep(172, 198, np.maximum(np.abs(x), np.abs(y)))
     def bump(cx, cy, h, r): return h * np.exp(-(np.hypot(x - cx, y - cy) / r) ** 2)
     b = (1.4 + und + ridge_n + ridge_w + rim + bump(HILL_B[0], HILL_B[1], 7.0, 17.0)
-         + bump(HILL_C[0], HILL_C[1], 9.0, 19.0) - bump(GROVE[0], GROVE[1], 1.0, 11.0))
+         + bump(HILL_C[0], HILL_C[1], 9.0, 19.0) - bump(GROVE[0], GROVE[1], 1.0, 11.0) + EXT.relief(x, y))
     w = np.maximum(1 - smoothstep(24, 38, np.hypot(x - MAZE[0], y - MAZE[1])), 1 - smoothstep(14, 26, np.hypot(x - HOUSE[0], y - HOUSE[1])))
     w = np.maximum(w, 1 - smoothstep(15, 25, np.hypot(x - GY[0], y - GY[1])))
     return b * (1 - w) + 1.6 * w                                       # level site for the manor and labyrinth
@@ -1452,7 +1483,7 @@ def near_path(x, y, m):
     return float(np.min(np.hypot(a[:, 0] - x, a[:, 1] - y))) < m
 
 def in_clear(x, y, extra=0.0):
-    return any(math.hypot(x - cx, y - cy) < r + extra for cx, cy, r in CLEAR)
+    return EXT.in_site(x, y, extra + 6.0) or any(math.hypot(x - cx, y - cy) < r + extra for cx, cy, r in CLEAR)
 
 def put_tree(kind, x, y, sc=None, gap=3.4):
     if not tree_ok(x, y, gap): return False
@@ -1571,9 +1602,9 @@ def assemble_world():
     foot = (hx + U0[0] * 50.0, hy + U0[1] * 50.0)
     # --- sky / moon -----------------------------------------------------------
     moon_flags = 2048 | 1024 | 256 | (1 << 26) | (1 << 28)         # UNLIT|TWO_SIDED|ALPHABLEND|NO_FOG|NO_BSP_CUTS
-    for (px, size, tex) in ((172, 58, "moon_glow.png"), (170, 30, "moon_disc.png")):
+    for (px, size, tex) in ((236, 80, "moon_glow.png"), (234, 42, "moon_disc.png")):
         WORLD_LINES["brush"].append(
-            "add box %d -30 34 0.02 %d %d 0 texPath=%s/oztex/%s texScaleU=0.0625 texScaleV=0.0625 flags=%d" %
+            "add box %d -41 47 0.02 %d %d 0 texPath=%s/oztex/%s texScaleU=0.0625 texScaleV=0.0625 flags=%d" %
             (px, size, size, WREL, tex, moon_flags))
     WORLD_LINES["brush"].append("add box %.1f %.1f %.2f 3.2 0.9 3.2 0 texSlot=2 uvScaleU=0.3 uvScaleV=0.3" % (hx, hy, zhc + 0.1))
     WORLD_LINES["brush"].append("add box %.1f %.1f %.2f 1.6 0.5 1.6 0 texSlot=3 uvScaleU=0.2 uvScaleV=0.2" % (hx, hy, zhc + 0.8))
@@ -1597,8 +1628,10 @@ def assemble_world():
         WORLD_LINES["mesh"].append("Mesh.Static %s 0 0 0 0 scale=1" % mpath(nm)); INST.append((nm, 0, 0, 0, 0, 1.0))
     WORLD_LINES["mesh"].append("Mesh.Static %s 0 0 0 0 scale=1" % mpath("hill_path_ramp")); INST.append(("hill_path_ramp", 0, 0, 0, 0, 1.0))
     ramp = np.array([(hx + U0[0] * s_, hy + U0[1] * s_) for s_ in np.arange(14, 58, 1.5)]); SPLINES.append(ramp)
+    central_pads = ((20.0, 0.0, 60), (6.0, 64.0, 270), (33.0, 62.0, 260), (40.0, 77.0, 180))
     CLEAR.extend(EXT.CLEAR)
     CLEAR.extend([(GY[0], GY[1], 20.0), (MAZE[0], MAZE[1], 29.0), (HOUSE[0], HOUSE[1] - 4, 19.0), (START[0], START[1], 7.0), (GROVE[0], GROVE[1], 12.0), (HILL_B[0], HILL_B[1], 10.0), (HILL_C[0], HILL_C[1], 11.0)])
+    CLEAR.extend([(px, py, 5.0) for (px, py, _yw) in central_pads])
 
     # --- retaining wall ring around the main hill -----------------------------------------------
     for i in range(60):
@@ -1703,19 +1736,20 @@ def assemble_world():
             if t_ >= cn: break
     # 6) the wide forest: dense on the south ridge and west, sparse elsewhere
     count = 0; tries = 0
-    while count < 230 and tries < 40000:
+    while count < 560 and tries < 90000:
         tries += 1
-        x = rng.uniform(-112, 112); y = rng.uniform(-112, 112)
+        x = rng.uniform(-185, 185); y = rng.uniform(-185, 185)
         if math.hypot(x - hx, y - hy) < 27: continue
         if near_path(x, y, 5.0) or in_clear(x, y, 2.0): continue
         if math.hypot(x - START[0], y - START[1]) < 14: continue
-        dens = 0.08 + 0.85 * float(smoothstep(24, 62, -y)) + 0.55 * float(smoothstep(-30, -85, x)) + 0.25 * float(smoothstep(80, 105, abs(y))) + 0.2 * float(smoothstep(60, 100, x))
+        dens = 0.08 + 0.85 * float(smoothstep(24, 62, -y)) + 0.55 * float(smoothstep(-30, -85, x)) + 0.25 * float(smoothstep(80, 105, abs(y))) + 0.2 * float(smoothstep(60, 100, x)) + 0.35 * float(smoothstep(100, 170, max(abs(x), abs(y))))
         if rng.rand() > min(dens, 1.0): continue
         if put_tree(rng.choice(["fir_tall", "fir_mid", "fir_small"], p=[0.38, 0.42, 0.20]), x, y, gap=3.0): count += 1
 
     # --- meadow dressing --------------------------------------------------------------------------------------
-    for k in range(460):
-        x = rng.uniform(-100, 100); y = rng.uniform(-100, 100)
+    for k in range(900):
+        x = rng.uniform(-170, 170); y = rng.uniform(-170, 170)
+        if EXT.in_site(x, y, 2.0): continue
         d = math.hypot(x - hx, y - hy)
         if d < 16.5 or 17.5 < d < 21 or near_path(x, y, 2.0): continue
         r_ = rng.rand()
@@ -1730,7 +1764,7 @@ def assemble_world():
             if in_clear(x, y, 0.0): continue
             place("fern" if rng.rand() < 0.3 else "grass_clump", x, y, yaw=rng.uniform(0, 360), scale=rng.uniform(0.8, 1.3), wind=True, dz=-0.05)
     for k in range(160):                                                       # fern beds in the forest zones (south / west)
-        x = rng.uniform(-105, 80); y = rng.uniform(-105, -10)
+        x = rng.uniform(-170, 120); y = rng.uniform(-170, -10)
         if near_path(x, y, 2.0) or in_clear(x, y, 1.0): continue
         place("fern", x, y, yaw=rng.uniform(0, 360), scale=rng.uniform(0.8, 1.5), wind=True, dz=-0.05)
         place("grass_tuft", x + 1.1, y - 0.6, yaw=rng.uniform(0, 360), scale=rng.uniform(0.8, 1.3), wind=True, dz=-0.05)
@@ -1754,13 +1788,15 @@ def assemble_world():
     for (x, y, yw) in ((hx - 9, hy + 4, 300), (bx + 3.5, by + 2, 90), (gx - 6, gy + 5, 180), (cx_ - 6, cy_ - 4, 270), (hx + 28, hy + 30, 200)):
         E.append("playerstart %.1f %.1f %.2f %d" % (x, y, ground(x, y) + 0.6, yw))
     for nm_, x, y, dz_ in (("HealthVial", hx, hy, 0.5 + 0.9 + 0.8), ("ManaVial", sc_x + 2.0, sc_y - 2.5, 1.0), ("HealthVial", bx, by, 1.6),
-                           ("Ammo", gx, gy, 1.0), ("Medkit", cx_ - 3, cy_ + 3, 1.0), ("ManaVial", gx - 5, gy + 6, 1.0),
+                           ("Ammo", gx, gy, 1.0), ("Medkit", cx_ - 5, cy_ + 4, 1.0), ("ManaVial", gx - 5, gy + 6, 1.0),
                            ("Ammo", hx + 14, hy + 18, 1.0), ("Medkit", -20, 14, 1.0), ("Ammo", paths["path_loop"][len(paths["path_loop"]) // 2][0], paths["path_loop"][len(paths["path_loop"]) // 2][1], 1.0)):
         E.append("pickup %s %.1f %.1f %.2f 30" % (nm_, x, y, ground(x, y) + dz_))
     mxy = MAZE; hxy = HOUSE
     E.append("playerstart %.1f %.1f %.2f 180" % (hxy[0], hxy[1] - 14, ground(hxy[0], hxy[1] - 14) + 0.6))
+    for (px, py, yw) in central_pads:                                  # DM rebalance: extra contested-space pads
+        E.append("playerstart %.1f %.1f %.2f %d" % (px, py, ground(px, py) + 0.6, yw))
     E.append("pickup HealthVial %.1f %.1f %.2f 30" % (mxy[0], mxy[1], ground(*mxy) + 2.3))
-    E.append("pickup Ammo %.1f %.1f %.2f 30" % (mxy[0], mxy[1] + 2.0, ground(*mxy) + 1.0))
+    E.append("pickup Ammo %.1f %.1f %.2f 30" % (mxy[0] - 0.8, mxy[1], ground(*mxy) + 1.0))
     E.append("pickup Medkit %.1f %.1f %.2f 30" % (hxy[0] - 2.0, hxy[1] + 1.0, ground(*hxy) + 0.7 + 1.0))
     E.append("pickup ManaVial %.1f %.1f %.2f 30" % (hxy[0] + 3.0, hxy[1] + 2.0, ground(*hxy) + 0.7 + 1.0))
     L.append("light directional 150 -24 70 118 146 236 0.42")
@@ -1768,11 +1804,32 @@ def assemble_world():
     L.append("light point %.1f %.1f %.2f 150 160 255 0.45 22 effect=4" % (hx, hy, zhc + 6.0))
     L.append("light point %.1f %.1f %.2f 120 90 200 0.35 18 effect=4" % (hx + 3.5, hy + 5.0, zhc + 5.0))
     L.append("light point %.1f %.1f %.2f 130 150 255 0.4 18 effect=4" % (bx, by, ground(bx, by) + 5.0))
-    L.append("WindZone -120 -120 -5 120 120 40 0.5 0.2 0 0.35 0.12")
-    L.append("zone sky -125 -125 -10 125 125 80 1 name=moonlit_hill_sky gravity=18 jump=9 terminal=60 water_gravity=8 water_drag=0.95 swim_up=5 ladder_speed=6 fly_mult=1.5")
-    L.append("levelinfo 0 8 5 0 10 50 0 %s/oztex/sky_moonlit_clouds.png %s/oztex/sky_moonlit_clouds.png" % (WREL, WREL))
+    L.append("WindZone -205 -205 -5 205 205 50 0.5 0.2 0 0.35 0.12")
+    L.append("zone sky -210 -210 -10 210 210 90 1 name=moonlit_hill_sky gravity=18 jump=9 terminal=60 water_gravity=8 water_drag=0.95 swim_up=5 ladder_speed=6 fly_mult=1.5")
+    L.extend(ambience_zone_lines())
+    L.append("levelinfo 7 12 3 1 10 30 0 %s/oztex/sky_moonlit_clouds.png %s/oztex/sky_moonlit_clouds.png gametype=deathmatch" % (WREL, WREL))
     build_detail(rng, paths)
     cleanup_instances()
+
+AMB = "GameData/Audio/Ambience/Music_Atmo_%d.wav"
+
+def ambience_zone_lines():
+    """Per-area ambience: `zone sound` volumes layered under the world track (Music/Main.mp3). The smallest sound zone
+    the player stands in wins (SoundManager), so the map-wide outdoor bed is overridden inside the graveyard, the manor,
+    the labyrinth and the five temples. The Atmo loops are quiet (~-38 dBFS), hence volume > 1."""
+    out = []
+    def z(name, x0, y0, z0, x1, y1, z1, n, vol):
+        out.append("zone sound %.1f %.1f %.1f %.1f %.1f %.1f 1 name=%s ambience=%s volume=%.2f"
+                   % (x0, y0, z0, x1, y1, z1, name, AMB % n, vol))
+    z("moonlit_amb_outdoor", -205, -205, -10, 205, 205, 90, 1, 1.6)
+    gx, gy = GY; z("moonlit_amb_graveyard", gx - 16, gy - 16, -10, gx + 16, gy + 16, 40, 2, 1.8)
+    mx, my = MAZE; h = 9 * 4.5 / 2 + 1.0; z("moonlit_amb_labyrinth", mx - h, my - h, -10, mx + h, my + h, 30, 3, 1.4)
+    ox, oy = HOUSE; z("moonlit_amb_manor", ox - 6.6, oy - 4.6, -2, ox + 6.6, oy + 4.6, 10.5, 3, 1.0)
+    for site, n, vol in (("pool", 3, 1.5), ("dawn", 2, 1.7), ("obs", 3, 1.5), ("cloister", 2, 1.7), ("wings", 3, 1.5)):
+        cx, cy, k, hx, ylo, yhi, blend = EXT.SITES[site]
+        r = max(hx, -ylo, yhi) + 2.0      # rotation-safe square round the oriented site
+        z("moonlit_amb_" + site, cx - r, cy - r, -10, cx + r, cy + r, 60, n, vol)
+    return out
 
 def build_detail(rng, paths):
     """Graveyard + crypt, well, benches, signposts, farm props, crows, bushes, flower beds, glow-mushrooms, leaf litter,
@@ -1980,8 +2037,8 @@ def build_all_meshes():
     stats["iron_fence_4m"] = reg("iron_fence_4m", build_iron_fence("iron_fence_4m"))
     stats["iron_fence_post"] = reg("iron_fence_post", build_iron_post("iron_fence_post"))
     stats["wood_fence_4m"] = reg("wood_fence_4m", build_wood_fence("wood_fence_4m"))
-    stats["grass_tuft"] = reg("grass_tuft", build_grass_tuft("grass_tuft"))
-    stats["grass_clump"] = reg("grass_clump", build_grass_tuft("grass_clump", n=44, seed=91, spread=1.05))
+    stats["grass_tuft"] = reg("grass_tuft", build_grass_tuft("grass_tuft", n=13))
+    stats["grass_clump"] = reg("grass_clump", build_grass_tuft("grass_clump", n=25, seed=91, spread=1.05))
     stats["fern"] = reg("fern", build_fern("fern"))
     stats["windmill_far"] = reg("windmill_far", build_windmill("windmill_far"))
     stats["iron_scroll_fence_4m"] = reg("iron_scroll_fence_4m", build_scroll_fence("iron_scroll_fence_4m"))
@@ -2008,11 +2065,139 @@ def build_all_meshes():
     stats.update(EXT.register_meshes(_ME))
     return stats
 
+# ----------------------------------------------------------------------------
+# PERFORMANCE PASS - the engine draws every Mesh.Static on its own (one draw call per material, plus a wind upload),
+# so thousands of small plants cost far more CPU than their triangles.  Neighbouring plants are merged into one GLB per
+# grid cell.  Merged plants do not sway: the wind shader weighs height from the mesh bounds, which is wrong for a cell
+# that spans a slope.  `maxdist=` (engine) stops drawing small-plant cells that are far away; older builds ignore it.
+# ----------------------------------------------------------------------------
+BATCH = (  # prefix, meshes merged, cell size, max draw distance (0 = no limit)
+    ("batch_grass", ("grass_tuft", "grass_clump", "fern"), 96.0, 85.0),
+    ("batch_fir", ("fir_small", "fir_mid", "fir_tall"), 160.0, 0.0),
+    ("batch_stone", ("avenue_pillar", "stone_wall_arc_6deg", "stone_wall_straight_4m", "stone_wall_corner",
+                     "column_broken", "column_fallen", "arch_ruin", "standing_stone",
+                     "terrain_rock_outcrop_a", "terrain_rock_outcrop_b",
+                     "angel_statue_seraph", "angel_statue_dissociate", "angel_statue_sentinel"), 256.0, 0.0),
+    ("batch_clutter", ("iron_fence_4m", "iron_fence_post", "iron_scroll_fence_4m", "iron_scroll_post",
+                       "wood_fence_4m", "leaf_litter", "bush", "flowers", "mushrooms",
+                       "gravestone_a", "gravestone_b", "gravestone_c", "bench", "signpost",
+                       "barrel", "crate", "hay_bale", "lantern_post", "door_lantern", "crow",
+                       "ivy_patch", "fallen_log"), 144.0, 0.0),
+    ("batch_decor", ("crystal_cluster", "crystal_float", "brazier_ethereal", "halo_ring_h",
+                     "halo_ring_v", "armillary", "terrain_mound_6m"), 160.0, 0.0),
+)
+MAX_BATCH_VERTS = 60000          # raylib meshes index with 16 bits
+
+# Distance LOD for merged cells (optional; empty = off, every other world is unchanged).
+#   LOD_MESHES[name] = MB of the low-detail stand-in for prop `name`
+#   LOD_DROP         = props simply left out of the LOD cell (small detail)
+#   LOD_DIST[prefix] = switch distance from the cell's near edge (engine `loddist=`)
+LOD_MESHES = {}
+LOD_DROP = set()
+LOD_DIST = {}
+
+def batch_plants():
+    import glob
+    for old in glob.glob(os.path.join(MODELDIR, "batch_*.glb")): os.remove(old)
+    lines = list(WORLD_LINES["mesh"]); keep = []; cells = {}
+    for ln in lines:
+        t = ln.split(); name = os.path.splitext(os.path.basename(t[1]))[0]
+        rule = next((r for r in BATCH if name in r[1]), None)
+        if rule is None: keep.append(ln); continue
+        x, y, z, yaw = map(float, t[2:6]); scale = float(t[6].split("=")[1])
+        cells.setdefault((rule, int(math.floor(x / rule[2])), int(math.floor(y / rule[2]))), []).append((name, x, y, z, yaw, scale))
+    for (rule, i, j), items in sorted(cells.items()):
+        prefix, _names, size, maxd = rule
+        # Origin = mean of the cell's items, not the geometric cell centre:
+        # larger cells centred on a multiple of the size can land outside the
+        # sky-zone bounds and trip worldcheck's placement check even though the
+        # props themselves are inside. The mean is guaranteed within the items.
+        origin = np.array([float(np.mean([it[1] for it in items])),
+                           float(np.mean([it[2] for it in items])),
+                           float(np.mean([it[3] for it in items]))])
+        lod_on = LOD_DIST.get(prefix, 0.0) > 0.0
+        parts = []; lods = []; mb = MB(""); lb = MB(""); verts = 0
+        for name, x, y, z, yaw, scale in items:
+            src = MESHES[name]; n = sum(len(s[0]) for s in src.sub.values())
+            if verts + n > MAX_BATCH_VERTS: parts.append(mb); lods.append(lb); mb = MB(""); lb = MB(""); verts = 0
+            # the engine turns a prop about +Y after the Y/Z swap, which is a negative turn in authoring space
+            mb.merge(src, offset=np.array([x, y, z]) - origin, yaw=-yaw, scale=scale); verts += n
+            if lod_on and name not in LOD_DROP:
+                lb.merge(LOD_MESHES.get(name, src), offset=np.array([x, y, z]) - origin, yaw=-yaw, scale=scale)
+        parts.append(mb); lods.append(lb)
+        for k, part in enumerate(parts):
+            nm = "%s_%d_%d_%d" % (prefix, i, j, k)
+            write_glb(nm, part, weld=True)
+            lod = ""
+            if lod_on and lods[k].sub:
+                write_glb(nm + "_lod", lods[k], weld=True)
+                lod = " lod=%s loddist=%d" % (mpath(nm + "_lod"), LOD_DIST[prefix])
+            keep.append("Mesh.Static %s %.2f %.2f %.2f 0.0 scale=1.00%s%s" %
+                        (mpath(nm), origin[0], origin[1], origin[2], " maxdist=%d" % maxd if maxd else "", lod))
+    WORLD_LINES["mesh"][:] = keep
+    env = WORLD_LINES["env"]                                  # ground mist is big overlapping quads: half as many
+    for k, ln in enumerate(env):
+        t = ln.split()
+        if t[:2] == ["ParticleEmitter", "mist"]: t[8] = str(max(1, int(t[8]) // 2)); env[k] = " ".join(t)
+    print("batched: %d prop lines -> %d" % (len(lines), len(keep)))
+
+COLLIDER_CYL = {  # mesh: (base radius, height) in model units, scaled per instance
+    "dead_tree_big": (0.80, 4.0),
+    "standing_stone": (0.80, 4.3),
+    "scarecrow": (0.35, 6.2),
+    "windmill_far": (2.70, 10.0),
+    "well": (1.25, 3.9),
+    "barrel": (0.46, 1.0),
+    "avenue_pillar": (0.50, 4.3),
+    "column_broken": (0.65, 3.2),
+    "terrain_rock_outcrop_a": (1.70, 1.5),
+    "terrain_rock_outcrop_b": (1.70, 1.5),
+}
+COLLIDER_BOX = {  # mesh: (x size, y size, height) in model units; yaw -> conservative AABB
+    "mausoleum": (6.4, 5.2, 5.6),
+    "crate": (1.0, 1.0, 0.95),
+    "hay_bale": (2.2, 1.12, 1.12),
+    "fallen_log": (4.6, 1.0, 1.0),
+    "gravestone_a": (1.1, 0.45, 1.9),
+    "gravestone_b": (1.1, 0.45, 2.0),
+    "gravestone_c": (1.2, 0.6, 1.2),
+}
+
+def add_prop_colliders():
+    """Give the major cover props real collision without drawing anything:
+    `flags=16` (SURF_COLLISION_PROXY) is skipped by both the world pass and the
+    worldcheck perf estimate, while still feeding CSG collision. A placed
+    Mesh.Static has no collision of its own, so trees, rocks, monuments,
+    pillars, statues and supplies used to be see-through cover."""
+    n = 0
+    for mesh, x, y, z, yaw, scale in INST:
+        if mesh in COLLIDER_CYL:
+            r, h = COLLIDER_CYL[mesh]
+            r *= scale; h *= scale
+            WORLD_LINES["brush"].append(
+                "add cyl %.2f %.2f %.2f %.2f %.2f %.2f 8 0 flags=16" %
+                (x, y, z + h, r, r, h))
+            n += 1
+        elif mesh in COLLIDER_BOX:
+            sx, sy, h = COLLIDER_BOX[mesh]
+            sx *= scale; sy *= scale; h *= scale
+            a = math.radians(yaw)
+            ca, sa = abs(math.cos(a)), abs(math.sin(a))
+            ex = sx * ca + sy * sa
+            ey = sx * sa + sy * ca
+            WORLD_LINES["brush"].append(
+                "add box %.2f %.2f %.2f %.2f %.2f %.2f 0 flags=16" %
+                (x, y, z + h / 2.0, ex, h, ey))
+            n += 1
+    print("colliders: %d collision-only prop brushes" % n)
+
 if __name__ == "__main__":
     make_textures()
     make_heightmap()
     st = build_all_meshes()
     assemble_world()
+    add_prop_colliders()
+    batch_plants()
     write_world()
     print("textures: %d   meshes: %d   mesh instances: %d" % (len(TEX_BYTES), len(MESHES), len(INST)))
     for k, v in st.items(): print("  %-28s %6d tris" % (k, v))

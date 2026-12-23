@@ -151,13 +151,45 @@ float PlayerModel::NormalisedScale(const std::string& characterId, float targetH
     Entry& e = EnsureLoaded(characterId);
     if (!e.mesh || !e.mesh->Valid()) return 1.0f;
     const BoundingBox& b = e.mesh->Bounds();
-    const float h = b.max.y - b.min.y;
+    float h = b.max.y - b.min.y;
+    // Size by the body, not by the halo / wings / spear (roster body_height).
+    if (const angelsmenu::CharacterDef* c =
+            angelsmenu::CharacterRoster::Instance().Find(ResolveId(characterId)))
+        h *= c->bodyHeight;
     if (h <= 0.0001f) return 1.0f;
     return targetHeight / h;
 }
 
+PlayerModel::Entry* PlayerModel::LegsEntry(const std::string& characterId) {
+    const std::string id = ResolveId(characterId);
+    const angelsmenu::CharacterDef* c = angelsmenu::CharacterRoster::Instance().Find(id);
+    if (!c || c->meshLegs.empty() || c->meshType == "skeletal") return nullptr;
+    auto it = m_legs.find(id);
+    if (it == m_legs.end()) {
+        Entry e;
+        e.tried = true;
+        e.sourcePath = c->meshLegs;
+        e.mesh = MeshCache::Instance().GetStatic(c->meshLegs, c->texture, kBaseDir, true);
+        if (!e.mesh || !e.mesh->Valid()) {
+            OZ_WARN("PlayerModel[%s]: mesh_legs '%s' failed to load - keeping the robed model",
+                    id.c_str(), c->meshLegs.c_str());
+            e.mesh.reset();
+        }
+        it = m_legs.emplace(id, std::move(e)).first;
+    }
+    return it->second.mesh ? &it->second : nullptr;
+}
+
 void PlayerModel::DrawInstance(const std::string& characterId, const MeshTransform& t,
-                               Shader litShader, int animClip, float animTime) {
+                               Shader litShader, int animClip, float animTime, bool legsArmor) {
+    if (legsArmor) {
+        if (Entry* l = LegsEntry(characterId)) {
+            MeshTransform mt = t;
+            mt.yaw += kFacingOffsetDeg;
+            l->mesh->Draw(mt, litShader);
+            return;
+        }
+    }
     Entry& e = EnsureLoaded(characterId);
     if (!e.mesh || !e.mesh->Valid()) return;
     if (animClip >= 0 && e.skel && e.skel->ClipCount() > 0)
@@ -169,6 +201,7 @@ void PlayerModel::DrawInstance(const std::string& characterId, const MeshTransfo
 
 void PlayerModel::Invalidate() {
     m_entries.clear();
+    m_legs.clear();
     m_unknownReported.clear();
 }
 

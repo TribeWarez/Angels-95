@@ -6,6 +6,9 @@
 #include "raymath.h"
 #include <cstddef>
 #include <cstring>
+#include <cstdlib>
+#include <vector>
+#include <unordered_map>
 
 namespace oz {
 
@@ -27,8 +30,49 @@ Mesh::~Mesh() {
     Unload();
 }
 
+namespace {
+// Textures shared between GLBs (`"oz_tex"` in a material's extras): loaded ONCE
+// per path for the whole process and never owned by a single Mesh. A batched
+// world used to embed the same 256 px textures in every cell file, which cost
+// both disk (each file carried PNG copies) and VRAM (each file uploaded its own).
+std::unordered_map<std::string, Texture2D>& SharedTextureCache() {
+    static std::unordered_map<std::string, Texture2D> cache;
+    return cache;
+}
+bool IsSharedTexture(unsigned id) {
+    if (id == 0) return false;
+    for (const auto& kv : SharedTextureCache()) if (kv.second.id == id) return true;
+    return false;
+}
+Texture2D SharedTexture(const std::string& path, bool smooth) {
+    auto& cache = SharedTextureCache();
+    const std::string key = path + (smooth ? "#s" : "#p");
+    auto it = cache.find(key);
+    if (it != cache.end()) return it->second;
+    Texture2D t = LoadTextureWithFallback(path.c_str());
+    if (t.id > 0) {
+        if (smooth) { GenTextureMipmaps(&t); SetTextureFilter(t, TEXTURE_FILTER_TRILINEAR); }
+        else SetTextureFilter(t, TEXTURE_FILTER_POINT);
+        cache[key] = t;
+    }
+    return t;
+}
+} // namespace
+
 void Mesh::Unload() {
     if (m_model.meshCount > 0 || m_model.meshes != nullptr) {
+        // shared textures belong to the cache, not to this model: detach them so
+        // UnloadModel (which frees every material map) cannot delete them
+        for (int i = 0; i < m_model.materialCount; i++)
+            for (int k = 0; k < 12; k++)   // raylib allocates MAX_MATERIAL_MAPS (12) per material
+                if (m_model.materials && IsSharedTexture(m_model.materials[i].maps ? m_model.materials[i].maps[k].texture.id : 0))
+                    m_model.materials[i].maps[k].texture = Texture2D{0};
+        // an "oz_glow" slot reuses its diffuse as emission: detach the copy so
+        // UnloadModel frees that texture once
+        for (int i = 0; m_model.materials && i < m_model.materialCount; i++) {
+            Texture2D& em = m_model.materials[i].maps[MATERIAL_MAP_EMISSION].texture;
+            if (em.id > 0 && em.id == m_model.materials[i].maps[MATERIAL_MAP_DIFFUSE].texture.id) em = Texture2D{0};
+        }
         UnloadModel(m_model);
     }
     for (auto& tex : m_ownedTextures) {
@@ -40,6 +84,89 @@ void Mesh::Unload() {
     m_model = Model{0};
     m_valid = false;
 }
+
+namespace {
+// glTF material flags raylib's loader drops: per material, whether it is an
+// alpha-MASK cut-out (and its cutoff) and whether it is double-sided. Read from
+// the JSON chunk of a .glb (or a .gltf text file) with a small string-aware
+// scanner, so leaf and vine cards author as one-plane quads like the FBX path.
+struct GltfMatFlags { float cutoff = 0.0f; bool doubleSided = false; std::string tex; float glow = 0.0f; };
+struct GltfFileFlags {
+    std::vector<GltfMatFlags> mats;
+    // `"oz_filter":"trilinear"` in the file's extras: the asset was painted for
+    // smooth, mipmapped sampling (late-90s look) and opts out of the point
+    // filter every world prop otherwise gets. Files without it are unchanged.
+    bool smooth = false;
+};
+
+GltfFileFlags ReadGltfFlags(const std::string& path) {
+    GltfFileFlags res;
+    std::vector<GltfMatFlags>& out = res.mats;
+    int size = 0;
+    unsigned char* data = LoadFileData(path.c_str(), &size);
+    if (!data || size < 20) { if (data) UnloadFileData(data); return res; }
+    std::string json;
+    if (memcmp(data, "glTF", 4) == 0) {
+        uint32_t len = 0, type = 0;
+        memcpy(&len, data + 12, 4); memcpy(&type, data + 16, 4);
+        if (type == 0x4E4F534Au && 20u + len <= (uint32_t)size) json.assign((const char*)data + 20, len);
+    } else {
+        json.assign((const char*)data, (size_t)size);
+    }
+    UnloadFileData(data);
+    res.smooth = json.find("\"oz_filter\":\"trilinear\"") != std::string::npos;
+    const size_t key = json.find("\"materials\"");
+    if (key == std::string::npos) return res;
+    size_t i = json.find('[', key);
+    if (i == std::string::npos) return res;
+    int depth = 0; bool str = false; size_t objStart = 0;
+    for (++i; i < json.size(); ++i) {
+        const char c = json[i];
+        if (str) { if (c == '\\') ++i; else if (c == '"') str = false; continue; }
+        if (c == '"') { str = true; continue; }
+        if (c == '{' || c == '[') { if (depth++ == 0) objStart = i; continue; }
+        if (c == '}' || c == ']') {
+            if (depth == 0) break;               // end of the materials array
+            if (--depth == 0) {
+                const std::string o = json.substr(objStart, i - objStart + 1);
+                GltfMatFlags f;
+                // Only the material's own top-level keys matter; texture infos
+                // nested inside never carry these two names.
+                if (o.find("\"MASK\"") != std::string::npos) {
+                    f.cutoff = 0.5f;
+                    const size_t k = o.find("\"alphaCutoff\"");
+                    if (k != std::string::npos) {
+                        const size_t c2 = o.find(':', k);
+                        if (c2 != std::string::npos) f.cutoff = (float)atof(o.c_str() + c2 + 1);
+                    }
+                }
+                // shared texture: "extras":{"oz_tex":"oztex/name.png"} (world-relative)
+                const size_t tk = o.find("\"oz_tex\"");
+                if (tk != std::string::npos) {
+                    const size_t q1 = o.find('"', o.find(':', tk) + 1);
+                    const size_t q2 = (q1 == std::string::npos) ? q1 : o.find('"', q1 + 1);
+                    if (q2 != std::string::npos) f.tex = o.substr(q1 + 1, q2 - q1 - 1);
+                }
+                // self-lit: "extras":{"oz_glow":<scale>} adds the diffuse texture back
+                // as emission, so crystals / veils / ley lines stay bright at night and
+                // under a baked lightmap.
+                const size_t gk = o.find("\"oz_glow\"");
+                if (gk != std::string::npos) {
+                    const size_t c2 = o.find(':', gk);
+                    if (c2 != std::string::npos) f.glow = (float)atof(o.c_str() + c2 + 1);
+                }
+                const size_t d = o.find("\"doubleSided\"");
+                if (d != std::string::npos) {
+                    const size_t c2 = o.find(':', d);
+                    f.doubleSided = c2 != std::string::npos && o.compare(o.find_first_not_of(" \t\r\n", c2 + 1), 4, "true") == 0;
+                }
+                out.push_back(f);
+            }
+        }
+    }
+    return res;
+}
+} // namespace
 
 bool Mesh::Load(const std::string& meshPath, const std::string& texPath,
                 const std::string& baseDir, bool applyPointFilter) {
@@ -108,7 +235,36 @@ bool Mesh::Load(const std::string& meshPath, const std::string& texPath,
         }
     }
 
-    if (applyPointFilter) {
+    const bool isGltf = (ext == ".glb" || ext == ".gltf");
+    const GltfFileFlags gltfFlags = isGltf ? ReadGltfFlags(m_diskPath) : GltfFileFlags{};
+    // Shared textures: the GLB names a world-relative file per material instead of
+    // embedding it. Resolved against the world (baseDir), then next to the model's
+    // folder (…/Models/x.glb -> …/oztex/…) for tools that load a GLB on its own.
+    if (texResolved.empty() && isGltf) {
+        for (int i = 1; i < m_model.materialCount; i++) {
+            const int k = i - 1;
+            if (k >= (int)gltfFlags.mats.size() || gltfFlags.mats[(size_t)k].tex.empty()) continue;
+            const std::string& rel = gltfFlags.mats[(size_t)k].tex;
+            Texture2D t = SharedTexture(ResolveMeshAsset(baseDir, rel), gltfFlags.smooth || !applyPointFilter);
+            if (t.id == 0) {
+                std::string dir = meshResolved;
+                const size_t sl = dir.find_last_of("/\\");
+                dir = (sl == std::string::npos) ? std::string() : dir.substr(0, sl);
+                const size_t sl2 = dir.find_last_of("/\\");
+                if (sl2 != std::string::npos) t = SharedTexture(dir.substr(0, sl2 + 1) + rel, gltfFlags.smooth || !applyPointFilter);
+            }
+            if (t.id > 0) m_model.materials[i].maps[MATERIAL_MAP_DIFFUSE].texture = t;
+            else OZ_WARN("Mesh: shared texture '%s' for '%s' not found", rel.c_str(), meshResolved.c_str());
+        }
+    }
+    if (gltfFlags.smooth) {
+        for (int i = 0; i < m_model.materialCount; i++) {
+            Texture2D& tex = m_model.materials[i].maps[MATERIAL_MAP_DIFFUSE].texture;
+            if (tex.id <= 1 || IsSharedTexture(tex.id)) continue;   // 1 = raylib's default white texel
+            if (tex.mipmaps <= 1) GenTextureMipmaps(&tex);
+            SetTextureFilter(tex, TEXTURE_FILTER_TRILINEAR);
+        }
+    } else if (applyPointFilter) {
         for (auto& tex : m_ownedTextures)
             if (tex.id > 0) SetTextureFilter(tex, TEXTURE_FILTER_POINT);
         for (int i = 0; i < m_model.materialCount; i++) {
@@ -122,6 +278,36 @@ bool Mesh::Load(const std::string& meshPath, const std::string& texPath,
     for (int i = 0; i < m_model.materialCount; i++) {
         m_baseShaders[(size_t)i] = m_model.materials[i].shader;
         m_baseDiffuse[(size_t)i] = m_model.materials[i].maps[MATERIAL_MAP_DIFFUSE].texture;
+    }
+
+    // Cut-out / two-sided glTF materials (raylib drops alphaMode and
+    // doubleSided). raylib's slot 0 is its own default material and glTF
+    // material k is slot k+1. Only a model that declares one of them switches to
+    // the per-slot draw path, so every existing opaque GLB draws as before; a
+    // `tex=` override keeps the single-material path it was authored for.
+    if (texResolved.empty() && isGltf) {
+        const std::vector<GltfMatFlags>& flags = gltfFlags.mats;
+        bool any = false;
+        for (const auto& f : flags) any = any || f.cutoff > 0.0f || f.doubleSided || f.glow > 0.0f;
+        if (any) {
+            m_materialSlots.assign((size_t)m_model.materialCount, MeshMaterial{});
+            for (int i = 0; i < m_model.materialCount; i++) {
+                MeshMaterial& slot = m_materialSlots[(size_t)i];
+                slot.diffuse = m_model.materials[i].maps[MATERIAL_MAP_DIFFUSE].texture;
+                const int k = i - 1;
+                if (k >= 0 && k < (int)flags.size()) {
+                    slot.alphaCutoff = flags[(size_t)k].cutoff;
+                    slot.doubleSided = flags[(size_t)k].doubleSided || slot.alphaCutoff > 0.0f;
+                    if (flags[(size_t)k].glow > 0.0f && slot.diffuse.id > 0) {
+                        slot.emissive = slot.diffuse;          // not owned: the diffuse's owner frees it
+                        slot.emissiveScale = flags[(size_t)k].glow;
+                        // DrawMesh binds the material's map slots; the emission slot is
+                        // the one LitFog's emissiveMap reads (as on the FBX path).
+                        m_model.materials[i].maps[MATERIAL_MAP_EMISSION].texture = slot.diffuse;
+                    }
+                }
+            }
+        }
     }
 
     m_bounds = GetModelBoundingBox(m_model);
@@ -174,6 +360,12 @@ MaterialGateLocs& GatesFor(Shader shader) {
         g.normalMap      = GetShaderLocation(shader, "normalMap");
         g.emissiveMap    = GetShaderLocation(shader, "emissiveMap");
         g.alphaCutoff    = GetShaderLocation(shader, "uAlphaCutoff");
+        // DrawMesh binds material map i to texture unit i and points
+        // shader.locs[SHADER_LOC_MAP_DIFFUSE + i] at it; a sampler only set with
+        // SetShaderValueTexture is bound by the batch path, never by DrawMesh. So
+        // the emission map reaches `emissiveMap` only through this location (the
+        // locs array is shared by every copy of the program's Shader struct).
+        if (shader.locs && g.emissiveMap >= 0) shader.locs[SHADER_LOC_MAP_EMISSION] = g.emissiveMap;
     }
     return g;
 }

@@ -1,0 +1,15 @@
+entity "npc_storyteller" : character extends "NpcBase" {
+    title = "Old Ysolt"
+    description = "Storyteller"
+    stats {
+        role = talk
+        world = Sektor_01_SilentPines
+        pos = (-92.0, 12.4, 18.0)
+        yaw = 180
+        dialogue = d_storyteller_root
+        greeting = "Warm yourself."
+        model = GameData/Global/Models/Npc/herbalist_sage.glb
+        height = 2.8
+        tint = (230, 190, 230)
+    }
+}

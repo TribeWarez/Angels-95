@@ -1,0 +1,7 @@
+entity "d_captain_fen_letter_done" : dialogue {
+    stats {
+        text = "From the Sage? So the marsh road is still open. Thank you."
+        choice1 = "Thank you."
+        next1 = d_captain_root
+    }
+}

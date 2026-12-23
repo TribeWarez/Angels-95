@@ -215,6 +215,12 @@ void ExportToOzone(std::ostream& output) {
                << " " << WDLModels.HeightMapSize.x << " " << WDLModels.HeightMapSize.y << " " << WDLModels.HeightMapSize.z << "\n";
     }
 
+    // Baked ground lightmap (Tools > Build Lightmap) - keep it across saves.
+    {
+        const std::string lml = loader.LightmapLine();
+        if (!lml.empty()) output << lml << "\n";
+    }
+
     output << "\n# Entities\n";
 
     // OZONE files are Z-up ("x=east, y=north, z=up"); loaders convert to
@@ -315,6 +321,15 @@ void ExportToOzone(std::ostream& output) {
         // Script-hook name (name= kwarg; consumed by the loader, not an arg index)
         if (!zone.name.empty())
             output << " name=" << zone.name;
+        // Gameplay-sound profile (only written when authored, so other zone
+        // types and old maps round-trip byte-for-byte).
+        {
+            const auto& sp = zone.soundProfile;
+            if (!sp.ambience_loop.empty())  output << " ambience=" << sp.ambience_loop;
+            if (!sp.music_on_enter.empty()) output << " music="    << sp.music_on_enter;
+            if (!sp.sfx_on_enter.empty())   output << " sfx="      << sp.sfx_on_enter;
+            if (sp.volume_mult != 1.0f)     output << " volume="   << sp.volume_mult;
+        }
         // Per-zone physics overrides (named kwargs; absent = engine defaults)
         auto& ph = zone.physics;
         output << " gravity="   << ph.gravity
@@ -352,7 +367,18 @@ void ExportToOzone(std::ostream& output) {
                << " " << std::min(mn.x, mx.x) << " " << std::min(mn.y, mx.y) << " " << std::min(mn.z, mx.z)
                << " " << std::max(mn.x, mx.x) << " " << std::max(mn.y, mx.y) << " " << std::max(mn.z, mx.z)
                << " " << sp.x << " " << sp.y << " " << sp.z
-               << (portal.bidirectional ? " bidir" : "") << "\n";
+               << (portal.bidirectional ? " bidir" : "");
+        // Hub gating kwargs (OzoneParser): keep them through an editor save.
+        if (!portal.requiresWorld.empty()) output << " requires=" << portal.requiresWorld;
+        if (portal.mode == 1) output << " mode=sp";
+        else if (portal.mode == 2) output << " mode=coop";
+        if (!portal.label.empty()) {
+            std::string lbl = portal.label;
+            for (char& c : lbl) if (c == ' ') c = '_';
+            output << " label=" << lbl;
+        }
+        if (portal.useWorldStart) output << " spawn=start";
+        output << "\n";
     }
 
     // Gameplay trigger volumes. The editor has no trigger UI, so these are
@@ -400,6 +426,9 @@ void ExportToOzone(std::ostream& output) {
         if (!m.materialName.empty()) output << " material=" << m.materialName;
         if (m.animSpeed != 1.0f) output << " speed=" << m.animSpeed;
         if (m.windAffected) output << " wind=1";
+        if (m.maxDrawDistance > 0.0f) output << " maxdist=" << m.maxDrawDistance;
+        if (!m.lodPath.empty() && m.lodDistance > 0.0f)
+            output << " lod=" << m.lodPath << " loddist=" << m.lodDistance;   // distance LOD model
         output << "\n";
     }
 
@@ -417,6 +446,11 @@ void ExportToOzone(std::ostream& output) {
                << " " << e.gravity << " " << e.radius
                << " " << d.x << " " << d.y << " " << d.z
                << " " << e.yaw;
+        // self-lit (additive, unlit) emitters: `fly`/`wisp` default to glow, so only a difference is written
+        {
+            const bool glowKind = e.type == "fly" || e.type == "wisp";
+            if (e.glow != glowKind) output << (e.glow ? " glow=1" : " glow=0");
+        }
         if (!e.texturePath.empty()) output << " tex=" << MakeWorldRelativePath(e.texturePath);
         output << "\n";
     }

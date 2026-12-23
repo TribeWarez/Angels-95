@@ -1,0 +1,11 @@
+entity "Jewelry1" : armor extends "Gear_Starter" {
+    title = "Jewelry1"
+    mesh = "GameData/Global/Gear/Jewelry1.obj"
+    texture = "GameData/Global/Gear/gear_t1.png"
+    icon = "GameData/Global/Models/Jewelry1Icon.png"
+    stats {
+        gear_id = 616
+        item_id = 301
+        equip_slot = "jewelry1"
+    }
+}

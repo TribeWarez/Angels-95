@@ -137,6 +137,12 @@ public:
     // tree's lights atlas (256x128) is not the bark atlas (256x256): binding one
     // for the whole model would sample the bulbs' map with the bark's UVs.
     bool HasMaterialSlots() const { return !m_materialSlots.empty(); }
+    // Alpha cutout of model material `slot` (0 = opaque). Used by the lightmap bake
+    // to let foliage cards cast dappled, not solid, shadows.
+    float SlotAlphaCutoff(int slot) const {
+        if (slot >= 0 && slot < (int)m_materialSlots.size()) return m_materialSlots[(size_t)slot].alphaCutoff;
+        return m_material.alphaCutoff;
+    }
 
 protected:
     void Unload();

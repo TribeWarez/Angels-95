@@ -1,0 +1,14 @@
+entity "npc_herbalist" : character extends "NpcBase" {
+    title = "Maelis"
+    description = "Herbalist Sage - Shadowfen Marsh"
+    stats {
+        role = quest
+        world = Moonlit_Hill
+        pos = (-128.0, 112.0, 6.0)
+        yaw = 180
+        dialogue = d_herbalist_root
+        greeting = "The marsh listens."
+        model = GameData/Global/Models/Npc/herbalist_sage.glb
+        tint = (255, 255, 255)
+    }
+}

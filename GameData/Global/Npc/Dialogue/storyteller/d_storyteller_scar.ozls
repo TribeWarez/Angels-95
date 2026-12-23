@@ -1,0 +1,7 @@
+entity "d_storyteller_scar" : dialogue {
+    stats {
+        text = "A wound where a second gate tore the ground. Nothing that came through ever left."
+        choice1 = "Cheerful."
+        next1 = d_storyteller_root
+    }
+}

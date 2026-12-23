@@ -5,12 +5,12 @@ entity "threshold_sky" : skyzone {
     fog_color = (0.30, 0.34, 0.48)
     fog_density = 0.0055
     ambient_light = (0.40, 0.42, 0.52)
-    skybox = "GameData/Tex/Global/Sky/sky_pilgrimage_02.png"
+    skybox = "GameData/Global/Sky/sky_pilgrimage_02.png"
     actions {
         on_enter {
             set_fog 0.30 0.34 0.48 0.0055
             set_ambient 0.40 0.42 0.52
-            set_skybox "GameData/Tex/Global/Sky/sky_pilgrimage_02.png"
+            set_skybox "GameData/Global/Sky/sky_pilgrimage_02.png"
             say "Near Death Threshold - the field is not reflecting the sky"
         }
         on_exit {

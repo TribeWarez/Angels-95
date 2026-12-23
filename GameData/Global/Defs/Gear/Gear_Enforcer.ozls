@@ -1,0 +1,7 @@
+entity "Gear_Enforcer" : armor extends "GearPiece" {
+    abstract = true
+    description = "Tactical Enforcer set"
+    stats {
+        tier = 3
+    }
+}

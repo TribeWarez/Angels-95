@@ -1,0 +1,19 @@
+entity "d_herbalist_root" : dialogue {
+    stats {
+        text = "Shadowfen Marsh keeps what it takes. Step carefully."
+        choice1 = "[!] Need a courier?"
+        next1 = d_herbalist_fen_letter_offer
+        if1 = "quest:q_fen_letter=available"
+        choice2 = "[!] You look worried."
+        next2 = d_herbalist_shadowsilk_offer
+        if2 = "quest:q_shadowsilk=available"
+        choice3 = "[?] I have the glands."
+        next3 = d_herbalist_shadowsilk_done
+        if3 = "quest:q_shadowsilk=ready"
+        do3 = "turnin:q_shadowsilk"
+        choice4 = "How is the remedy coming?"
+        next4 = d_herbalist_wait
+        if4 = "quest:q_shadowsilk=active"
+        choice5 = "Farewell."
+    }
+}

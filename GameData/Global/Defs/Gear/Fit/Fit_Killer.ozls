@@ -1,0 +1,30 @@
+entity "Fit_Killer" : gearfit extends "GearFit" {
+    stats {
+        character = "killer"
+        yaw_offset = 90
+        head_at = (0, 0.925, 0)
+        head_size = (0.125, 0.145, 0.135)
+        chest_at = (0, 0.68, -0.005)
+        chest_size = (0.225, 0.25, 0.185)
+        belt_at = (0, 0.525, 0)
+        belt_size = (0.205, 0.05, 0.175)
+        amulet_at = (0, 0.74, 0.118)
+        amulet_size = (0.1, 0.13, 0.06)
+        ring_at = (-0.166, 0.42, 0.03)
+        ring_size = (0.03, 0.03, 0.03)
+        foot_r_at = (-0.062, 0.072, 0.015)
+        foot_r_size = (0.08, 0.135, 0.15)
+        foot_l_at = (0.062, 0.072, 0.015)
+        foot_l_size = (0.08, 0.135, 0.15)
+        leg_r_at = (-0.062, 0.33, 0.045)
+        leg_r_size = (0.095, 0.24, 0.1)
+        leg_l_at = (0.062, 0.33, 0.045)
+        leg_l_size = (0.095, 0.24, 0.1)
+        arm_r_at = (-0.162, 0.5, 0)
+        arm_r_size = (0.07, 0.13, 0.085)
+        arm_r_tilt = -6
+        arm_l_at = (0.162, 0.5, 0)
+        arm_l_size = (0.07, 0.13, 0.085)
+        arm_l_tilt = 6
+    }
+}

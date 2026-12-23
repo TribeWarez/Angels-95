@@ -1,0 +1,10 @@
+entity "d_citadelportal_root" : dialogue {
+    stats {
+        text = "From the Sanctuary, every road is open."
+        choice1 = "Portal to Oakhaven Post. (2s)"
+        do1 = "teleport:route_oakhaven"
+        choice2 = "Portal to Shadowfen Outpost. (2s)"
+        do2 = "teleport:route_shadowfen"
+        choice3 = "Farewell."
+    }
+}

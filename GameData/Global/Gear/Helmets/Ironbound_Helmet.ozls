@@ -1,0 +1,13 @@
+entity "Ironbound_Helmet" : armor extends "Gear_Ironbound" {
+    title = "Ironbound Helmet"
+    mesh = "GameData/Global/Gear/Ironbound_Helmet.obj"
+    texture = "GameData/Global/Gear/gear_t2.png"
+    icon = "GameData/Global/Gear/Ironbound_Helmet.png"
+    stats {
+        bonus_armor = 40
+        bonus_xp = 4
+        gear_id = 623
+        equip_slot = "helmet"
+        respawn_time = 60.0
+    }
+}

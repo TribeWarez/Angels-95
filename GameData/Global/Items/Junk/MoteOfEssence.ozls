@@ -1,0 +1,14 @@
+entity "MoteOfEssence" : item extends "InventoryItem" {
+    title = "Mote of Essence"
+    description = "Swirling essence left by spirits and old nodes."
+    icon = "GameData/Global/Items/Junk/MoteOfEssence.png"
+    stats {
+        item_id = 804
+        item_category = material
+        max_stack = 20
+        item_icon = GameData/Global/Items/Junk/MoteOfEssence.png
+        value = 12
+        sell_price = 75
+        preview_color = (0.55, 0.9, 0.4)
+    }
+}

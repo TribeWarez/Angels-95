@@ -449,6 +449,20 @@ std::vector<OzonePrimitive> OzoneParser::parse_string(const std::string& content
                         else if (key == "fly_mult=")    prim.physics.flySpeedMult = v;
                         continue;
                     }
+                    // Gameplay-sound kwargs (see OzonePrimitive::zoneAmbience).
+                    if (s.rfind("ambience=", 0) == 0) { prim.zoneAmbience = s.substr(9); continue; }
+                    if (s.rfind("music=", 0) == 0)    { prim.zoneMusic    = s.substr(6); continue; }
+                    if (s.rfind("sfx=", 0) == 0)      { prim.zoneSfx      = s.substr(4); continue; }
+                    if (s.rfind("volume=", 0) == 0) {
+                        float v;
+                        if (!TryFloat(s.substr(7), v)) {
+                            OZ_WARN("OZONE line %d: zone volume '%s' is not a number",
+                                    lineNo, s.c_str());
+                            continue;
+                        }
+                        prim.zoneVolume = v < 0.0f ? 0.0f : (v > 4.0f ? 4.0f : v);
+                        continue;
+                    }
                     // Env-block enable flags. The positional block (args 7..16)
                     // turns BOTH fog and ambient on; these let an author keep the
                     // values but disable one of them. An explicit flag wins over
@@ -531,6 +545,11 @@ std::vector<OzonePrimitive> OzoneParser::parse_string(const std::string& content
             if (ls >> prim.entityType) {
                 std::string s;
                 while (ls >> s) {
+                    // Hub gating kwargs may follow the numbers in any order.
+                    if (s.rfind("requires=", 0) == 0) { prim.portalRequires = s.substr(9); continue; }
+                    if (s.rfind("mode=", 0) == 0)     { prim.portalMode = s.substr(5); continue; }
+                    if (s.rfind("label=", 0) == 0)    { prim.portalLabel = s.substr(6); continue; }
+                    if (s == "spawn=start")            { prim.portalSpawnStart = true; continue; }
                     if (s == "bidir" || s == "1") { prim.args.push_back(1.0f); continue; }
                     if (s == "0") { prim.args.push_back(0.0f); continue; }
                     try { prim.args.push_back(std::stof(s)); }
@@ -573,6 +592,17 @@ std::vector<OzonePrimitive> OzoneParser::parse_string(const std::string& content
                         else OZ_WARN("OZONE line %d: mesh scale '%s' is not a number", lineNo, s.c_str());
                         continue;
                     }
+                    if (s.rfind("maxdist=", 0) == 0) {
+                        if (TryFloat(s.substr(8), mv)) prim.meshMaxDist = mv;
+                        else OZ_WARN("OZONE line %d: mesh maxdist '%s' is not a number", lineNo, s.c_str());
+                        continue;
+                    }
+                    if (s.rfind("loddist=", 0) == 0) {
+                        if (TryFloat(s.substr(8), mv)) prim.meshLodDist = mv;
+                        else OZ_WARN("OZONE line %d: mesh loddist '%s' is not a number", lineNo, s.c_str());
+                        continue;
+                    }
+                    if (s.rfind("lod=", 0) == 0) { prim.meshLod = s.substr(4); continue; }
                     if (s.rfind("tex=", 0) == 0) { prim.texPath = s.substr(4); continue; }
                     if (s.rfind("material=", 0) == 0) { prim.materialName = s.substr(9); continue; }
                     if (s.rfind("animfile=", 0) == 0) { prim.animFile = s.substr(9); continue; }
@@ -656,7 +686,7 @@ std::vector<OzonePrimitive> OzoneParser::parse_string(const std::string& content
         } else if (type_name == "ParticleEmitter") {
             prim.type = OzonePrimitiveType::ENTITY_PARTICLE_EMITTER;
             // ParticleEmitter <type> x y z [rate life speed spread sizeStart sizeEnd
-            //   r g b rEnd gEnd bEnd gravity radius dirX dirY dirZ yaw] [tex=path]
+            //   r g b rEnd gEnd bEnd gravity radius dirX dirY dirZ yaw [glow]] [tex=path]
             // Plus optional `key=value` overrides of that tail (see
             // OzonePrimitive::particleOverrides). The indices below are the
             // positional slots the loader reads, so a kwarg and its slot name
@@ -671,6 +701,7 @@ std::vector<OzonePrimitive> OzoneParser::parse_string(const std::string& content
                     {"rend", 12},  {"gend", 13},  {"bend", 14},
                     {"gravity", 15}, {"radius", 16},
                     {"dirx", 17},  {"diry", 18},  {"dirz", 19},  {"yaw", 20},
+                    {"glow", 21},
                 };
                 std::string s;
                 while (ls >> s) {
@@ -803,6 +834,16 @@ std::vector<OzonePrimitive> OzoneParser::parse_string(const std::string& content
             prim.surface.def.Set(SURF_TWO_SIDED, true);
             prim.surface.def.Set(SURF_NO_FOG, true);
             prim.surface.def.Set(SURF_NO_BSP_CUTS, true);
+        } else if (type_name == "lightmap") {
+            // lightmap <png> x0 y0 sizeX sizeY zMin zRange sunX sunY sunZ   (Z-up, like every OZONE line)
+            // Written by the bake (`Angels95 --bake-lightmap`, AngelEd Tools > Build Lightmap).
+            prim.type = OzonePrimitiveType::LIGHTMAP;
+            ls >> prim.entityType;   // image path
+            std::string s;
+            while (ls >> s) {
+                try { prim.args.push_back(std::stof(s)); }
+                catch (...) { break; }
+            }
         } else if (type_name == "heightmap") {
             prim.type = OzonePrimitiveType::HEIGHTMAP;
             // heightmap imagePath texturePath x y z scale sizeX sizeY sizeZ

@@ -1,0 +1,9 @@
+entity "hub_shadowfen" : hub {
+    // Monsters do not attack or enter here.
+    title = "Shadowfen Outpost"
+    stats {
+        world = Moonlit_Hill
+        pos = (-128.0, 108.0, 6.0)
+        radius = 28
+    }
+}

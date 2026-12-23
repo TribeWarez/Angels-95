@@ -1,0 +1,9 @@
+entity "hub_sanctuary_disciplines" : hub {
+    // Moonlit Sanctuary district (tools/gen_moonlit_sanctuary.py). Monsters do not attack or enter here.
+    title = "Hall of Disciplines"
+    stats {
+        world = Moonlit_Hill
+        pos = (-128.0, 26.0, 6.12)
+        radius = 30
+    }
+}

@@ -129,7 +129,7 @@ add cyl 7 41 7 1 1 7 8 0 3
 # ============================================================================
 # Entities
 # ============================================================================
-levelinfo 0 8 5 0 10 50 0 GameData/Tex/Global/Sky/sky_pilgrimage_01.png GameData/Tex/Global/Sky/sky_pilgrimage_01.png
+levelinfo 0 8 5 0 10 50 0 GameData/Global/Sky/sky_pilgrimage_01.png GameData/Global/Sky/sky_pilgrimage_01.png
 zone sky -40 -52 -20 40 52 30 1 name=altar_sky
 zone reverb -12 -46 0 12 -14 8 1 name=altar_antechamber
 zone reverb -18 -14 0 18 16 10 1 name=altar_rite

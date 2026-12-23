@@ -1,0 +1,15 @@
+entity "Sovereign_Boots" : armor extends "Gear_Sovereign" {
+    title = "Sovereign Boots"
+    mesh = "GameData/Global/Gear/Sovereign_Boots.obj"
+    texture = "GameData/Global/Gear/gear_t4.png"
+    icon = "GameData/Global/Gear/Sovereign_Boots.png"
+    stats {
+        bonus_armor = 105
+        bonus_attack_speed = 6
+        bonus_move_speed = 18
+        bonus_dodge = 10
+        gear_id = 644
+        equip_slot = "boots"
+        respawn_time = 60.0
+    }
+}

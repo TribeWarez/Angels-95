@@ -31,12 +31,8 @@ enum class EquipSlotType {
 
 static constexpr int EQUIP_SLOT_COUNT = static_cast<int>(EquipSlotType::COUNT);
 
-// Draw labels, in slot order. Sized by EQUIP_SLOT_COUNT so a new enum entry
-// without a label is a compile error rather than a silently blank row.
-inline constexpr const char* kEquipSlotLabels[EQUIP_SLOT_COUNT] = {
-    "Armor", "Jewelry 1", "Jewelry 2", "Helmet",
-    "Boots", "Legs", "Accessory 1", "Accessory 2"
-};
+// Labels and row order of the slots are data: defs extending "EquipSlot"
+// (see Pawn/ItemDefs.hpp).
 
 // True when `type` addresses a real equipment slot (not NONE / COUNT).
 inline constexpr bool IsEquipSlot(EquipSlotType t) {

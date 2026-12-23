@@ -1,0 +1,11 @@
+entity "route_oakhaven" : route {
+    title = "Oakhaven Post"
+    stats {
+        kind = flight
+        world = Sektor_01_SilentPines
+        pos = (-86.0, -2.0, 18.0)
+        price = 200
+        speed = 40
+        altitude = 30
+    }
+}

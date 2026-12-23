@@ -1,0 +1,7 @@
+entity "Slot_Jewelry1" : equipslot extends "EquipSlot" {
+    title = "Accessory 1"
+    stats {
+        index = 1
+        row = 6
+    }
+}

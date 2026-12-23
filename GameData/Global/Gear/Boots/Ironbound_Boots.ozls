@@ -1,0 +1,13 @@
+entity "Ironbound_Boots" : armor extends "Gear_Ironbound" {
+    title = "Ironbound Boots"
+    mesh = "GameData/Global/Gear/Ironbound_Boots.obj"
+    texture = "GameData/Global/Gear/gear_t2.png"
+    icon = "GameData/Global/Gear/Ironbound_Boots.png"
+    stats {
+        bonus_armor = 30
+        bonus_move_speed = 6
+        gear_id = 624
+        equip_slot = "boots"
+        respawn_time = 60.0
+    }
+}

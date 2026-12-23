@@ -1,0 +1,8 @@
+entity "Utility_Group" : hudelement extends "UtilityButton" {
+    title = "GROUP"
+    icon = "GameData/Tex/Engine/UI/ui_utility_friends.png"
+    stats {
+        order = 5
+        action = "group"
+    }
+}

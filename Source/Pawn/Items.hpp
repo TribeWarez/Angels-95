@@ -2,10 +2,15 @@
 #define OMEGA_ITEMS_HPP
 
 #include <algorithm>
+#include <deque>
+#include <string>
+#include <vector>
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include "raylib.h"
 #include "../Script/LightningEntityManager.hpp"
+#include "../Script/LightningEntityRegistry.hpp"
 #include "PickupItems.hpp"
 #include "EquipSlots.hpp"
 
@@ -22,15 +27,17 @@ enum class ItemCategory {
     HELMET,
     BOOTS,
     LEGS,
-    ACCESSORY
+    ACCESSORY,
+    BIO_VIAL,
+    MATERIAL
 };
 
 // EquipSlotType / EQUIP_SLOT_COUNT now live in EquipSlots.hpp, shared with
 // LightningEntityManager (which owns the m_equipment[] array).
-static constexpr int BACKPACK_COLS = 5;
-static constexpr int BACKPACK_ROWS = 4;
-static constexpr int BACKPACK_SLOTS = 20;
-static constexpr int ITEM_DB_SIZE = 20;
+static constexpr int BACKPACK_COLS = 6;
+static constexpr int BACKPACK_ROWS = 5;                  // grid: BACKPACK_COLS x this
+static constexpr int BACKPACK_BASE = 20;                 // usable without a belt
+static constexpr int BACKPACK_SLOTS = BACKPACK_BASE + oz::gear::kMaxPouch;
 
 struct BackpackSlot {
     int itemId;
@@ -46,38 +53,114 @@ struct ItemDBEntry {
     int value;
     const char* description;
     int maxStack;
+    const char* sound;   // Audio/Sounds/Pickups/<sound>.wav, or a path; "" = default
 };
 
-// Ids come from item_id:: (Pawn/PickupItems.hpp), which is the same table the
-// server uses to build net::PickupCollectedData::item_id. They used to be bare
-// literals here with a comment demanding they match Source/Server/Server.cpp,
-// which nothing enforced - retuning one side silently desynced what the server
-// grants from what the client can render.
-static const ItemDBEntry ItemDB[ITEM_DB_SIZE] = {
-    {item_id::HEALTH_VIAL, ItemCategory::HEALTH_VIAL,    EquipSlotType::NONE, "Health Vial",          "GameData/Tex/Global/Items/HealthVial.png",     25,  "Restores 25 HP",                 10},
-    {item_id::MANA_VIAL,   ItemCategory::MANA_VIAL,      EquipSlotType::NONE, "Mana Vial",            "GameData/Tex/Global/Items/ManaVial.png",       25,  "Restores 25 Mana",               10},
-    {3, ItemCategory::ENERGY_CRYSTAL,  EquipSlotType::NONE, "Energy Crystal (111)", "GameData/Tex/Global/Items/EnergyCrystal.png",  111, "Grants 111 Psychic Energy",      5},
-    {4, ItemCategory::ENERGY_CRYSTAL,  EquipSlotType::NONE, "Energy Crystal (222)", "GameData/Tex/Global/Items/EnergyCrystal.png",  222, "Grants 222 Psychic Energy",      5},
-    {5, ItemCategory::ENERGY_CRYSTAL,  EquipSlotType::NONE, "Energy Crystal (333)", "GameData/Tex/Global/Items/EnergyCrystal.png",  333, "Grants 333 Psychic Energy",      5},
-    {6, ItemCategory::ENERGY_CRYSTAL,  EquipSlotType::NONE, "Energy Crystal (444)", "GameData/Tex/Global/Items/EnergyCrystal.png",  444, "Grants 444 Psychic Energy",      5},
-    {7, ItemCategory::ENERGY_CRYSTAL,  EquipSlotType::NONE, "Energy Crystal (555)", "GameData/Tex/Global/Items/EnergyCrystal.png",  555, "Grants 555 Psychic Energy",      5},
-    {8, ItemCategory::ENERGY_CRYSTAL,  EquipSlotType::NONE, "Energy Crystal (666)", "GameData/Tex/Global/Items/EnergyCrystal.png",  666, "Grants 666 Psychic Energy",      5},
-    {9, ItemCategory::ENERGY_CRYSTAL,  EquipSlotType::NONE, "Energy Crystal (777)", "GameData/Tex/Global/Items/EnergyCrystal.png",  777, "Grants 777 Psychic Energy",      5},
-    {10,ItemCategory::ENERGY_CRYSTAL,  EquipSlotType::NONE, "Energy Crystal (888)", "GameData/Tex/Global/Items/EnergyCrystal.png",  888, "Grants 888 Psychic Energy",      5},
-    {11,ItemCategory::ENERGY_CRYSTAL,  EquipSlotType::NONE, "Energy Crystal (999)", "GameData/Tex/Global/Items/EnergyCrystal.png",  999, "Grants 999 Psychic Energy",      5},
-    {item_id::KEY,      ItemCategory::KEY,     EquipSlotType::NONE, "Key",       "GameData/Tex/Global/Items/Key.png",            1,   "Opens locked doors and chests",  20},
-    {item_id::COIN,     ItemCategory::COIN,    EquipSlotType::NONE, "Coin",      "GameData/Tex/Global/Items/Coin.png",           1,   "Currency",                       99},
-    {item_id::POWERUP,  ItemCategory::POWERUP, EquipSlotType::NONE, "Powerup",   "GameData/Tex/Global/Items/Powerup.png",        0,   "Mysterious power",               5},
-    // Ammo previously shared item_id 14 with Powerup, so collecting an ammo box
-    // granted a Powerup instead.
-    {item_id::ARMOR,    ItemCategory::ARMOR,   EquipSlotType::NONE, "Armor Bundle", "GameData/Tex/Global/Items/Ammo_Box.png",      1,   "Restores 1 armor point",          5},
-    {item_id::AMMO,     ItemCategory::POWERUP, EquipSlotType::NONE, "Ammo Box",    "GameData/Tex/Global/Items/Ammo_Box.png",     30,   "Refills the ammo pool",           5},
+// ---------------------------------------------------------------------------
+// The item table is data: every non-abstract .ozls def that extends
+// "InventoryItem" (GameData/Global/Defs). The id is gear_id when present,
+// else item_id - the server builds net::PickupCollectedData::item_id from the
+// same numbers (Pawn/PickupItems.hpp).
+// ---------------------------------------------------------------------------
+inline ItemCategory ItemCategoryFromName(const std::string& n) {
+    static const char* const k[] = {"weapon", "health_vial", "mana_vial", "energy_crystal", "key",
+        "coin", "powerup", "armor", "jewelry", "helmet", "boots", "legs", "accessory",
+        "bio_vial", "material"};
+    for (int i = 0; i < (int)(sizeof(k) / sizeof(k[0])); i++)
+        if (n == k[i]) return (ItemCategory)i;
+    return ItemCategory::MATERIAL;
+}
+
+struct ItemTable {
+    std::vector<ItemDBEntry> entries;   // sorted by id
+    std::vector<const char*> dropDefs;  // parallel: world def a dropped one becomes, or nullptr
+    std::deque<std::string> text;       // stable storage for the char*; only grows
+    uint32_t revision = 0;
 };
+
+// Rebuilt when the registry changes. Entry pointers are for immediate use.
+inline const ItemTable& Items() {
+    static ItemTable t;
+    auto& reg = LightningEntityRegistry::Instance();
+    if (t.revision == reg.Revision()) return t;
+    t.revision = reg.Revision();
+    t.entries.clear();
+    t.dropDefs.clear();
+    auto keep = [&](const std::string& v) {
+        for (const auto& e : t.text) if (e == v) return e.c_str();
+        t.text.push_back(v);
+        return (const char*)t.text.back().c_str();
+    };
+    std::vector<const EntityDef*> defs;
+    reg.FindDerived("InventoryItem", defs);
+    auto idOf = [](const EntityDef* d) {
+        const int gear = (int)oz::gear::Num(*d, "gear_id");
+        return gear > 0 ? gear : (int)oz::gear::Num(*d, "item_id");
+    };
+    std::stable_sort(defs.begin(), defs.end(),
+                     [&](const EntityDef* a, const EntityDef* b) { return idOf(a) < idOf(b); });
+    for (const EntityDef* d : defs) {
+        const int id = idOf(d);
+        if (id <= 0) continue;
+        std::string icon = oz::gear::Str(*d, "item_icon");
+        if (icon.empty()) icon = d->icon;
+        std::string drop = oz::gear::Str(*d, "drop_def");
+        if (drop.empty() && d->type != EntityType::ITEM) drop = d->name;
+        t.entries.push_back({id, ItemCategoryFromName(oz::gear::Str(*d, "item_category")),
+                             oz::gear::SlotFromName(oz::gear::Str(*d, "equip_slot")),
+                             keep(d->title.empty() ? d->name : d->title), keep(icon),
+                             (int)oz::gear::Num(*d, "value"), keep(d->description),
+                             std::max(1, (int)oz::gear::Num(*d, "max_stack", 1)),
+                             keep(oz::gear::Str(*d, "sound"))});
+        t.dropDefs.push_back(drop.empty() ? nullptr : keep(drop));
+    }
+    return t;
+}
+
+// Label and inventory row of an equipment slot, from the "EquipSlot" defs.
+struct EquipSlotInfo { std::string label; int row; };
+inline const EquipSlotInfo* EquipSlotInfos() {
+    static EquipSlotInfo info[EQUIP_SLOT_COUNT];
+    static uint32_t revision = 0;
+    auto& reg = LightningEntityRegistry::Instance();
+    if (revision == reg.Revision()) return info;
+    revision = reg.Revision();
+    for (int i = 0; i < EQUIP_SLOT_COUNT; i++) info[i] = {"Slot " + std::to_string(i + 1), i};
+    std::vector<const EntityDef*> defs;
+    reg.FindDerived("EquipSlot", defs);
+    for (const EntityDef* d : defs) {
+        const int i = (int)oz::gear::Num(*d, "index", -1);
+        if (i >= 0 && i < EQUIP_SLOT_COUNT) info[i] = {d->title, (int)oz::gear::Num(*d, "row", (float)i)};
+    }
+    // Two slots on one row (or a row off the panel) would hide one of them.
+    unsigned used = 0;
+    for (int i = 0; i < EQUIP_SLOT_COUNT; i++)
+        if (info[i].row >= 0 && info[i].row < EQUIP_SLOT_COUNT) used |= 1u << info[i].row;
+    if (used != (1u << EQUIP_SLOT_COUNT) - 1)
+        for (int i = 0; i < EQUIP_SLOT_COUNT; i++) info[i].row = i;
+    return info;
+}
+
+// Coins picked up, plus the worn Loot Bonus (fractions carry over).
+inline int LootedCoins(int base) {
+    static float carry = 0.0f;
+    carry += base * LightningEntityManager::Instance().GearTotals().s.loot / 100.0f;
+    const int extra = (int)carry;
+    carry -= (float)extra;
+    return base + extra;
+}
+
+inline bool IsGearItem(const ItemDBEntry& d) { return d.equipSlot != EquipSlotType::NONE; }
 
 inline const ItemDBEntry* GetItemDef(int id) {
-    for (int i = 0; i < ITEM_DB_SIZE; i++)
-        if (ItemDB[i].name && ItemDB[i].id == id) return &ItemDB[i];
+    for (const ItemDBEntry& e : Items().entries)
+        if (e.id == id) return &e;
     return nullptr;
+}
+
+// Backpack cells that can be filled: the base grid plus the belt's pouches.
+inline int BackpackCapacity() {
+    return BACKPACK_BASE + LightningEntityManager::Instance().GearTotals().s.pouch;
 }
 
 // Map a backpack item id onto the world pickup def name it drops as. The name
@@ -88,20 +171,9 @@ inline const ItemDBEntry* GetItemDef(int id) {
 // which has no `.ozls` pickup); the drop path refuses it rather than silently
 // converting it into a different item.
 inline const char* PickupTypeNameForItem(int itemId) {
-    switch (itemId) {
-        case item_id::HEALTH_VIAL: return "HealthVial";
-        case item_id::MANA_VIAL:   return "ManaVial";
-        case item_id::KEY:         return "Key";
-        case item_id::COIN:        return "Coin";
-        case item_id::POWERUP:     return "Powerup";
-        case item_id::AMMO:        return "Ammo";
-        default: break;
-    }
-    // Every energy-crystal tier shares one pickup def; re-collecting it grants
-    // the first tier, which is the same behaviour the authored world pickups
-    // already have.
-    if (itemId >= item_id::ENERGY_FIRST && itemId <= item_id::ENERGY_LAST)
-        return "EnergyCrystal";
+    const ItemTable& t = Items();
+    for (size_t i = 0; i < t.entries.size(); i++)
+        if (t.entries[i].id == itemId) return t.dropDefs[i];
     return nullptr;
 }
 
@@ -152,6 +224,18 @@ inline Color ItemFlashColor(const ItemDBEntry& def) {
 }
 
 struct InventorySystem {
+    // True when AddToBackpack(itemId, 1) would succeed.
+    bool HasRoomFor(int itemId) const {
+        const ItemDBEntry* def = GetItemDef(itemId);
+        if (!def) return false;
+        const int capacity = BackpackCapacity();
+        for (int i = 0; i < BACKPACK_SLOTS; i++) {
+            if (backpack[i].itemId == itemId && backpack[i].quantity < def->maxStack) return true;
+            if (i < capacity && backpack[i].itemId == -1) return true;
+        }
+        return false;
+    }
+
     BackpackSlot backpack[BACKPACK_SLOTS];
     int coins;
 
@@ -174,8 +258,10 @@ struct InventorySystem {
                 if (qty <= 0) return true;
             }
         }
-        // Fill empty slots
-        for (auto& s : backpack) {
+        // Fill empty slots, up to what the worn belt allows
+        const int capacity = BackpackCapacity();
+        for (int i = 0; i < capacity; i++) {
+            auto& s = backpack[i];
             if (s.itemId == -1) {
                 int add = (qty < def->maxStack) ? qty : def->maxStack;
                 s.itemId = itemId;
@@ -198,6 +284,22 @@ struct InventorySystem {
         return true;
     }
 
+    // What a drag from `a` onto `b` does: same item with room merges the stacks,
+    // anything else swaps the two slots.
+    bool MoveBackpack(int a, int b) {
+        if (a < 0 || a >= BACKPACK_SLOTS || b < 0 || b >= BACKPACK_SLOTS || a == b) return false;
+        const ItemDBEntry* def = GetItemDef(backpack[a].itemId);
+        if (def && backpack[b].itemId == backpack[a].itemId && backpack[b].quantity < def->maxStack) {
+            const int n = backpack[a].quantity < def->maxStack - backpack[b].quantity
+                              ? backpack[a].quantity : def->maxStack - backpack[b].quantity;
+            backpack[b].quantity += n;
+            backpack[a].quantity -= n;
+            if (backpack[a].quantity <= 0) backpack[a] = {-1, 0};
+            return true;
+        }
+        return SwapBackpackSlots(a, b);
+    }
+
     // Swap two backpack slots wholesale (drag-and-drop reorder). Both indices
     // are validated; a no-op swap (same slot, or either out of range) is
     // rejected so a stray release cannot corrupt the array. Whole-slot swap
@@ -217,9 +319,8 @@ struct InventorySystem {
 
     // Summon a pickup item by name (for /summon command)
     int SummonItem(const char* name) {
-        for (int i = 0; i < ITEM_DB_SIZE; i++) {
-            const char* n = ItemDB[i].name;
-            if (!n) continue; // uninitialized tail entries
+        for (const ItemDBEntry& entry : Items().entries) {
+            const char* n = entry.name;
             // Compare lowercase
             const char* a = name;
             const char* b = n;
@@ -230,12 +331,42 @@ struct InventorySystem {
                 if (ca != cb) { match = false; break; }
                 a++; b++;
             }
-            if (match && *a == *b) return ItemDB[i].id;
+            if (match && *a == *b) return entry.id;
         }
         return -1;
     }
 };
 
 inline InventorySystem gInventory;
+
+
+// ---------------------------------------------------------------------------
+// Carried art pickups (gear and level items from Pawn/GearTable.hpp).
+// ---------------------------------------------------------------------------
+inline int CarriedItemId(const char* defName) {
+    if (const auto* p = oz::gear::FindByDef(defName)) return p->id;
+    if (const auto* u = oz::gear::FindUtilityByDef(defName)) return u->id;
+    return 0;
+}
+
+inline bool CanReceiveCarried(const InventorySystem& inv, int itemId) {
+    const ItemDBEntry* d = GetItemDef(itemId);
+    if (!d) return false;
+    if (IsGearItem(*d) &&
+        LightningEntityManager::Instance().EquipmentAt((int)d->equipSlot) < 0) return true;
+    return inv.HasRoomFor(itemId);
+}
+
+// Gear goes straight on if its slot is free, otherwise into the backpack, so a
+// pickup never destroys the piece being worn. False = no room, nothing changed.
+inline bool ReceiveCarried(InventorySystem& inv, int itemId) {
+    const ItemDBEntry* d = GetItemDef(itemId);
+    if (!d) return false;
+    auto& lem = LightningEntityManager::Instance();
+    if (IsGearItem(*d) && lem.EquipmentAt((int)d->equipSlot) < 0 &&
+        lem.AutoEquip(LightningEntityRegistry::Instance().Find(oz::gear::DefName(itemId))))
+        return true;
+    return inv.AddToBackpack(itemId, 1);
+}
 
 #endif

@@ -1,0 +1,14 @@
+entity "TatteredHide" : item extends "InventoryItem" {
+    title = "Tattered Hide"
+    description = "Too torn to wear. Tanners still pay for it."
+    icon = "GameData/Global/Items/Junk/TatteredHide.png"
+    stats {
+        item_id = 802
+        item_category = material
+        max_stack = 20
+        item_icon = GameData/Global/Items/Junk/TatteredHide.png
+        value = 8
+        sell_price = 60
+        preview_color = (0.6, 0.5, 0.4)
+    }
+}

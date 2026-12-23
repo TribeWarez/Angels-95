@@ -42,8 +42,13 @@ public:
     float NormalisedScale(const std::string& characterId, float targetHeight);
 
     // Draw one instance with its feet at t.position, facing t.yaw (degrees).
+    // `legsArmor`: leg armour is worn, so draw the roster's `mesh_legs` variant
+    // (the robe removed, legs modelled) when the character has one. It is
+    // authored with the same bounds, so scale / feet offset / gear anchors of
+    // the main mesh still apply.
     void DrawInstance(const std::string& characterId, const MeshTransform& t,
-                      Shader litShader, int animClip = -1, float animTime = 0.0f);
+                      Shader litShader, int animClip = -1, float animTime = 0.0f,
+                      bool legsArmor = false);
 
     // Back-compat wrappers for callers that only need the default model.
     float NormalisedScale(float targetHeight) { return NormalisedScale({}, targetHeight); }
@@ -64,11 +69,13 @@ private:
     };
 
     Entry& EnsureLoaded(const std::string& characterId);
+    Entry* LegsEntry(const std::string& characterId);   // nullptr: no mesh_legs
     bool TryResolveAsset(const std::string& characterId, std::string& meshPath,
                          std::string& texPath, bool& skeletal) const;
     static std::string ResolveId(const std::string& characterId);
 
     std::unordered_map<std::string, Entry> m_entries;
+    std::unordered_map<std::string, Entry> m_legs;      // mesh_legs variants by resolved id
     std::unordered_set<std::string> m_unknownReported;
 
     // Correction between a character mesh's AUTHORED forward axis and the yaw the

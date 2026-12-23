@@ -1,0 +1,14 @@
+entity "ShadowsilkGland" : item extends "InventoryItem" {
+    title = "Shadowsilk Gland"
+    description = "The Herbalist needs these intact."
+    icon = "GameData/Global/Items/Quest/ShadowsilkGland.png"
+    stats {
+        item_id = 811
+        item_category = material
+        max_stack = 20
+        item_icon = GameData/Global/Items/Quest/ShadowsilkGland.png
+        value = 0
+        quest_item = 1
+        preview_color = (0.55, 0.3, 0.8)
+    }
+}

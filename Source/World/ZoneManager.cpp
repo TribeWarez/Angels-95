@@ -105,6 +105,14 @@ std::vector<ZoneVolumeNode*> ZoneManager::GetActiveZones(Vector3 pos, BoundingBo
             result.push_back(&z);
     }
     std::sort(result.begin(), result.end(), [](const ZoneVolumeNode* a, const ZoneVolumeNode* b) {
+        // Gameplay-sound zones sort LAST. They carry no physics or env of their
+        // own, and the primary zone drives physics (Main.cpp) - so a small
+        // ambience volume drawn inside a water, ladder or gravity zone used to
+        // win "smaller volume" and switch swimming/climbing off. SoundManager
+        // finds its zone through FindActiveSoundZone instead of the primary.
+        const bool sa = a->zoneType == ZoneType::ZONE_GAMEPLAY_SOUND;
+        const bool sb = b->zoneType == ZoneType::ZONE_GAMEPLAY_SOUND;
+        if (sa != sb) return sb;
         if (a->priority != b->priority) return a->priority > b->priority;
         float va = (a->bounds.max.x - a->bounds.min.x) *
                    (a->bounds.max.y - a->bounds.min.y) *
@@ -172,6 +180,26 @@ void PointRegion::Rebuild(const std::vector<ZoneVolumeNode*>& activeZones) {
         primaryZoneId    = primary ? (int)primary->id : -1;
         primaryZoneType  = primary ? primary->zoneType : ZoneType::ZONE_WATER;
     }
+}
+
+const ZoneVolumeNode* ZoneManager::FindActiveSoundZone(const PointRegion& region) {
+    // Smallest active sound zone wins, so an interior volume nested inside an
+    // outdoor one takes over. Name breaks ties so the pick does not depend on
+    // unordered_set iteration order.
+    const ZoneVolumeNode* best = nullptr;
+    float bestVol = 0.0f;
+    for (int id : region.activeZoneIds) {
+        const ZoneVolumeNode* z = GetZone(id);
+        if (!z || z->zoneType != ZoneType::ZONE_GAMEPLAY_SOUND) continue;
+        const float v = (z->bounds.max.x - z->bounds.min.x) *
+                        (z->bounds.max.y - z->bounds.min.y) *
+                        (z->bounds.max.z - z->bounds.min.z);
+        if (!best || v < bestVol || (v == bestVol && z->name < best->name)) {
+            best = z;
+            bestVol = v;
+        }
+    }
+    return best;
 }
 
 bool PointRegion::HasZoneId(int id) const {

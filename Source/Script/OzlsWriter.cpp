@@ -151,8 +151,12 @@ std::string RenderValue(const StatEdit& e) {
         case StatKind::Vec3:
             // Already formatted as "(a, b, c)" by the caller.
             return e.value;
-        case StatKind::Float:
         case StatKind::String:
+            // Unquoted, the parser would stop at the first space.
+            if (e.value.find(' ') != std::string::npos && e.value.front() != '"')
+                return "\"" + e.value + "\"";
+            return e.value;
+        case StatKind::Float:
         default:
             return e.value;
     }
@@ -323,11 +327,24 @@ PatchResult PatchOzlsStats(const std::string& path,
 // ---------------------------------------------------------------------------
 // SerializeEntityDef
 // ---------------------------------------------------------------------------
+std::string ChildTemplate(const EntityDef& parent, const std::string& childName) {
+    return "entity \"" + childName + "\" : " + EntityTypeName(parent.type) + " extends \"" + parent.name +
+           "\" {\n"
+           "    # Inherits everything from " + parent.name + ". Add only what differs, e.g.\n"
+           "    #   title = \"Name shown in game\"\n"
+           "    stats {\n    }\n}\n";
+}
+
 std::string SerializeEntityDef(const EntityDef& def, const std::string& indent) {
     const std::string in2 = indent + indent;
 
     std::ostringstream o;
-    o << "entity \"" << def.name << "\" : " << EntityTypeName(def.type) << " {\n";
+    o << "entity \"" << def.name << "\" : " << EntityTypeName(def.type);
+    if (!def.parent.empty()) o << " extends \"" << def.parent << "\"";
+    o << " {\n";
+    if (def.isAbstract) o << indent << "abstract = true\n";
+    if (!def.title.empty()) o << indent << "title = \"" << def.title << "\"\n";
+    if (!def.description.empty()) o << indent << "description = \"" << def.description << "\"\n";
 
     auto body = [&](const char* k, const std::string& v) {
         if (!v.empty()) o << indent << k << " = \"" << v << "\"\n";
@@ -343,9 +360,9 @@ std::string SerializeEntityDef(const EntityDef& def, const std::string& indent) 
     body("anim_chase", def.animChase);
     body("anim_return", def.animReturn);
     body("anim_death", def.animDeath);
-    if (def.animSpeed != 1.0f)
+    if (def.parent.empty() ? def.animSpeed != 1.0f : def.hasAnimSpeed)
         o << indent << "anim_speed = " << FormatFloat(def.animSpeed) << "\n";
-    if (def.movementSpeed != 1.0f)
+    if (def.parent.empty() ? def.movementSpeed != 1.0f : def.hasMovementSpeed)
         o << indent << "movement_speed = " << FormatFloat(def.movementSpeed) << "\n";
 
     if (!def.stats.floats.empty() || !def.stats.strings.empty() || !def.stats.vec3s.empty()) {

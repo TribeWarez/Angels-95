@@ -1,0 +1,14 @@
+entity "Ironbound_Amulet" : armor extends "Gear_Ironbound" {
+    title = "Ironbound Amulet"
+    mesh = "GameData/Global/Gear/Ironbound_Amulet.obj"
+    texture = "GameData/Global/Gear/gear_t2.png"
+    icon = "GameData/Global/Gear/Ironbound_Amulet.png"
+    stats {
+        bonus_mana = 15
+        bonus_energy = 15
+        bonus_xp = 8
+        gear_id = 626
+        equip_slot = "jewelry1"
+        respawn_time = 60.0
+    }
+}

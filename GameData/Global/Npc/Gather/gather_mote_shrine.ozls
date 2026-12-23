@@ -1,0 +1,10 @@
+entity "gather_mote_shrine" : gather {
+    stats {
+        item = MoteOfEssence
+        world = Sektor_01_SilentPines
+        respawn = 360
+        min = 1
+        max = 1
+        spot1 = "66 37 1"
+    }
+}

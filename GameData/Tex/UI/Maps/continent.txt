@@ -1,0 +1,19 @@
+# Continent map for the world map window (Source/UI/MapWindow.hpp).
+# Source art: gfx/World/Full Continent Map.jpeg (2688 x 1512).
+image GameData/Tex/UI/Maps/Sefirot_Continent.png
+# node <WorldName> <pixel u> <pixel v>: where the 'you are here' ring goes for that world.
+node Sektor_01_SilentPines       1811  1232
+node Sektor_02_MegacityGrid      1616   981
+node Sektor_03_AegisBaseAlpha    1473  1178
+node KryoArchipel_Severny        1096  1249
+node Refinery_Complex_02B         790  1287
+node Aethelgard_Ruins             539  1032
+node AlShaddai_Metropolis         306   818
+node Chasm_ForgottenMemories      504   585
+node Digital_Purgatory            755   459
+node Phantom_Hubs                 970   312
+node SoulEater_Vaults            1150   494
+node Citadel_AstralMind          1544   332
+node NearDeath_Threshold         1795   546
+node Esoteric_Altar_Chambers     1957   352
+node Moonlit_Hill                1148   798

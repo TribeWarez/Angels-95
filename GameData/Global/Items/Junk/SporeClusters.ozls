@@ -1,0 +1,14 @@
+entity "SporeClusters" : item extends "InventoryItem" {
+    title = "Spore Clusters"
+    description = "Translucent pale-blue caps from Greyhorn Cave."
+    icon = "GameData/Global/Items/Junk/SporeClusters.png"
+    stats {
+        item_id = 805
+        item_category = material
+        max_stack = 20
+        item_icon = GameData/Global/Items/Junk/SporeClusters.png
+        value = 6
+        sell_price = 38
+        preview_color = (0.65, 0.75, 0.95)
+    }
+}

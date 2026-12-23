@@ -1,0 +1,11 @@
+entity "d_fenportal_root" : dialogue {
+    stats {
+        text = "The stones remember where you came from."
+        choice1 = "Portal to Oakhaven Post. (2s)"
+        do1 = "teleport:route_oakhaven"
+        choice2 = "Portal to Valendor Citadel. (5s)"
+        if2 = "level>=2"
+        do2 = "teleport:route_valendor"
+        choice3 = "Farewell."
+    }
+}

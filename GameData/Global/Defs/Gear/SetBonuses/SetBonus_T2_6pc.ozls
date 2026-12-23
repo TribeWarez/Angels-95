@@ -1,0 +1,12 @@
+entity "SetBonus_T2_6pc" : gearset extends "SetBonus" {
+    title = "Ironbound Vanguard"
+    stats {
+        tier = 2
+        pieces = 6
+        effect = bastion
+        effect_value = 10
+        effect_seconds = 4
+        effect_cooldown = 12
+        effect_title = "Bastion Stride"
+    }
+}

@@ -1,0 +1,14 @@
+entity "LumenLotus" : item extends "InventoryItem" {
+    title = "Lumen Lotus"
+    description = "Rare water lotus from the Moonlit reflection pool."
+    icon = "GameData/Global/Items/Herbs/LumenLotus.png"
+    stats {
+        item_id = 833
+        item_category = material
+        max_stack = 20
+        item_icon = GameData/Global/Items/Herbs/LumenLotus.png
+        value = 14
+        sell_price = 90
+        preview_color = (0.3, 0.9, 0.75)
+    }
+}

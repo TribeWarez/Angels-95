@@ -1,0 +1,12 @@
+entity "Helmet" : armor extends "Gear_Starter" {
+    title = "Helmet"
+    mesh = "GameData/Global/Gear/Helmet.obj"
+    texture = "GameData/Global/Gear/gear_t1.png"
+    icon = "GameData/Global/Models/HelmetIcon.png"
+    stats {
+        gear_id = 613
+        item_id = 401
+        defense = 10
+        equip_slot = "helmet"
+    }
+}

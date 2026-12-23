@@ -1,0 +1,13 @@
+entity "Ironbound_Leggings" : armor extends "Gear_Ironbound" {
+    title = "Ironbound Leggings"
+    mesh = "GameData/Global/Gear/Ironbound_Leggings.obj"
+    texture = "GameData/Global/Gear/gear_t2.png"
+    icon = "GameData/Global/Gear/Ironbound_Leggings.png"
+    stats {
+        bonus_armor = 50
+        bonus_max_hp = 40
+        gear_id = 625
+        equip_slot = "legs"
+        respawn_time = 60.0
+    }
+}

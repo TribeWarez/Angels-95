@@ -1,0 +1,7 @@
+entity "d_scout_first_report_done" : dialogue {
+    stats {
+        text = "Tell them this: spiders in the gorge, and something bigger by the shrine."
+        choice1 = "Thank you."
+        next1 = d_scout_root
+    }
+}

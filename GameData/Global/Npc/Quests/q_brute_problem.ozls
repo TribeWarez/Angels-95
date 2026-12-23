@@ -1,0 +1,14 @@
+entity "q_brute_problem" : quest {
+    title = "The Watcher Below"
+    description = "Something large has been circling the shrine."
+    stats {
+        giver = npc_ranger_captain
+        level = 2
+        requires = q_gorge_cull
+        goal1 = "kill Brute 1"
+        goal1_text = "Brute slain"
+        reward_xp = 300
+        reward_money = 1500
+        reward_rep = 150
+    }
+}

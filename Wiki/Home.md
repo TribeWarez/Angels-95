@@ -4,9 +4,26 @@
 
 Angels95 is a **multiplayer game world** built on **AngelTech**, the engine that began life as the OmegaTech Engine — a persistent, server-authoritative realm where players explore partitioned worlds, collect power-ups, level up, and fight NPCs alongside other connected players.
 
-Built on [raylib](https://www.raylib.com/) 5.5 with PS1-inspired retro aesthetics and a custom OZONE world format. Current release: **b111**.
+Built on [raylib](https://www.raylib.com/) 5.5 with PS1-inspired retro aesthetics and a custom OZONE world format. Current release: **b161** (Christmas special, 24 Dec 2026).
 
 The player is an **AngelPlayer** built from behaviour modules (GameUi bridge, InventoryBehaviour, WeaponBehaviour, PlayerController); the **SlotBar** object-bar HUD renders a data-driven atlas with click-to-select. **ZoneManager** owns zone volumes, portals and environment overrides; **SoundManager** is the single facade for every sound/music call; the menu's Internet browser talks to the official HTTPS master; and `--shot` captures deterministic in-engine screenshots.
+
+## b161 — Christmas special
+
+New in b161: the reworked [Northwind Refinery and the new Moonlit Hill DM](Deathmatch-Maps), the Moonlit Sanctuary
+hub, [baked lightmaps](Lightmaps) for static shadows, the new HUD and player models, the [launcher](Launcher) with its
+map slideshow, and the [VS Code extension](VSCode-Extension) as a release download.
+
+<img src="../GameData/Screenshots/Launcher_b161.png" width="100%" alt="Angels95 launcher (b161)" />
+
+<img src="../GameData/Screenshots/Northwind_Refinery_Night.png" width="49%" alt="Northwind Refinery '98 at night" />
+<img src="../GameData/Screenshots/Moonlit_Hill_DM_1.png" width="49%" alt="Moonlit Hill DM" />
+<img src="../GameData/Screenshots/Showcase_HUD_Multiplayer.png" width="49%" alt="New HUD in multiplayer" />
+<img src="../GameData/Screenshots/Showcase_PlayerModels.png" width="49%" alt="New player models" />
+<img src="../GameData/Screenshots/Moonlit_Hill_1.png" width="49%" alt="Moonlit Sanctuary hub" />
+<img src="../GameData/Screenshots/Showcase_Lightmap_SilentPines.png" width="49%" alt="Silent Pines with its baked lightmap" />
+
+Full notes: [`releases/b161.md`](https://github.com/TribeWarez/Angels-95/blob/master/releases/b161.md).
 
 ## Showcase
 
@@ -68,9 +85,13 @@ and at the landmark the level is built around).
 | [World Format (OZONE)](World-Format-OZONE) | OZONE syntax and world directory layout |
 | [World Design Pass](World-Design-Pass) | Campaign-map design standard, per-level intent and the authoring traps |
 | [Building](Building) | Build instructions, prerequisites, test targets, CI |
+| [Launcher](Launcher) | Angels95 Patcher: updates, patch notes, map slideshow, CLI, release order |
+| [VS Code extension](VSCode-Extension) | OZONE / OZLS / pawn / OZMAT support, install from the release `.vsix` |
 | [Engine Roadmap](Engine-Roadmap) | Gap analysis and prioritized roadmap by tier |
 | [Master Server](Master-Server) | Master server protocol, HTTPS uplink, client browser |
 | [Aethelgard Ruins changes](Aethelgard-Ruins-Changes) | What the mission-world pass changed, line by line |
+| [Deathmatch maps](Deathmatch-Maps) | Northwind Refinery '98 and Moonlit Hill DM (b161) |
+| [Baked lightmaps](Lightmaps) | Static sun/moon shadows: bake, file format, worlds that have one |
 | [Outdoor maps](Outdoor-Maps-Changes) | SilentPines / Dusk Falls: terrain, water, sky seams, and the UV traps behind them |
 
 ## Related repositories

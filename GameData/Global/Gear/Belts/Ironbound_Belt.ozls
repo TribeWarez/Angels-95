@@ -1,0 +1,14 @@
+entity "Ironbound_Belt" : armor extends "Gear_Ironbound" {
+    title = "Ironbound Belt"
+    mesh = "GameData/Global/Gear/Ironbound_Belt.obj"
+    texture = "GameData/Global/Gear/gear_t2.png"
+    icon = "GameData/Global/Gear/Ironbound_Belt.png"
+    stats {
+        bonus_armor = 25
+        bonus_loot = 5
+        bonus_pouch = 2
+        gear_id = 628
+        equip_slot = "accessory1"
+        respawn_time = 60.0
+    }
+}

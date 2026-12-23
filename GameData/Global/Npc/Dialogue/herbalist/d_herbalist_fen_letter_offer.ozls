@@ -1,0 +1,11 @@
+entity "d_herbalist_fen_letter_offer" : dialogue {
+    stats {
+        text = "Carry word to Captain Aldren at Oakhaven. Tell them the marsh road holds."
+        choice1 = "I will do it."
+        next1 = d_herbalist_root
+        if1 = "quest:q_fen_letter=available"
+        do1 = "accept:q_fen_letter"
+        choice2 = "Not now."
+        next2 = d_herbalist_root
+    }
+}

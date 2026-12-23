@@ -1,0 +1,14 @@
+entity "gather_sunglory_meadow" : gather {
+    stats {
+        item = SunTouchedGlory
+        world = Sektor_01_SilentPines
+        respawn = 180
+        min = 1
+        max = 2
+        spot1 = "-310 50 29"
+        spot2 = "-348 12 29"
+        spot3 = "-322 -6 29"
+        spot4 = "-360 46 29"
+        spot5 = "-300 18 29"
+    }
+}

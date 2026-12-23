@@ -1,0 +1,12 @@
+entity "gather_voidthistle_digital" : gather {
+    stats {
+        item = VoidThistle
+        world = Digital_Purgatory
+        respawn = 240
+        min = 1
+        max = 1
+        spot1 = "-30 1 7"
+        spot2 = "1 -34 7"
+        spot3 = "32 0 7"
+    }
+}

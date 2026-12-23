@@ -326,10 +326,10 @@ Two recipes that fail by *looking plausible*, so both are worth stating:
 
 ```
 # falls sheet - UNLIT|TRANSLUCENT|TWO_SIDED|PAN_V|NO_BSP_CUTS
-add box x y zmid 0.2 22 12 0 texPath=GameData/Tex/Global/EFX/waterfall_streaks.png texScaleU=1.5 texScaleV=1 flags=268962944 surfAlpha=0.9 panV=-0.35
+add box x y zmid 0.2 22 12 0 texPath=GameData/Global/EFX/waterfall_streaks.png texScaleU=1.5 texScaleV=1 flags=268962944 surfAlpha=0.9 panV=-0.35
 
 # still pool - UNLIT|PAN_U|TRANSLUCENT
-add box x y ztop 26 0.3 18 0 texPath=GameData/Tex/Global/EFX/water_pool.png texScaleU=1.5 texScaleV=1.5 flags=264320 surfAlpha=0.8 panU=0.05
+add box x y ztop 26 0.3 18 0 texPath=GameData/Global/EFX/water_pool.png texScaleU=1.5 texScaleV=1.5 flags=264320 surfAlpha=0.8 panU=0.05
 ```
 
 `panU=`/`panV=` without their bit are **inert**, and an opaque slab reads as tiled
@@ -348,7 +348,7 @@ is a panorama of stars (or any image with detail up to the pole) appends
 `skycap=planar` to `levelinfo`:
 
 ```
-levelinfo 7 12 3 0 15 30 0 GameData/Tex/Global/Sky/sky_grad_night.png GameData/Tex/Global/Sky/sky_grad_night.png gametype=deathmatch skycap=planar
+levelinfo 7 12 3 0 15 30 0 GameData/Global/Sky/sky_grad_night.png GameData/Global/Sky/sky_grad_night.png gametype=deathmatch skycap=planar
 ```
 
 `planar` samples the CAP texture as a FLAT image over the lid (its own quad

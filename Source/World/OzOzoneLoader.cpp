@@ -17,6 +17,10 @@
 #include "../Physics/AutoConvex.hpp"
 #include "../Diagnostics/FrameProfiler.hpp"
 #include "../Diagnostics/PerfToggles.hpp"
+#include "../Renderer/Mesh/MeshCache.hpp"
+#include "../Renderer/LitLightning.hpp"
+#include "LightmapBaker.hpp"
+#include "raymath.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -269,6 +273,13 @@ static bool ParseOzoneEntity(const OzonePrimitive& prim,
                     node.envOverrides.applyAmbient = (prim.zoneApplyAmbient != 0);
                 // Per-zone physics overrides (named kwargs; absent = defaults)
                 node.physics = prim.physics;
+                // Gameplay-sound profile. Until this was copied the profile was
+                // declared, consumed by SoundManager, and never filled: no map
+                // could author zone ambience at all.
+                node.soundProfile.ambience_loop  = prim.zoneAmbience;
+                node.soundProfile.music_on_enter = prim.zoneMusic;
+                node.soundProfile.sfx_on_enter   = prim.zoneSfx;
+                node.soundProfile.volume_mult    = prim.zoneVolume;
                 out.zones.push_back(node);
 
                 // For sky zones, also build a SkyZoneNode
@@ -377,6 +388,9 @@ static bool ParseOzoneEntity(const OzonePrimitive& prim,
                 node.scale = (prim.args.size() >= 5) ? prim.args[4] : prim.meshScale;
                 node.skeletal = (prim.type == OzonePrimitiveType::ENTITY_MESH_SKELETAL);
                 node.windAffected = prim.meshWind;
+                node.maxDrawDistance = prim.meshMaxDist;
+                node.lodPath = StripQuotes(prim.meshLod);
+                node.lodDistance = prim.meshLodDist;
                 node.animClip = StripQuotes(prim.animClip);
                 node.animFile = StripQuotes(prim.animFile);
                 node.animSpeed = prim.animSpeed;
@@ -526,6 +540,8 @@ static bool ParseOzoneEntity(const OzonePrimitive& prim,
                 float dx = arg(17, 0.0f), dy = arg(18, 1.0f), dz = arg(19, 0.0f);
                 node.direction = {dx, dz, dy}; // Z-up -> Y-up
                 node.yaw = arg(20, 0.0f);
+                const bool glowKind = node.type == "fly" || node.type == "wisp";
+                node.glow = arg(21, glowKind ? 1.0f : 0.0f) > 0.5f;
                 node.texturePath = StripQuotes(prim.texPath);
                 out.particleEmitters.push_back(node);
             }
@@ -672,6 +688,11 @@ static bool ParseOzoneEntity(const OzonePrimitive& prim,
                     };
                 }
                 if (prim.args.size() >= 10) portal.bidirectional = prim.args[9] != 0.0f;
+                portal.requiresWorld = prim.portalRequires;
+                portal.mode = prim.portalMode == "sp" ? 1 : (prim.portalMode == "coop" ? 2 : 0);
+                portal.label = prim.portalLabel;
+                portal.useWorldStart = prim.portalSpawnStart;
+                for (char& c : portal.label) if (c == '_') c = ' ';
                 out.portals.push_back(portal);
             }
             return true;
@@ -1464,6 +1485,11 @@ bool OzoneLoader::LoadPrimitives(std::vector<OzonePrimitive>& primitives,
             continue;
         }
 
+        // Baked ground lightmap: render data only, no renderable
+        if (prim.type == OzonePrimitiveType::LIGHTMAP) {
+            LoadLightmap(prim, gameDataWorldDir, worldDir);
+            continue;
+        }
         // Heightmap is handled specially â€” builds its own model from image path
         if (prim.type == OzonePrimitiveType::HEIGHTMAP) {
         OzoneRenderable r;
@@ -1543,6 +1569,7 @@ r.csgOp = prim.csgOp;
 // LoadFile Ã¢â‚¬â€ also loads world textures from the .ozone file's directory
 // ---------------------------------------------------------------------------
 bool OzoneLoader::LoadFile(const char* path) {
+    m_loadedFile = path ? path : "";
     const auto tLoad0 = std::chrono::steady_clock::now();
     OZ_INFO("OzoneLoader: loading %s", path);
     Unload();
@@ -2083,6 +2110,7 @@ bool OzoneLoader::AnyPortalFaceVisible() const {
 // Draw — all renderables (backward compat, used by editor)
 // ---------------------------------------------------------------------------
 void OzoneLoader::Draw(Camera3D& camera, bool cullBackfaces) {
+    BindLightmap();   // the editor draws through here, the client through DrawWorldGeometry
     // Establish the frame's culling intent explicitly rather than inheriting it
     // from whatever ran before. See the declaration in OzOzoneLoader.hpp for why
     // the editor passes this in instead of the skybox block setting it.
@@ -2142,6 +2170,7 @@ void OzoneLoader::DrawWorldGeometry(Camera3D& camera) {
     // or when the camera moved since (SameCamera).
     if (!m_frameFrustumValid || !SameCamera(m_frameCamera, camera)) BeginFrame(camera);
     const FrustumPlane* planes = m_framePlanes;
+    BindLightmap();
     // No zone-based PVS here. A zone is an OPEN gameplay volume (sky, water,
     // reverb, gravity, CRT), not a closed occlusion cell, and it routinely
     // overlaps other zones. Culling "renderables whose centre is inside an
@@ -3427,6 +3456,7 @@ void OzoneLoader::DrawZoneGeometry(Camera3D& camera) {
 // Unload
 // ---------------------------------------------------------------------------
 void OzoneLoader::Unload() {
+    ClearLightmap();
     // The resolved-path cache is world-scoped: a path resolved against the old
     // world dir must not be reused by the next world.
     WorldAssetPathCache().clear();
@@ -3494,4 +3524,256 @@ void OzoneLoader::CommitRenderable(OzoneRenderable& r) {
 void OzoneLoader::RefreshRenderableBounds(int idx) {
     OzoneRenderable* r = Get(idx);
     if (r) UpdateRenderableBounds(*r);
+}
+
+// =============================================================================
+// Baked ground lightmap - see World/LightmapBaker.hpp for what the channels mean.
+//
+// Runtime: the texture lives on a FIXED unit (kLightmapUnit) that nothing else
+// uses. raylib's DrawMesh binds only material map slots 0..11 and the batch
+// system units 1..4, so a texture bound on 13 stays bound across every draw of
+// the frame (and the next ones) and each sampling program just points its
+// uLightmap uniform at 13. That is why there is no per-draw bind anywhere.
+// =============================================================================
+static constexpr int kLightmapUnit = 13;
+
+void OzoneLoader::RegisterLightmapShader(Shader s) {
+    if (s.id == 0) return;
+    for (const Shader& e : m_lightmapShaders) if (e.id == s.id) return;
+    m_lightmapShaders.push_back(s);
+}
+
+void OzoneLoader::ApplyLightmapUniforms(Shader s) const {
+    if (s.id == 0) return;
+    const int on = HasLightmap() ? 1 : 0;
+    const int locOn = GetShaderLocation(s, "uHasLightmap");
+    static int s_logged = 0;
+    if (s_logged < 6 && HasLightmap()) {
+        ++s_logged;
+        OZ_INFO("Lightmap uniforms on program %u: on=%d tex=%d rect=%d", s.id, locOn,
+                GetShaderLocation(s, "uLightmap"), GetShaderLocation(s, "uLightmapRect"));
+    }
+    if (locOn < 0) return;                               // program does not sample it
+    SetShaderValue(s, locOn, &on, SHADER_UNIFORM_INT);
+    if (!on) return;
+    const LightmapInfo& L = m_lightmapInfo;
+    const int unit = kLightmapUnit;
+    // OZONE (x, y=north, z=up) -> engine (x, z, y)
+    const float rect[4] = {L.x0, L.y0, 1.0f / std::max(L.sizeX, 0.001f), 1.0f / std::max(L.sizeY, 0.001f)};
+    const float yr[2] = {L.zMin, std::max(L.zRange, 0.001f)};
+    float sun[3] = {L.sun[0], L.sun[2], L.sun[1]};
+    const float sl = std::sqrt(sun[0] * sun[0] + sun[1] * sun[1] + sun[2] * sun[2]);
+    if (sl > 1e-6f) for (float& v : sun) v /= sl;
+    SetShaderValue(s, GetShaderLocation(s, "uLightmap"), &unit, SHADER_UNIFORM_INT);
+    SetShaderValue(s, GetShaderLocation(s, "uLightmapRect"), rect, SHADER_UNIFORM_VEC4);
+    SetShaderValue(s, GetShaderLocation(s, "uLightmapY"), yr, SHADER_UNIFORM_VEC2);
+    SetShaderValue(s, GetShaderLocation(s, "uLightmapSun"), sun, SHADER_UNIFORM_VEC3);
+}
+
+void OzoneLoader::BindLightmap() {
+    rlActiveTextureSlot(kLightmapUnit);
+    if (HasLightmap()) rlEnableTexture(m_lightmapTex.id); else rlDisableTexture();
+    rlActiveTextureSlot(0);
+    // Uniforms every frame: a handful of glUniform calls per program, and it keeps
+    // a Lit/Unlit program swap (SetLitFogShader) or a reloaded shader correct
+    // without anyone having to remember to re-apply them.
+    ApplyLightmapUniforms(s_litFogShader);
+    ApplyLightmapUniforms(oz::SurfaceMaterial::Instance().Get());
+    for (const Shader& s : m_lightmapShaders) ApplyLightmapUniforms(s);
+}
+
+void OzoneLoader::ClearLightmap() {
+    if (m_lightmapTex.id > 0) UnloadTexture(m_lightmapTex);
+    m_lightmapTex = Texture2D{};
+    m_lightmapInfo = LightmapInfo{};
+}
+
+void OzoneLoader::LoadLightmap(const OzonePrimitive& prim, const std::string& gameDataWorldDir,
+                               const std::string& worldDir) {
+    ClearLightmap();
+    if (prim.args.size() < 6) {
+        OZ_WARN("OZONE line %d: lightmap needs <png> x0 y0 sizeX sizeY zMin zRange [sunX sunY sunZ]", prim.line);
+        return;
+    }
+    LightmapInfo L;
+    L.rel = StripQuotes(prim.entityType);
+    L.x0 = prim.args[0]; L.y0 = prim.args[1]; L.sizeX = prim.args[2]; L.sizeY = prim.args[3];
+    L.zMin = prim.args[4]; L.zRange = prim.args[5];
+    if (prim.args.size() >= 9) { L.sun[0] = prim.args[6]; L.sun[1] = prim.args[7]; L.sun[2] = prim.args[8]; }
+    const std::string path = ResolveWorldAssetPath(L.rel, gameDataWorldDir, worldDir);
+    Texture2D t = LoadTextureWithFallback(path.c_str());
+    if (t.id == 0) {
+        OZ_WARN("OZONE: lightmap '%s' not found - rebuild it (AngelEd Tools > Build Lightmap)", L.rel.c_str());
+        L.active = false; m_lightmapInfo = L;          // keep the line for export
+        return;
+    }
+    SetTextureFilter(t, TEXTURE_FILTER_BILINEAR);
+    SetTextureWrap(t, TEXTURE_WRAP_CLAMP);
+    m_lightmapTex = t;
+    L.active = true;
+    m_lightmapInfo = L;
+    OZ_INFO("OZONE: lightmap %s (%dx%d) over %.0f x %.0f", L.rel.c_str(), t.width, t.height, L.sizeX, L.sizeY);
+}
+
+std::string OzoneLoader::LightmapLine() const {
+    const LightmapInfo& L = m_lightmapInfo;
+    if (L.rel.empty()) return "";
+    char buf[512];
+    snprintf(buf, sizeof(buf), "lightmap %s %.2f %.2f %.2f %.2f %.3f %.3f %.4f %.4f %.4f",
+             L.rel.c_str(), L.x0, L.y0, L.sizeX, L.sizeY, L.zMin, L.zRange, L.sun[0], L.sun[1], L.sun[2]);
+    return buf;
+}
+
+bool OzoneLoader::WriteLightmapLine(const std::string& ozonePath, const std::string& line) {
+    std::ifstream in(ozonePath, std::ios::binary);
+    if (!in) return false;
+    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    in.close();
+    const std::string eol = (text.find("\r\n") != std::string::npos) ? "\r\n" : "\n";
+    std::string out; bool done = false;
+    size_t pos = 0;
+    while (pos < text.size()) {
+        size_t e = text.find('\n', pos);
+        std::string ln = text.substr(pos, (e == std::string::npos ? text.size() : e) - pos);
+        if (!ln.empty() && ln.back() == '\r') ln.pop_back();
+        if (ln.rfind("lightmap ", 0) == 0) { if (!done) { out += line + eol; done = true; } }
+        else out += ln + eol;
+        if (e == std::string::npos) break;
+        pos = e + 1;
+    }
+    if (!done) {
+        // A new line goes at the very end, never next to the heightmap: generated
+        // worlds keep their heightmap inside a generator's marked block, which the
+        // generator rewrites - a line placed there would vanish on the next run.
+        if (!out.empty() && out.compare(out.size() - eol.size(), eol.size(), eol) != 0) out += eol;
+        out += "# Baked ground lightmap (AngelEd Tools > Build Lightmap, or Angels95 --bake-lightmap)" + eol;
+        out += line + eol;
+    }
+    std::ofstream o(ozonePath, std::ios::binary | std::ios::trunc);
+    if (!o) return false;
+    o << out;
+    return (bool)o;
+}
+
+bool OzoneLoader::BakeLightmap(const std::string& pngPath, const std::string& relPath, float texelSize,
+                               std::string* lineOut, std::string* log,
+                               const std::function<void(float)>& progress) {
+    namespace lm = oz::lightmap;
+    auto say = [&](const char* fmt, auto... a) {
+        char b[512]; snprintf(b, sizeof(b), fmt, a...);
+        OZ_INFO("Lightmap: %s", b);
+        if (log) { *log += b; *log += "\n"; }
+    };
+    if (texelSize <= 0.0f) texelSize = 2.0f;
+    std::vector<lm::Tri> tris;
+    auto addModel = [&](const Model& m, const Matrix& xf, const std::function<float(int)>& opacityOf, bool ground) {
+        for (int mi = 0; mi < m.meshCount; ++mi) {
+            const ::Mesh& me = m.meshes[mi];
+            if (!me.vertices || me.vertexCount < 3) continue;
+            const float op = opacityOf ? opacityOf(mi) : 1.0f;
+            if (op <= 0.0f) continue;
+            const int triCount = me.indices ? me.triangleCount : me.vertexCount / 3;
+            for (int t = 0; t < triCount; ++t) {
+                lm::Tri T; T.opacity = op; T.ground = ground;
+                float* dst[3] = {T.a, T.b, T.c};
+                for (int k = 0; k < 3; ++k) {
+                    const int vi = me.indices ? me.indices[t * 3 + k] : t * 3 + k;
+                    Vector3 v = {me.vertices[vi * 3], me.vertices[vi * 3 + 1], me.vertices[vi * 3 + 2]};
+                    v = Vector3Transform(v, xf);
+                    dst[k][0] = v.x; dst[k][1] = v.y; dst[k][2] = v.z;
+                }
+                tris.push_back(T);
+            }
+        }
+    };
+    // brushes: solid, drawn geometry only (no collision proxies, water, glass, backdrops, sky room)
+    int nBrush = 0;
+    const uint32_t skip = SURF_COLLISION_PROXY | SURF_INVISIBLE | SURF_TRANSLUCENT | SURF_ALPHABLEND |
+                          SURF_MODULATED | SURF_FAKEBACKDROP | SURF_PORTAL;
+    for (const auto& r : m_renderables) {
+        if (!r.loaded || r.typeId == (int)OzonePrimitiveType::HEIGHTMAP || r.typeId == (int)OzonePrimitiveType::SKYBOX) continue;
+        if ((uint32_t)r.surfaceFlags & skip) continue;
+        const Matrix xf = MatrixMultiply(MatrixMultiply(MatrixMultiply(r.model.transform, MatrixScale(r.scale, r.scale, r.scale)),
+                                                        MatrixRotateY(r.rotation)), MatrixTranslate(r.position.x, r.position.y, r.position.z));
+        addModel(r.model, xf, nullptr, true); ++nBrush;
+    }
+    const size_t brushTris = tris.size();
+    // placed meshes (trees, cliffs, buildings); cut-out materials cast half shade
+    int nMesh = 0;
+    for (auto& n : PawnSystem::Instance().GetMeshObjects()) {
+        if (!n.mesh) {
+            n.mesh = n.skeletal ? oz::MeshCache::Instance().GetSkeletalChecked(n.meshPath, n.texturePath, n.baseDir, true)
+                                : oz::MeshCache::Instance().GetStatic(n.meshPath, n.texturePath, n.baseDir, true);
+        }
+        if (!n.mesh || !n.mesh->Valid()) continue;
+        const Model& m = n.mesh->GetModel();
+        const Matrix xf = MatrixMultiply(MatrixMultiply(MatrixMultiply(m.transform, MatrixScale(n.scale, n.scale, n.scale)),
+                                                        MatrixRotateY(n.yaw * DEG2RAD)), MatrixTranslate(n.position.x, n.position.y, n.position.z));
+        const oz::Mesh* mesh = n.mesh.get();
+        addModel(m, xf, [&](int mi) {
+            const int slot = (m.meshMaterial && mi < m.meshCount) ? m.meshMaterial[mi] : 0;
+            return mesh->SlotAlphaCutoff(slot) > 0.0f ? 0.7f : 1.0f;   // leaf cards: dappled, mostly shade
+        }, false);
+        ++nMesh;
+    }
+    // terrain
+    lm::Heightfield hf;
+    std::vector<float> hcopy;
+    if (m_hmReady && m_hmGridW > 1 && m_hmGridH > 1 && (int)m_hmHeights.size() >= m_hmGridW * m_hmGridH) {
+        hcopy = m_hmHeights;
+        hf.h = hcopy.data(); hf.w = m_hmGridW; hf.rows = m_hmGridH;
+        hf.cx = m_hmPosition.x; hf.cz = m_hmPosition.z;
+        hf.sizeX = m_hmSize.x * m_hmScale; hf.sizeZ = m_hmSize.z * m_hmScale;
+        hf.y0 = m_hmPosition.y; hf.ySize = m_hmSize.y * m_hmScale;
+    }
+    // rectangle: the terrain, else everything that was gathered
+    lm::Params P;
+    if (hf.valid()) {
+        P.x0 = hf.cx - hf.sizeX * 0.5f; P.z0 = hf.cz - hf.sizeZ * 0.5f; P.sizeX = hf.sizeX; P.sizeZ = hf.sizeZ;
+    } else if (!tris.empty()) {
+        float mnx = 1e30f, mnz = 1e30f, mxx = -1e30f, mxz = -1e30f;
+        for (const auto& T : tris) for (const float* v : {T.a, T.b, T.c}) {
+            mnx = std::min(mnx, v[0]); mxx = std::max(mxx, v[0]); mnz = std::min(mnz, v[2]); mxz = std::max(mxz, v[2]);
+        }
+        P.x0 = mnx; P.z0 = mnz; P.sizeX = std::max(1.0f, mxx - mnx); P.sizeZ = std::max(1.0f, mxz - mnz);
+    } else {
+        say("nothing to bake (no terrain, brushes or meshes)");
+        return false;
+    }
+    P.resX = std::clamp((int)std::lround(P.sizeX / texelSize), 16, 4096);
+    P.resZ = std::clamp((int)std::lround(P.sizeZ / texelSize), 16, 4096);
+    // sun: the strongest directional light (position = towards the light, see the parser)
+    const LightNode* sunL = nullptr;
+    for (const auto& L : PawnSystem::Instance().GetLights())
+        if (L.type == LitLightType::DIRECTIONAL && (!sunL || L.intensity > sunL->intensity)) sunL = &L;
+    for (const auto& L : m_entities.lights)
+        if (!sunL && L.type == LitLightType::DIRECTIONAL) sunL = &L;
+    Vector3 sd = sunL ? Vector3Subtract(sunL->position, sunL->target) : Vector3{0.4f, 1.0f, 0.3f};
+    if (Vector3Length(sd) < 1e-4f) sd = {0, 1, 0};
+    sd = Vector3Normalize(sd);
+    P.sun[0] = sd.x; P.sun[1] = sd.y; P.sun[2] = sd.z;
+    say("baking %dx%d (%.1f u/texel): %d brushes (%zu tris), %d meshes (%zu tris), terrain %s, sun (%.2f %.2f %.2f)",
+        P.resX, P.resZ, texelSize, nBrush, brushTris, nMesh, tris.size() - brushTris, hf.valid() ? "yes" : "no", sd.x, sd.y, sd.z);
+    const double t0 = GetTime();
+    lm::Result R = lm::Bake(hf.valid() ? &hf : nullptr, tris, P, progress);
+    Image img = {R.rgba.data(), R.resX, R.resZ, 1, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
+    {
+        std::error_code ec;
+        std::filesystem::create_directories(std::filesystem::path(pngPath).parent_path(), ec);
+    }
+    if (!ExportImage(img, pngPath.c_str())) { say("could not write %s", pngPath.c_str()); return false; }
+    say("done in %.1f s -> %s", GetTime() - t0, pngPath.c_str());
+    // adopt it as this world's lightmap (OZONE coordinates)
+    LightmapInfo L;
+    L.rel = relPath; L.x0 = P.x0; L.y0 = P.z0; L.sizeX = P.sizeX; L.sizeY = P.sizeZ;
+    L.zMin = R.yMin; L.zRange = R.yRange;
+    L.sun[0] = sd.x; L.sun[1] = sd.z; L.sun[2] = sd.y;
+    if (m_lightmapTex.id > 0) UnloadTexture(m_lightmapTex);
+    m_lightmapTex = LoadTextureFromImage(img);
+    SetTextureFilter(m_lightmapTex, TEXTURE_FILTER_BILINEAR);
+    SetTextureWrap(m_lightmapTex, TEXTURE_WRAP_CLAMP);
+    L.active = m_lightmapTex.id > 0;
+    m_lightmapInfo = L;
+    if (lineOut) *lineOut = LightmapLine();
+    return true;
 }

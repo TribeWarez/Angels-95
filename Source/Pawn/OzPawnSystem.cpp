@@ -1,4 +1,5 @@
-﻿#include "OzPawnSystem.hpp"
+﻿#include "../Game/Rpg/RpgData.hpp"
+#include "OzPawnSystem.hpp"
 #include "../Physics/HitVolume.hpp"
 #include "../Renderer/OzAssetMapper.hpp"
 #include "../Package/PackageAssetLoader.hpp"
@@ -6,6 +7,7 @@
 #include "../Renderer/CombatFX.hpp"
 #include "../Renderer/CombatFeedback.hpp"
 #include "../Renderer/WindShader.hpp"
+#include "../Audio/PickupSounds.hpp"
 #include "../Particle/OzParticleSimulationManager.hpp"
 #include "../Audio/SoundManager.hpp"
 #include "../Script/LightningEntityManager.hpp"
@@ -684,7 +686,13 @@ void PawnSystem::UpdateProjectiles(float dt) {
                     // shard and a shock hit a star even in the same colour.
                     CombatFX::Instance().ArmMuzzleFlash(hitPos, 0.16f, p.tint, p.element);
                 }
-                ApplyPawnDamage(pawn, (int)p.damage);
+                bool shock = false;
+                ApplyPawnDamage(pawn, LightningEntityManager::Instance().RollPlayerHit(
+                                          (int)p.damage, &shock));
+                if (shock)
+                    CombatFX::Instance().SpawnImpact(
+                        {pawn.position.x, pawn.position.y + 1.0f, pawn.position.z}, {0, 1, 0},
+                        Color{60, 230, 255, 255}, 24, 9.0f);
                 // Elemental condition: fire burns, frost chills. Applied after the
                 // damage so a killing blow does not start a DoT on a corpse (the
                 // status apply rejects a DEAD pawn).
@@ -715,9 +723,89 @@ void PawnSystem::UpdateProjectiles(float dt) {
         m_projectiles.end());
 }
 
+// Soft-edged white strip: bright along the middle, fading to both sides.
+static Texture2D TracerTexture() {
+    static Texture2D tex{};
+    if (tex.id == 0) {
+        Image img = GenImageColor(4, 32, BLANK);
+        for (int y = 0; y < 32; ++y) {
+            const float d = std::fabs((y + 0.5f) / 16.0f - 1.0f);
+            const unsigned char a = (unsigned char)(255.0f * (1.0f - d * d));
+            for (int x = 0; x < 4; ++x) ImageDrawPixel(&img, x, y, {255, 255, 255, a});
+        }
+        tex = LoadTextureFromImage(img);
+        UnloadImage(img);
+        SetTextureFilter(tex, TEXTURE_FILTER_BILINEAR);
+        SetTextureWrap(tex, TEXTURE_WRAP_CLAMP);
+    }
+    return tex;
+}
+
+// Camera-facing textured strip from tail (narrow) to head (wide).
+static void TracerStrip(Vector3 tail, Vector3 head, Vector3 eye, float tailW,
+                        float headW, Color col) {
+    const Vector3 side = Vector3Normalize(Vector3CrossProduct(
+        Vector3Subtract(head, tail), Vector3Subtract(eye, head)));
+    auto v = [&](Vector3 p, float w, float u, float t) {
+        const Vector3 q = Vector3Add(p, Vector3Scale(side, w));
+        rlTexCoord2f(u, t);
+        rlVertex3f(q.x, q.y, q.z);
+    };
+    rlColor4ub(col.r, col.g, col.b, col.a);
+    v(tail, -tailW, 0.0f, 0.0f);
+    v(tail, tailW, 0.0f, 1.0f);
+    v(head, headW, 1.0f, 1.0f);
+    v(head, -headW, 1.0f, 0.0f);
+}
+
+// A bright tapered streak with a soft glow, from the barrel to the crosshair.
+static void DrawBulletTracer(const ProjectileNode& p, Vector3 eye) {
+    const float speed = Vector3Length(p.velocity);
+    if (speed <= 0.01f) return;
+    const Vector3 dir = Vector3Scale(p.velocity, 1.0f / speed);
+    const float travelled = speed * p.age;
+    constexpr float kLength = 4.0f;     // world units
+    constexpr float kConverge = 30.0f;  // distance to join the real path
+    // Point on the drawn path `back` units behind the round.
+    auto at = [&](float back) {
+        const float k = std::max(0.0f, 1.0f - (travelled - back) / kConverge);
+        return Vector3Add(Vector3Subtract(p.position, Vector3Scale(dir, back)),
+                          Vector3Scale(p.visualOffset, k));
+    };
+    const float len = std::min(kLength, travelled);
+    if (len <= 0.05f) return;
+    const Vector3 head = at(0.0f), tail = at(len);
+    BeginBlendMode(BLEND_ADDITIVE);
+    rlDisableDepthMask();
+    rlDisableBackfaceCulling();
+    rlSetTexture(TracerTexture().id);
+    rlBegin(RL_QUADS);
+    TracerStrip(tail, head, eye, 0.010f, 0.070f, Fade(p.tint, 0.55f));
+    TracerStrip(tail, head, eye, 0.004f, 0.022f, Color{255, 245, 215, 255});
+    // Pointed nose.
+    const Vector3 nose = Vector3Add(head, Vector3Scale(dir, 0.18f));
+    TracerStrip(head, nose, eye, 0.070f, 0.0f, Fade(p.tint, 0.55f));
+    TracerStrip(head, nose, eye, 0.022f, 0.0f, Color{255, 245, 215, 255});
+    rlEnd();
+    rlSetTexture(0);
+    rlDrawRenderBatchActive();
+    rlEnableBackfaceCulling();
+    rlEnableDepthMask();
+    EndBlendMode();
+}
+
+// Bullets are drawn as tracer streaks: the ammo meshes are a centimetre long
+// and seen end-on, so they only ever read as a ball. Call after all solid world
+// geometry, because the streaks write no depth and would be painted over.
+void PawnSystem::DrawBulletTracers(Vector3 eye) const {
+    for (const auto& p : m_projectiles)
+        if (p.active && !p.spell) DrawBulletTracer(p, eye);
+}
+
 void PawnSystem::DrawProjectiles(Camera3D& camera, Shader litShader) {
     for (auto& p : m_projectiles) {
         if (!p.active) continue;
+        if (!p.spell) continue;  // bullets: DrawBulletTracers
         // Per-weapon projectile visual: draw the configured model submesh when
         // available, else fall back to a glowing tracer sphere.
         if (!p.meshPath.empty()) {
@@ -770,7 +858,11 @@ void PawnSystem::DrawProjectiles(Camera3D& camera, Shader litShader) {
             CombatFX::Instance().DrawGlow(camera, p.position, c, 0.85f, p.element);
         // Optional glow sprite
         if (p.sprite && p.sprite->id > 0) {
+            rlDrawRenderBatchActive();
+            rlDisableDepthMask();   // see-through texels must not hide models
             DrawBillboard(camera, *p.sprite, p.position, 0.5f, WHITE);
+            rlDrawRenderBatchActive();
+            rlEnableDepthMask();
         }
     }
 }
@@ -887,6 +979,9 @@ void PawnSystem::UpdatePickups(float dt, Vector3 playerPos, BoundingBox playerBo
                     LightningEntityManager::Instance().HasHotbarDef(pd->name))
                     continue;
             }
+            // Gear and level items: wear or carry. With no room it stays put.
+            const int carried = CarriedItemId(n.typeName.c_str());
+            if (carried && !CanReceiveCarried(gInventory, carried)) continue;
             n.active = false;
 
             // Map typeName to item ID via LightningScript entity registry
@@ -910,13 +1005,12 @@ void PawnSystem::UpdatePickups(float dt, Vector3 playerPos, BoundingBox playerBo
             }
             n.respawnTimer = n.respawnTime;
             if (itemId == 0) {
-                // Fallback: scan ItemDB by name
-                for (int i = 0; i < ITEM_DB_SIZE; i++) {
-                    if (!ItemDB[i].name) continue; // uninitialized tail entries
-                    std::string dbName(ItemDB[i].name);
+                // Fallback: scan the item table by name
+                for (const ItemDBEntry& entry : Items().entries) {
+                    std::string dbName(entry.name);
                     // Remove spaces for comparison: "Health Vial" -> "HealthVial"
                     dbName.erase(std::remove(dbName.begin(), dbName.end(), ' '), dbName.end());
-                    if (dbName == n.typeName) { itemId = ItemDB[i].id; break; }
+                    if (dbName == n.typeName) { itemId = entry.id; break; }
                 }
             }
             // Second fallback: map pickup_category onto an item id, for defs
@@ -937,10 +1031,13 @@ void PawnSystem::UpdatePickups(float dt, Vector3 playerPos, BoundingBox playerBo
             }
 
             const ItemDBEntry* def = (itemId > 0) ? GetItemDef(itemId) : nullptr;
-            if (def) {
+            if (carried) {
+                itemId = carried;
+                ReceiveCarried(gInventory, carried);
+            } else if (def) {
                 // Single shared effect path (see Items.hpp ApplyItemEffect).
                 if (def->category == ItemCategory::COIN) {
-                    gInventory.coins += def->value;
+                    gInventory.coins += LootedCoins(def->value);
                 } else if (!ApplyItemEffect(*def, 1)) {
                     if (!gInventory.AddToBackpack(itemId, 1))
                         OZ_WARN("Pickup: backpack full, '%s' lost", def->name);
@@ -990,6 +1087,10 @@ void PawnSystem::UpdatePickups(float dt, Vector3 playerPos, BoundingBox playerBo
             }
 
             OZ_INFO("Pickup collected: %s (itemId=%d)", n.typeName.c_str(), itemId);
+            oz::PlayPickupSound(itemId,
+                                edef && (edef->type == EntityType::ARMOR ||
+                                         edef->type == EntityType::UPGRADE),
+                                edef && edef->type == EntityType::WEAPON);
             m_pickupFeedback.collected = true;
             m_pickupFeedback.typeName = n.typeName;
             m_pickupFeedback.itemId = itemId;
@@ -1038,9 +1139,9 @@ void PawnSystem::EnsurePortalVisual() {
 
     UploadMesh(&mesh, false);
     m_portalQuadModel = LoadModelFromMesh(mesh);
-    m_portalTexture = LoadTextureWithFallback("GameData/Tex/Global/EFX/cas_win_black#.png");
+    m_portalTexture = LoadTextureWithFallback("GameData/Global/EFX/cas_win_black#.png");
     if (m_portalTexture.id == 0)
-        OZ_WARN("Portal shimmer texture not found: GameData/Tex/Global/EFX/cas_win_black#.png");
+        OZ_WARN("Portal shimmer texture not found: GameData/Global/EFX/cas_win_black#.png");
 }
 
 void PawnSystem::UnloadPortalVisual() {
@@ -1254,6 +1355,14 @@ void PawnSystem::Update(Vector3 playerPos, float dt,
 
         PawnDef* def = FindDef(p.defName.c_str());
         const bool hover = def && def->hover;
+
+        // Safe hubs (: hub defs): nobody inside is prey, nothing hunts inside.
+        const oz::rpg::Content& npcData = oz::rpg::Data();
+        if (npcData.HubAt(oz::rpg::g_currentWorld, playerPos.x, playerPos.z) ||
+            npcData.HubAt(oz::rpg::g_currentWorld, p.position.x, p.position.z)) {
+            distToPlayer = 1.0e9f;
+            if (p.state == PawnState::CHASE) TransitionState(p, PawnState::RETURN);
+        }
 
         switch (p.state) {
             case PawnState::IDLE:
@@ -1960,6 +2069,7 @@ void PawnSystem::DrawEntities(Camera3D& camera, Shader litShader, Shader windSha
                     n.meshPath, n.texturePath, n.baseDir, true);
         }
         if (!n.mesh || !n.mesh->Valid()) continue;
+        oz::Mesh* drawMesh = n.mesh.get();   // swapped for the LOD model below when far enough
 
         {
             const BoundingBox& lb = n.mesh->Bounds();
@@ -1979,6 +2089,28 @@ void PawnSystem::DrawEntities(Camera3D& camera, Shader litShader, Shader windSha
             if (oz::diag::PerfOn("cull") && !AabbInFrustum(meshPlanes, wb)) {
                 OZ_PROFILE_COUNT("props.culled");
                 continue;
+            }
+            // Distance LOD for small detail (merged grass). Measured to the near edge of the box, so a
+            // large merged cell does not vanish while part of it is still close. Ortho editor panes sit
+            // far from the level by design and are exempt.
+            if (n.maxDrawDistance > 0.0f && oz::diag::PerfOn("cull") &&
+                camera.projection == CAMERA_PERSPECTIVE) {
+                const float dx = n.position.x - camera.position.x;
+                const float dz = n.position.z - camera.position.z;
+                if (sqrtf(dx * dx + dz * dz) - horiz > n.maxDrawDistance) {
+                    OZ_PROFILE_COUNT("props.culled");
+                    continue;
+                }
+            }
+            if (n.lodDistance > 0.0f && !n.lodPath.empty() && !n.skeletal && n.animFile.empty() &&
+                camera.projection == CAMERA_PERSPECTIVE) {
+                const float dx = n.position.x - camera.position.x;
+                const float dz = n.position.z - camera.position.z;
+                if (sqrtf(dx * dx + dz * dz) - horiz > n.lodDistance) {
+                    if (!n.lodMesh)
+                        n.lodMesh = oz::MeshCache::Instance().GetStatic(n.lodPath, n.texturePath, n.baseDir, true);
+                    if (n.lodMesh && n.lodMesh->Valid()) { drawMesh = n.lodMesh.get(); OZ_PROFILE_COUNT("props.lod"); }
+                }
             }
         }
         OZ_PROFILE_COUNT("props.drawn");
@@ -2019,7 +2151,7 @@ void PawnSystem::DrawEntities(Camera3D& camera, Shader litShader, Shader windSha
             shader = windShader;
             Vector4 wind = SampleWind(n.position);
             if (wind.z > 0.0f) {
-                const BoundingBox& b = n.mesh->Bounds();
+                const BoundingBox& b = drawMesh->Bounds();
                 oz::SetWindUniforms(shader, wind, (float)GetTime(), b.min.y,
                                     b.max.y - b.min.y);
             } else {
@@ -2038,7 +2170,7 @@ void PawnSystem::DrawEntities(Camera3D& camera, Shader litShader, Shader windSha
                 meshMat.emissive = asset->emissive;
                 meshMat.normalStrength = asset->normalStrength;
                 meshMat.emissiveScale = asset->emissiveScale;
-                n.mesh->SetMaterial(meshMat);
+                drawMesh->SetMaterial(meshMat);
             }
         }
 
@@ -2046,8 +2178,8 @@ void PawnSystem::DrawEntities(Camera3D& camera, Shader litShader, Shader windSha
         t.position = n.position;
         t.yaw = n.yaw;
         t.scale = {n.scale, n.scale, n.scale};
-        n.mesh->Draw(t, shader);
-        n.mesh->ClearMaterial();
+        drawMesh->Draw(t, shader);
+        drawMesh->ClearMaterial();
     }
 
     // Zone billboards at center of bounding box (volumes live in ZoneManager),

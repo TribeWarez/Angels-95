@@ -1,0 +1,17 @@
+entity "Vital_Mana" : hudelement extends "VitalBar" {
+    stats {
+        order = 2
+        source = "mana"
+        tag = "MP"
+        art_empty = "ui_mp_empty"
+        art_fill = "ui_mp_fill"
+        art_width = 1242
+        art_height = 167
+        fill_x = 280
+        fill_y = 62
+        fill_width = 784
+        fill_height = 51
+        color = (52,104,220)
+        advance = 47
+    }
+}

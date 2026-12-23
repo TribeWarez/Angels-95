@@ -1,0 +1,38 @@
+entity "selenite_blade" : weapon {
+    mesh = "selenite_blade_lvl1.obj"
+    texture = "selenite_blade_lvl1_texture.png"
+    icon = "selenite_blade_icon.png"
+    stats {
+        damage = 40
+        swing_speed = 0.8
+        reach = 3.0
+        stamina_cost = 15
+        // This def had no viewmodel_* keys at all, so it fell back to ViewModel's
+        // defaults: rot = 0 left the sword's 3.9-unit long axis vertical on
+        // screen (~15x oversized at 0.45 units). The blade's long axis is Y, so
+        // a Y yaw cannot fix it - it needs a 90 deg pitch about X to lay the
+        // blade along screen depth.
+        viewmodel_offset = (0.52, -0.24, 0.83)
+        viewmodel_rot = (-45, 98, 0)
+        viewmodel_scale = 1.15
+        viewmodel_swing = 0.45
+        // The 3.9-unit source model is right for the viewmodel (ViewModel::Fit
+        // normalises source scales) but four times too long on the ground: a
+        // drawn pickup uses this _unfitted_ size times the historical 1.5, so
+        // the blade stood as tall as two players. 1.5 * 0.2 * 3.9 = 1.17 units.
+        mesh_scale = 0.2
+        // Melee sound stats.
+        swing_sound = GameData/Audio/Sounds/Entities/boot2.wav
+        swing_volume = 0.6
+        swing_pitch = 1.2
+    }
+    actions {
+        on_swing {
+            say "Slash! (40 damage)"
+            set_cooldown 0.8
+        }
+        on_hit {
+            say "Blade connects!"
+        }
+    }
+}

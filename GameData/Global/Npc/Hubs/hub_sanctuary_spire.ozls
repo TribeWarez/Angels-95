@@ -1,0 +1,9 @@
+entity "hub_sanctuary_spire" : hub {
+    // Moonlit Sanctuary district (tools/gen_moonlit_sanctuary.py). Monsters do not attack or enter here.
+    title = "Crystal Spire"
+    stats {
+        world = Moonlit_Hill
+        pos = (46.0, -16.0, 13.05)
+        radius = 30
+    }
+}

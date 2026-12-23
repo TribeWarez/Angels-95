@@ -1,8 +1,16 @@
+#include "../../Menu/CharacterPreview.hpp"
+#include "../../UI/RpgUi.hpp"
+#include "../../PlayerProfile.hpp"
 #include "../../WindowsCompat.hpp"
 #include "InventoryBehaviour.hpp"
 #include "../Items.hpp"
+#include "../../Package/PackageAssetLoader.hpp"
 #include "../OzPawnSystem.hpp"
 #include "SlotBar.hpp"
+#include "../HotbarItems.hpp"
+#include "../../UI/AngelHud.hpp"
+#include <unordered_map>
+#include "../../Menu/MenuStyle.hpp"
 #include "../../Script/LightningEntityManager.hpp"
 #include "../../Script/LightningEntityRegistry.hpp"
 #include "../../Input/Keybinds.hpp"
@@ -17,9 +25,27 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include "../../Audio/PickupSounds.hpp"
 
 void InventoryBehaviour::Emit(const std::string& msg) {
     if (m_messageSink) m_messageSink(msg);
+}
+
+namespace {
+Texture2D ItemIcon(const ItemDBEntry& def);
+void FitIcon(Texture2D t, Rectangle box, Color tint);
+}  // namespace
+
+// Only things a key press can consume belong on the hotbar.
+static bool IsHotbarUsable(const ItemDBEntry& def) {
+    return def.category == ItemCategory::HEALTH_VIAL || def.category == ItemCategory::MANA_VIAL ||
+           def.category == ItemCategory::ENERGY_CRYSTAL || def.category == ItemCategory::BIO_VIAL;
+}
+
+static int BackpackSlotOf(int itemId) {
+    for (int i = 0; i < BACKPACK_SLOTS; i++)
+        if (gInventory.backpack[i].itemId == itemId && gInventory.backpack[i].quantity > 0) return i;
+    return -1;
 }
 
 // ---------------------------------------------------------------------------
@@ -36,10 +62,52 @@ bool InventoryBehaviour::UseBackpackItem(int slot) {
     // purpose: they previously fell into a usable case, so using a coin stack
     // minted a coin per click instead of doing nothing.
     if (def->category == ItemCategory::COIN) return false;
-    if (!ApplyItemEffect(*def, 1)) return false;
+    if (IsGearItem(*def)) return EquipFromBackpack(slot);
+    if (def->category == ItemCategory::BIO_VIAL)
+        LightningEntityManager::Instance().DrinkVial(def->value);
+    else if (!ApplyItemEffect(*def, 1)) return false;
 
     gInventory.RemoveFromBackpack(slot);
     Emit(std::string("Used ") + def->name);
+    return true;
+}
+
+// Wear the piece in this cell; whatever was worn moves into the cell.
+bool InventoryBehaviour::EquipFromBackpack(int slot) {
+    if (slot < 0 || slot >= BACKPACK_SLOTS) return false;
+    const ItemDBEntry* def = GetItemDef(gInventory.backpack[slot].itemId);
+    if (!def || !IsGearItem(*def) || gInventory.backpack[slot].quantity <= 0) return false;
+    const EntityDef* piece =
+        LightningEntityRegistry::Instance().Find(oz::gear::DefName(def->id));
+    if (!piece) return false;
+    auto& lem = LightningEntityManager::Instance();
+    int worn[EQUIP_SLOT_COUNT];
+    lem.WornGearIds(worn);
+    const int previous = worn[(int)def->equipSlot];
+    if (!lem.AutoEquip(piece)) return false;
+    gInventory.backpack[slot] = previous ? BackpackSlot{previous, 1} : BackpackSlot{-1, 0};
+    Emit(std::string("Equipped ") + def->name);
+    if (m_feedbackSink) m_feedbackSink();
+    return true;
+}
+
+// Take a piece off into the backpack. It stays on when there is no room.
+bool InventoryBehaviour::UnequipToBackpack(int slot) {
+    auto& lem = LightningEntityManager::Instance();
+    int worn[EQUIP_SLOT_COUNT];
+    lem.WornGearIds(worn);
+    if (slot < 0 || slot >= EQUIP_SLOT_COUNT) return false;
+    if (!worn[slot]) {                     // armor without a gear_id: as before
+        lem.EquipmentUnequip(slot);
+        return true;
+    }
+    const std::string name = oz::gear::DefName(worn[slot]);
+    lem.EquipmentUnequip(slot);
+    if (!gInventory.AddToBackpack(worn[slot], 1)) {
+        lem.AutoEquip(LightningEntityRegistry::Instance().Find(name));
+        Emit("Backpack full");
+        return false;
+    }
     return true;
 }
 
@@ -119,20 +187,101 @@ bool InventoryBehaviour::DropEquipmentSlot(int slot, const Camera3D& cam) {
 // ---------------------------------------------------------------------------
 // HUD: always-visible player stat bars
 // ---------------------------------------------------------------------------
+namespace {
+
+// Ammo, armor bundle, gear and level items have no AssetMapper alias, so they
+// load their own ItemDB icon.
+Texture2D ItemIcon(const ItemDBEntry& def) {
+    if (def.id == item_id::AMMO || def.id == item_id::ARMOR || def.id >= 600) {
+        static std::unordered_map<std::string, Texture2D> cache;
+        auto it = cache.find(def.iconPath);
+        if (it == cache.end()) {
+            Texture2D t = LoadTextureWithFallback(def.iconPath);
+            if (t.id > 0) { GenTextureMipmaps(&t); SetTextureFilter(t, TEXTURE_FILTER_TRILINEAR); }
+            it = cache.emplace(def.iconPath, t).first;
+        }
+        return it->second;
+    }
+    const char* alias = nullptr;
+    switch (def.category) {
+        case ItemCategory::HEALTH_VIAL:    alias = "HealthVial"; break;
+        case ItemCategory::MANA_VIAL:      alias = "ManaVial"; break;
+        case ItemCategory::ENERGY_CRYSTAL: alias = "EnergyCrystal"; break;
+        case ItemCategory::KEY:            alias = "Key"; break;
+        case ItemCategory::COIN:           alias = "Coin"; break;
+        case ItemCategory::POWERUP:        alias = "Powerup"; break;
+        default: break;
+    }
+    return alias ? AssetMapper::Instance().GetTexture(alias) : Texture2D{};
+}
+
+void FitIcon(Texture2D t, Rectangle box, Color tint = WHITE) {
+    if (t.id == 0 || t.width <= 0 || t.height <= 0) return;
+    const float k = fminf(box.width / t.width, box.height / t.height);
+    const float w = t.width * k, h = t.height * k;
+    DrawTexturePro(t, {0, 0, (float)t.width, (float)t.height},
+                   {box.x + (box.width - w) / 2, box.y + (box.height - h) / 2, w, h},
+                   {0, 0}, 0.0f, tint);
+}
+
+// Where the in-world hotbar sits (authored art, else the plain fallback).
+Rectangle HotbarRect() {
+    Rectangle r{};
+    SlotBarOptions opt;
+    if (SlotBarScreenRect(opt, r)) return r;
+    const float k = angelsui::BarScale();
+    const float w = (float)(8 * (int)(50 * k) + 7 * (int)(4 * k));
+    return {(GetScreenWidth() - w) * 0.5f, GetScreenHeight() - 70.0f * k, w, 50.0f * k};
+}
+
+
+}  // namespace
+
 void InventoryBehaviour::DrawHud(const Camera3D& cam, int ticker, bool isCrouching, bool isSprinting) {
     // Respawn countdown (scoreboard-while-dead). Frame time rather than a passed
     // dt: DrawHud has no dt and every caller runs exactly once per frame.
     TickDeathState(GetFrameTime());
+
+    static const bool hotbarHooked = [this] {
+        oz::hotbar::Load();
+        oz::hotbar::use = [this](int slot) {
+            const int id = oz::hotbar::ids[slot];
+            if (!id) return false;
+            if (oz::rpg::ui::Open()) return true;         // 1-9 answer the dialogue there
+            const int at = BackpackSlotOf(id);
+            const ItemDBEntry* def = GetItemDef(id);
+            if (at >= 0) UseBackpackItem(at);
+            else if (def) Emit(std::string("No ") + def->name + " left");
+            return true;
+        };
+        oz::hotbar::draw = [](int slot, float x, float y, float w, float h) {
+            const ItemDBEntry* def = GetItemDef(oz::hotbar::ids[slot]);
+            if (!def) return;
+            int count = 0;
+            for (const auto& b : gInventory.backpack)
+                if (b.itemId == def->id) count += b.quantity;
+            const float pad = w * 0.14f;
+            FitIcon(ItemIcon(*def), {x + pad, y + pad, w - 2 * pad, h - 2 * pad},
+                    count > 0 ? WHITE : Color{255, 255, 255, 80});
+            const char* n = TextFormat("%d", count);
+            const int fs = std::max(10, (int)(h * 0.24f));
+            angelsui::TextShadow(n, x + w - MeasureText(n, fs) - 5, y + h - fs - 4, fs, WHITE);
+        };
+        return true;
+    }();
+    (void)hotbarHooked;
     const int sw = GetScreenWidth();
     const int sh = GetScreenHeight();
     float hudS = g_hudScale;
     if (hudS < 0.5f) hudS = 0.5f;
     if (hudS > 2.0f) hudS = 2.0f;
-    int bar_w = (int)(220 * hudS);
-    int bar_h = (int)(14 * hudS);
-    int pad = (int)(6 * hudS);
-    int x = pad;
-    int y = pad;
+    // Unit frame, XP bar and weapon panel also grow with the window so they stay
+    // readable above 1080p. Authored for a 900px-tall window.
+    float ui = (float)sh / 900.0f;
+    if (ui < 0.9f) ui = 0.9f;
+    if (ui > 1.6f) ui = 1.6f;
+    ui *= hudS;
+    auto U = [ui](float v) { return (int)(v * ui + 0.5f); };
 
     if (m_xpFlashTimer > 0.0f) m_xpFlashTimer -= GetFrameTime();
     if (m_levelUpTimer > 0.0f) m_levelUpTimer -= GetFrameTime();
@@ -157,136 +306,238 @@ void InventoryBehaviour::DrawHud(const Camera3D& cam, int ticker, bool isCrouchi
         }
     }
 
-    // Level
-    DrawTextEx(GetFontDefault(), TextFormat("Lv.%d", LightningEntityManager::Instance().GetPlayerLevel()),
-               {(float)x, (float)y}, 14.0f * hudS, 1.0f, WHITE);
-    y += (int)(18 * hudS);
+    auto& lem = LightningEntityManager::Instance();
+    const bool panelFree = angelhud::PointerFree();
+    const float base = angelhud::BaseScale();
+    (void)base;
 
-    // XP bar
-    int xp_w = bar_w - (int)(40 * hudS);
-    DrawTextEx(GetFontDefault(), "XP", {(float)x, (float)y}, 12.0f * hudS, 1.0f, LIGHTGRAY);
-    int xpToNext = LightningEntityManager::Instance().GetPlayerXPToNext();
-    if (xpToNext > 0) {
-        int xp = LightningEntityManager::Instance().GetPlayerXP();
-        float xp_pct = (float)xp / xpToNext;
-        if (xp_pct < 0.0f) xp_pct = 0.0f;
-        if (xp_pct > 1.0f) xp_pct = 1.0f;
-        int bx = x + (int)(30 * hudS);
-        DrawRectangle(bx - 1, y - 1, xp_w + 2, bar_h + 2, (Color){10, 10, 10, 200});
-        DrawRectangle(bx, y, xp_w, bar_h, (Color){25, 25, 35, 235});
-        DrawRectangle(bx, y, (int)(xp_pct * xp_w), bar_h, SKYBLUE);
-        // Gain flash: an overlay that fades out over the fill, instead of tinting
-        // the fill itself (tinting made the bar look EMPTY at the end of the
-        // flash, since the tint's alpha was the fade).
-        if (m_xpFlashTimer > 0.0f) {
-            float ft = m_xpFlashTimer / 0.6f;
-            if (ft < 0.0f) ft = 0.0f;
-            if (ft > 1.0f) ft = 1.0f;
-            DrawRectangle(bx, y, (int)(xp_pct * xp_w), bar_h,
-                          (Color){255, 246, 190, (unsigned char)(180 * ft)});
-        }
-        DrawTextEx(GetFontDefault(), TextFormat("%d/%d", xp, xpToNext), {(float)(bx + 4), (float)(y + 1)}, 10.0f * hudS, 1.0f, WHITE);
-        if (m_xpFlashTimer > 0.0f && m_xpFlashGain > 0) {
-            float ft = m_xpFlashTimer / 0.6f;
-            if (ft < 0.0f) ft = 0.0f;
-            Color fc = {255, 240, 160, (unsigned char)(230 * ft)};
-            DrawTextEx(GetFontDefault(), TextFormat("+%d XP", m_xpFlashGain), {(float)(bx + xp_w - (int)(42 * hudS)), (float)(y - (int)(14 * hudS))}, 12.0f * hudS, 1.0f, fc);
-        }
-    } else {
-        int bx = x + (int)(30 * hudS);
-        DrawRectangle(bx - 1, y - 1, xp_w + 2, bar_h + 2, (Color){10, 10, 10, 200});
-        DrawRectangle(bx, y, xp_w, bar_h, (Color){25, 25, 35, 235});
-    }
-    y += bar_h + pad;
-
-    // Health bar
-    float hpMax = LightningEntityManager::Instance().GetPlayerMaxHealth();
-    float hp = LightningEntityManager::Instance().GetPlayerHealth();
-    float hp_pct = (hpMax > 0) ? (hp / hpMax) : 0;
-    if (hp_pct < 0.0f) hp_pct = 0.0f;
-    if (hp_pct > 1.0f) hp_pct = 1.0f;
-    DrawTextEx(GetFontDefault(), TextFormat("HP %d/%d", (int)hp, (int)hpMax), {(float)x, (float)y}, 12.0f * hudS, 1.0f, WHITE);
-    DrawRectangle(x - 1, y + (int)(14 * hudS) - 1, bar_w + 2, bar_h + 2, (Color){10, 10, 10, 200});
-    DrawRectangle(x, y + (int)(14 * hudS), bar_w, bar_h, (Color){60, 12, 12, 235});
-    DrawRectangle(x, y + (int)(14 * hudS), (int)(hp_pct * bar_w), bar_h, (Color){230, 40, 40, 255});
-    y += (int)(14 * hudS) + bar_h + pad;
-
-    // Mana bar
-    float mpMax = LightningEntityManager::Instance().GetPlayerMaxMana();
-    float mp = LightningEntityManager::Instance().GetPlayerMana();
-    float mp_pct = (mpMax > 0) ? (mp / mpMax) : 0;
-    if (mp_pct < 0.0f) mp_pct = 0.0f;
-    if (mp_pct > 1.0f) mp_pct = 1.0f;
-    DrawTextEx(GetFontDefault(), TextFormat("MP %d/%d", (int)mp, (int)mpMax), {(float)x, (float)y}, 12.0f * hudS, 1.0f, WHITE);
-    DrawRectangle(x - 1, y + (int)(14 * hudS) - 1, bar_w + 2, bar_h + 2, (Color){10, 10, 10, 200});
-    DrawRectangle(x, y + (int)(14 * hudS), bar_w, bar_h, (Color){12, 18, 60, 235});
-    DrawRectangle(x, y + (int)(14 * hudS), (int)(mp_pct * bar_w), bar_h, (Color){70, 130, 255, 255});
-    y += (int)(14 * hudS) + bar_h + pad;
-
-    // Psychic Energy bar
-    float peMax = LightningEntityManager::Instance().GetPlayerMaxPsychicEnergy();
-    float pe = LightningEntityManager::Instance().GetPlayerPsychicEnergy();
-    float pe_pct = (peMax > 0) ? (pe / peMax) : 0;
-    if (pe_pct < 0.0f) pe_pct = 0.0f;
-    if (pe_pct > 1.0f) pe_pct = 1.0f;
-    DrawTextEx(GetFontDefault(), TextFormat("PE %d/%d", (int)pe, (int)peMax), {(float)x, (float)y}, 12.0f * hudS, 1.0f, WHITE);
-    DrawRectangle(x - 1, y + (int)(14 * hudS) - 1, bar_w + 2, bar_h + 2, (Color){10, 10, 10, 200});
-    DrawRectangle(x, y + (int)(14 * hudS), bar_w, bar_h, (Color){38, 12, 54, 235});
-    DrawRectangle(x, y + (int)(14 * hudS), (int)(pe_pct * bar_w), bar_h, (Color){170, 90, 255, 255});
-    y += (int)(14 * hudS) + bar_h + pad;
-
-    // Current selected item/weapon (from EntityManager hotbar)
+    // === Vitals (top left): winged HP / MP / PE bars and the XP bar ==========
+    float leftY = 0.0f;
     {
-        auto& lem = LightningEntityManager::Instance();
-        EntityInstance* selEnt = lem.SelectedEntity();
-        int selSlot = lem.SelectedSlot() + 1;
-        const char* label = "Empty";
-        if (selEnt && selEnt->def)
-            label = selEnt->def->name.c_str();
-        DrawTextEx(GetFontDefault(), TextFormat("Slot %d: %s", selSlot, label),
-                   {(float)x, (float)y}, 12.0f * hudS, 1.0f, YELLOW);
-        y += (int)(16 * hudS);
-        // Ammo display for weapons
-        if (selEnt && selEnt->def && selEnt->def->type == EntityType::WEAPON) {
-            auto ait = selEnt->runtimeStats.find("ammo");
-            auto mit = selEnt->runtimeStats.find("magazine");
-            if (ait != selEnt->runtimeStats.end() && mit != selEnt->runtimeStats.end()) {
-                Color ammoCol = (ait->second <= 0.0f) ? RED : WHITE;
-                DrawTextEx(GetFontDefault(), TextFormat("Ammo: %.0f/%.0f", ait->second, mit->second),
-                           {(float)x, (float)y}, 12.0f * hudS, 1.0f, ammoCol);
-                y += (int)(16 * hudS);
+        const float S = angelhud::Scale(angelhud::EL_VITALS);
+        const EntityDef* vit = angelhud::ElementDef(angelhud::EL_VITALS);
+        const float x = angelhud::defs::Num(vit, "left", 8) * S, W = angelhud::defs::Num(vit, "width", 370) * S;
+        // One frame per "VitalBar" def, top to bottom in `order`.
+        static angelhud::defs::List vitalBars{"VitalBar", {}};
+        float y = vit ? angelhud::defs::Num(vit, "top", 6) * S : 6 * S, bottom = y;
+        for (const EntityDef* d : angelhud::Visible(angelhud::EL_VITALS) ? vitalBars.Get()
+                                                  : std::vector<const EntityDef*>{}) {
+            namespace hd = angelhud::defs;
+            const std::string source = hd::Str(d, "source");
+            float v = 0.0f, mx = 0.0f;
+            if (source == "health") { v = lem.GetPlayerHealth(); mx = lem.GetPlayerMaxHealth(); }
+            else if (source == "mana") { v = lem.GetPlayerMana(); mx = lem.GetPlayerMaxMana(); }
+            else if (source == "psychic") { v = lem.GetPlayerPsychicEnergy(); mx = lem.GetPlayerMaxPsychicEnergy(); }
+            else if (source == "xp") { v = (float)lem.GetPlayerXP(); mx = (float)lem.GetPlayerXPToNext(); }
+            const float w = W * hd::Num(d, "width", 1);
+            const float aspect = hd::Num(d, "art_height", 1) / std::max(1.0f, hd::Num(d, "art_width", 1));
+            const Rectangle dst = {x + hd::Num(d, "indent") * S, y, w, w * aspect};
+            const Rectangle fill = hd::Window(d);
+            angelhud::ArtBar(hd::Str(d, "art_empty").c_str(), hd::Str(d, "art_fill").c_str(), dst, fill,
+                             mx > 0 ? v / mx : 0.0f, hd::Rgb(d, "color", {214, 172, 62, 255}));
+            const int fs = std::max(9, (int)(hd::Num(d, "text_size", 13) * S));
+            const std::string tag = hd::Str(d, "tag");
+            const bool before = hd::Num(d, "tag_first") != 0;   // "XP 3 / 9" rather than "3 / 9 HP"
+            const char* val = before ? TextFormat("%s %d / %d", tag.c_str(), (int)v, (int)mx)
+                                     : TextFormat("%d / %d %s", (int)v, (int)mx, tag.c_str());
+            const float tx = hd::Num(d, "text_centered") != 0
+                ? dst.x + (fill.x + fill.width * 0.5f) * dst.width - MeasureText(val, fs) * 0.5f
+                : dst.x + (fill.x + fill.width) * dst.width - 8 * S - MeasureText(val, fs);
+            angelsui::TextShadow(val, tx, dst.y + (fill.y + fill.height * 0.5f) * dst.height - fs * 0.5f, fs, WHITE);
+            // The level number sits in the orb of the bar that asks for it.
+            if (hd::Num(d, "level_badge") != 0)
+                angelsui::TextCentered(TextFormat("%d", lem.GetPlayerLevel()),
+                                       dst.x + dst.width * hd::Num(d, "badge_x", 0.158f),
+                                       dst.y + dst.height * 0.50f - 9 * S, std::max(10, (int)(18 * S)),
+                                       {255, 232, 170, 255});
+            const float ft = fminf(1.0f, fmaxf(0.0f, m_xpFlashTimer / 0.6f));
+            if (source == "xp" && ft > 0.0f && m_xpFlashGain > 0)
+                angelsui::TextShadow(TextFormat("+%d XP", m_xpFlashGain), dst.x + dst.width + 6 * S,
+                                     dst.y + dst.height * 0.35f, std::max(10, (int)(13 * S)),
+                                     {255, 240, 160, (unsigned char)(255 * ft)});
+            bottom = dst.y + dst.height;
+            y += hd::Num(d, "advance", 50) * S;
+        }
+
+        angelhud::Resizable(angelhud::EL_VITALS, {x, 6 * S, W, bottom});
+        leftY = bottom + 4 * S;
+        if (isCrouching || isSprinting) {
+            angelsui::TextShadow(isCrouching ? "CROUCHING" : "SPRINTING", x + 30 * S, leftY, (int)(12 * S),
+                                 isCrouching ? Color{120, 200, 255, 255} : Color{255, 210, 120, 255});
+        }
+        leftY += 20 * S;
+    }
+
+    // === Action bar extras: quick backpack above, cast bar below =============
+    {
+        const float S = angelhud::Scale(angelhud::EL_ACTIONBAR);
+        const Rectangle hb = HotbarRect();
+        angelhud::Resizable(angelhud::EL_ACTIONBAR, hb);
+
+        namespace hd = angelhud::defs;
+        const EntityDef* act = angelhud::ElementDef(angelhud::EL_ACTIONBAR);
+        const float cell = hd::Num(act, "quick_cell", 44) * S, gap = hd::Num(act, "quick_gap", 4) * S;
+        constexpr int kQuickMax = 12;
+        const int quick = std::max(0, std::min(kQuickMax, (int)hd::Num(act, "quick_slots", 6)))
+                          * (angelhud::Visible(angelhud::EL_ACTIONBAR) ? 1 : 0);
+        int shown = 0;
+        int slots[kQuickMax];
+        for (int i = 0; i < BACKPACK_SLOTS && shown < quick; i++)
+            if (gInventory.backpack[i].itemId >= 0 && gInventory.backpack[i].quantity > 0 &&
+                GetItemDef(gInventory.backpack[i].itemId))
+                slots[shown++] = i;
+        const float stripW = quick * cell + std::max(0, quick - 1) * gap;
+        const float sx = hb.x + hb.width - stripW, sy = hb.y - cell - 6 * S;
+        const Rectangle tab = {sx + stripW - 150 * S, sy - 20 * S, 150 * S, 19 * S};
+        if (quick > 0) angelhud::Img(hd::Str(act, "art_quick_tab", "ui_quick_backpack_tab").c_str(), tab);
+        angelsui::TextCentered(quick > 0 && act ? act->title.c_str() : "", tab.x + tab.width / 2, tab.y + 5 * S,
+                               std::max(8, (int)(10 * S)), angelsui::kTextSoft);
+        angelhud::Claim({sx, tab.y, stripW, hb.y - tab.y});
+        for (int n = 0; n < quick; n++) {
+            const Rectangle r = {sx + n * (cell + gap), sy, cell, cell};
+            const bool hover = panelFree && CheckCollisionPointRec(GetMousePosition(), r);
+            angelhud::Box(hover ? "slot_hover" : "slot_normal", r);
+            if (n >= shown) continue;
+            const int i = slots[n];
+            const ItemDBEntry* def = GetItemDef(gInventory.backpack[i].itemId);
+            const Texture2D t = ItemIcon(*def);
+            if (t.id > 0) FitIcon(t, {r.x + 5 * S, r.y + 5 * S, r.width - 10 * S, r.height - 10 * S});
+            else angelsui::TextFit(def->name, r.x + 3, r.y + r.height / 2 - 5, 10, r.width - 6, angelsui::kText);
+            const int q = gInventory.backpack[i].quantity;
+            if (q > 1) {
+                const char* qt = TextFormat("%d", q);
+                const int fs = std::max(9, (int)(11 * S));
+                angelsui::TextShadow(qt, r.x + r.width - MeasureText(qt, fs) - 3 * S, r.y + r.height - fs - 2 * S, fs, WHITE);
+            }
+            if (hover) angelsui::TextCentered(def->name, r.x + r.width / 2, sy - 34 * S,
+                                              std::max(10, (int)(12 * S)), angelsui::kText);
+            if (angelhud::Clicked(r)) UseBackpackItem(i);
+        }
+
+        // Cast bar, under the hotbar, while a spell winds up.
+        std::string spell;
+        float t = 0.0f, dur = 0.0f;
+        if (lem.CurrentCast(spell, t, dur)) {
+            const EntityDef* cast = hd::Find("Hud_CastBar");
+            const float w = hd::Num(cast, "width", 390) * S;
+            const float aspect = hd::Num(cast, "art_height", 100) / std::max(1.0f, hd::Num(cast, "art_width", 889));
+            const Rectangle r = {hb.x + (hb.width - w) * 0.5f, hb.y + hb.height + 1, w, w * aspect};
+            const Rectangle f = hd::Window(cast);
+            angelhud::ArtBar(hd::Str(cast, "art_empty", "ui_cast_empty").c_str(),
+                             hd::Str(cast, "art_fill", "ui_cast_fill").c_str(), r, f, t / dur,
+                             hd::Rgb(cast, "color", {120, 200, 255, 255}));
+            const int fs = std::max(9, (int)(12 * S));
+            const char* label = TextFormat("CASTING: %s  (%.1fs / %.1fs)", angelsui::PrettyName(spell).c_str(), t, dur);
+            angelsui::TextShadow(label, r.x + (f.x + f.width * 0.5f) * w - MeasureText(label, fs) * 0.5f,
+                                 r.y + (f.y + f.height * 0.5f) * r.height - fs * 0.5f, fs, WHITE);
+        }
+    }
+
+    // === Weapon / ammo widget (bottom right) =================================
+    if (angelhud::Visible(angelhud::EL_WEAPON)) {
+        const float S = angelhud::Scale(angelhud::EL_WEAPON);
+        EntityInstance* sel = lem.SelectedEntity();
+        const std::string name = (sel && sel->def) ? angelsui::PrettyName(sel->def->name)
+                                                   : std::string("Empty");
+        float ammo = -1.0f, mag = -1.0f;
+        if (sel && sel->def && sel->def->type == EntityType::WEAPON) {
+            auto ait = sel->runtimeStats.find("ammo");
+            auto mit = sel->runtimeStats.find("magazine");
+            if (ait != sel->runtimeStats.end() && mit != sel->runtimeStats.end()) {
+                ammo = ait->second;
+                mag = mit->second;
             }
         }
-    }
+        const Rectangle bar = HotbarRect();
+        const EntityDef* wd = angelhud::ElementDef(angelhud::EL_WEAPON);
+        const float aspect = angelhud::defs::Num(wd, "art_height", 138) /
+                             std::max(1.0f, angelhud::defs::Num(wd, "art_width", 357));
+        const float w = fminf(angelhud::defs::Num(wd, "width", 270) * S,
+                              fmaxf(150.0f, sw - (bar.x + bar.width) - 14.0f)), h = w * aspect;
+        const Rectangle r = {sw - w - 10 * S, sh - h - 10 * S, w, h};
+        angelhud::Resizable(angelhud::EL_WEAPON, r);
+        if (!angelhud::Img(angelhud::defs::Str(wd, "art", "ui_weapon_widget").c_str(), r)) angelhud::Box("slot_normal", r);
+        if (sel && sel->def && sel->iconIdx >= 0)
+            if (Texture2D* icon = (Texture2D*)lem.GetIcon(sel->iconIdx))
+                FitIcon(*icon, {r.x + w * 0.09f, r.y + h * 0.17f, w * 0.42f, h * 0.66f});
+        angelsui::TextShadow(TextFormat("%d  %s", lem.SelectedSlot() + 1, name.c_str()), r.x + 8 * S,
+                             r.y - 15 * S, std::max(10, (int)(12 * S)), angelsui::kText);
+        const bool low = ammo >= 0.0f && mag > 0.0f && ammo <= mag * 0.25f;
+        const float right = r.x + w * 0.91f;
+        if (ammo >= 0.0f) {
+            const Color col = ammo <= 0.0f ? Color{255, 80, 70, 255}
+                            : low          ? Color{255, 180, 80, 255} : WHITE;
+            const char* big = TextFormat("%.0f", ammo);
+            const char* rest = TextFormat("/ %.0f", mag);
+            const int bigFs = (int)(30 * S), restFs = (int)(13 * S);
+            const float restX = right - MeasureText(rest, restFs);
+            angelsui::TextShadow(rest, restX, r.y + h * 0.31f, restFs, angelsui::kTextDim);
+            angelsui::TextShadow(big, restX - MeasureText(big, bigFs) - 6 * S, r.y + h * 0.20f, bigFs, col);
+            // One pip per round, grouped down to at most 15.
+            const int pips = std::max(1, std::min((int)angelhud::defs::Num(wd, "max_pips", 15), (int)mag));
+            const float px0 = r.x + w * 0.59f, pw = (right - px0) / pips;
+            const int lit = (int)std::ceil(pips * ammo / std::max(1.0f, mag));
+            for (int i = 0; i < pips; i++)
+                DrawRectangleRec({px0 + i * pw, r.y + h * 0.60f, fmaxf(1.0f, pw - 2 * S), h * 0.17f},
+                                 i < lit ? (low ? Color{240, 150, 70, 255} : Color{196, 214, 240, 255})
+                                         : Color{52, 66, 92, 255});
+            if (ammo <= 0.0f || low)
+                angelsui::TextShadow(ammo <= 0.0f ? "EMPTY" : "LOW AMMO", r.x + w * 0.59f, r.y + h * 0.80f,
+                                     std::max(8, (int)(9 * S)), col);
+        } else {
+            angelsui::TextCentered(sel && sel->def ? "READY" : "-", r.x + w * 0.75f, r.y + h * 0.42f,
+                                   (int)(13 * S), angelsui::kTextDim);
+        }
 
-    // Stashed overflow weapons. When the hotbar is full a collected weapon is
-    // queued rather than lost, so the player needs to know it is pending and
-    // how to free it (drop or consume a hotbar item).
-    {
-        int stashed = LightningEntityManager::Instance().StashedWeaponCount();
+        // Stashed overflow weapons: queued, not lost, so say how to collect them.
+        const int stashed = lem.StashedWeaponCount();
         if (stashed > 0) {
-            DrawTextEx(GetFontDefault(), TextFormat("Stored weapons: %d (free a hotbar slot)", stashed),
-                       {(float)x, (float)y}, 12.0f * hudS, 1.0f, (Color){255, 190, 90, 255});
-            y += (int)(16 * hudS);
+            const char* msg = TextFormat("%d weapon(s) stored - free a hotbar slot", stashed);
+            angelsui::TextShadow(msg, sw - MeasureText(msg, (int)(12 * S)) - 14 * S, r.y - 34 * S,
+                                 (int)(12 * S), {255, 190, 90, 255});
         }
     }
 
-    // Weapon fire indicator (brief pulse)
-    static double lastFireTime = 0;
-    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-        lastFireTime = GetTime();
-    }
-    if (GetTime() - lastFireTime < 0.15) {
-        DrawTextEx(GetFontDefault(), "FIRE", {(float)x, (float)y}, 18.0f * hudS, 1.0f, RED);
+    // === Bottom left: utility bar with the mini chat above it ================
+    {
+        const float room = fmaxf(160.0f, HotbarRect().x - 16.0f);
+        const float top = angelhud::DrawUtilityBar(8, (float)sh - 8, room);
+        angelhud::DrawChat(10, top - 6, room - 2);
     }
 
-    // Movement stance indicator (sprint / crouch)
-    if (isCrouching)
-        DrawTextEx(GetFontDefault(), "CROUCH", {(float)pad, (float)(sh - (int)(46 * hudS))},
-                   16.0f * hudS, 1.0f, (Color){120, 200, 255, 255});
-    else if (isSprinting)
-        DrawTextEx(GetFontDefault(), "SPRINT", {(float)pad, (float)(sh - (int)(46 * hudS))},
-                   16.0f * hudS, 1.0f, (Color){255, 210, 120, 255});
+    // === Group frames (co-op) ================================================
+    if (m_client && m_client->is_connected()) {
+        std::vector<angelhud::Member> members;
+        const auto totals = m_client->score_totals();
+        for (const auto& rp : m_client->remote_players()) {
+            if (!rp.active) continue;
+            angelhud::Member m;
+            const auto it = totals.find(rp.player_id);
+            m.name = (it != totals.end() && it->second.name[0] != '\0')
+                         ? std::string(it->second.name)
+                         : std::string(TextFormat("Player %u", (unsigned)rp.player_id));
+            m.health = rp.health;
+            m.maxHealth = fmaxf(100.0f, rp.health);
+            m.distance = Vector3Distance(cam.position, {rp.position.x, rp.position.y, rp.position.z});
+            members.push_back(m);
+        }
+        std::sort(members.begin(), members.end(),
+                  [](const angelhud::Member& a, const angelhud::Member& b) { return a.name < b.name; });
+        angelhud::DrawGroup(10, leftY, members);
+    }
+
+    if (angelhud::g_state.freeHeld) {
+        const std::string key = Keybinds::KeyName(Keybinds::Key(GameAction::FreeCursor));
+        const std::string lines[2] = {
+            "Mouse free while " + key + " is held  -  wheel over a HUD element resizes it",
+            key + " + / - resizes all   -   " + key + " + 0 resets"};
+        const int fs = std::max(10, (int)(12 * angelhud::BaseScale()));
+        const int tw = std::max(MeasureText(lines[0].c_str(), fs), MeasureText(lines[1].c_str(), fs));
+        DrawRectangle((sw - tw) / 2 - 10, 6, tw + 20, fs * 2 + 16, {7, 11, 23, 215});
+        for (int i = 0; i < 2; i++)
+            DrawText(lines[i].c_str(), (sw - MeasureText(lines[i].c_str(), fs)) / 2,
+                     11 + i * (fs + 5), fs, angelsui::kTextSoft);
+    }
 
     // Scoreboard (top-right, below position/rotation).
     //
@@ -349,7 +600,7 @@ void InventoryBehaviour::DrawHud(const Camera3D& cam, int ticker, bool isCrouchi
         const int serverWorld = m_client ? m_client->server_world_index() : -1;
         const Color kObjDone{120, 220, 120, 255};
         const Color kObjTodo{220, 220, 220, 255};
-        int ox = (int)(16 * hudS), oy = (int)(300 * hudS);
+        int ox = sw - (int)(250 * hudS), oy = (int)(230 * hudS);
         bool drew = false;
 
         auto stripPrefix = [](const std::string& id) -> std::string {
@@ -357,7 +608,7 @@ void InventoryBehaviour::DrawHud(const Camera3D& cam, int ticker, bool isCrouchi
             return id.rfind(kPrefix, 0) == 0 ? id.substr(kPrefix.size()) : id;
         };
 
-        if (m_client && serverWorld >= 0) {
+        if (angelhud::g_showObjectives && m_client && serverWorld >= 0) {
             auto objs = m_client->objectives(serverWorld);
             if (!objs.empty()) {
                 DrawTextEx(GetFontDefault(), "OBJECTIVES", {(float)ox, (float)oy},
@@ -376,7 +627,7 @@ void InventoryBehaviour::DrawHud(const Camera3D& cam, int ticker, bool isCrouchi
         }
 
         auto& gm = oz::game::GameManager::Instance();
-        if (!drew && gm.Loaded() && !gm.ActiveObjectives().empty()) {
+        if (angelhud::g_showObjectives && !drew && gm.Loaded() && !gm.ActiveObjectives().empty()) {
             auto& os = oz::events::ObjectiveSystem::Instance();
             DrawTextEx(GetFontDefault(), "OBJECTIVES", {(float)ox, (float)oy},
                        14.0f * hudS, 1.0f, (Color){255, 220, 140, 255});
@@ -394,6 +645,7 @@ void InventoryBehaviour::DrawHud(const Camera3D& cam, int ticker, bool isCrouchi
                 oy += (int)(16 * hudS);
             }
         }
+        if (angelhud::g_showObjectives) oy = (int)oz::rpg::ui::DrawTracker((float)ox, (float)oy, hudS);
     }
 
     // Match over: no separate banner any more. The full scoreboard is forced
@@ -420,9 +672,11 @@ void InventoryBehaviour::DrawHud(const Camera3D& cam, int ticker, bool isCrouchi
         Vector3Distance(cam.position, cam.target)) * RAD2DEG;
     int rx = sw - (int)(290 * hudS);
     DrawTextEx(GetFontDefault(), TextFormat("Pos: %.1f %.1f %.1f", cam.position.x, cam.position.y, cam.position.z),
-               {(float)rx, 10.0f}, 14.0f * hudS, 1.0f, LIGHTGRAY);
+               {(float)rx, 10.0f}, 12.0f * hudS, 1.0f, Fade(LIGHTGRAY, 0.6f));
     DrawTextEx(GetFontDefault(), TextFormat("Rot: %.0f %.0f", yaw, pitch),
-               {(float)rx, 10.0f + 18.0f * hudS}, 14.0f * hudS, 1.0f, LIGHTGRAY);
+               {(float)rx, 10.0f + 16.0f * hudS}, 12.0f * hudS, 1.0f, Fade(LIGHTGRAY, 0.6f));
+    if (m_client && m_client->is_connected())
+        DrawText(TextFormat("Ping: %dms", m_client->get_ping_ms()), rx, (int)(10 + 32 * hudS), (int)(12 * hudS), GREEN);
     if ((ticker % 60) == 0) {
         fprintf(stderr, "POS: %.1f %.1f %.1f  ROT: %.0f %.0f\n",
                 cam.position.x, cam.position.y, cam.position.z, yaw, pitch);
@@ -597,84 +851,93 @@ void InventoryBehaviour::DrawScoreboard() {
 // ---------------------------------------------------------------------------
 // Inventory Overlay (Diablo I style)
 // ---------------------------------------------------------------------------
-void InventoryBehaviour::DrawOverlay(const Camera3D& cam) {
+bool InventoryBehaviour::DrawOverlay(const Camera3D& cam) {
     const int sw = GetScreenWidth();
     const int sh = GetScreenHeight();
 
     // --- Scaling -------------------------------------------------------------
-    // The panel was authored at a fixed 720x520 with every offset a literal, so
-    // on a 4K display it covered a sixth of the screen and at 1280x720 it barely
-    // fit. Everything below is now derived from ONE factor:
-    //   * the user's UI scale (same value the menu uses), pushed into g_hudScale;
-    //   * an automatic fit so the panel never exceeds the window.
-    // 720x520 still fits 1280x720 at 1.0, which is the supported minimum.
-    const float baseW = 720.0f, baseH = 520.0f;
+    // One factor for the whole panel: the user's UI scale times an automatic fit,
+    // never larger than the window.
+    const float baseW = 780.0f, baseH = 560.0f;
     float ui = g_hudScale;
     if (ui < 0.5f) ui = 0.5f;
     if (ui > 2.0f) ui = 2.0f;
-    float fitW = (float)(sw - 32) / baseW;
-    float fitH = (float)(sh - 32) / baseH;
-    float fit  = fitW < fitH ? fitW : fitH;
-    float S = fit * ui;
-    if (S < 0.55f) S = 0.55f;   // floor: below this the labels are unreadable
-    if (S > 2.5f)  S = 2.5f;
+    const float fitW = (float)(sw - 32) / baseW;
+    const float fitH = (float)(sh - 32) / baseH;
+    const float fit  = fitW < fitH ? fitW : fitH;
+    float S = fit * 0.82f * ui * angelhud::ClampScale(angelhud::EL_PANELS, angelhud::g_layout.scale[angelhud::EL_PANELS]);
+    if (S < 0.75f) S = 0.75f;
+    if (S > fit)  S = fit;
 
-    // Scaled font size / pixel offset helper. Every literal size below goes
-    // through these so the panel scales as one piece.
     auto FS = [S](float v) { int r = (int)(v * S + 0.5f); return r < 1 ? 1 : r; };
 
-    const int panel_w = (int)(baseW * S);
-    const int panel_h = (int)(baseH * S);
+    const int panel_w = FS(baseW);
+    const int panel_h = FS(baseH);
     const int px = (sw - panel_w) / 2;
     const int py = (sh - panel_h) / 2;
 
-    // Layout constants shared by the draw pass and the drag hit-test below.
-    const int ex = px + FS(20);          // equipment column x
-    const int slotH = FS(38), slotW = FS(150);
-    const int bx = px + FS(190);         // backpack grid x
-    const int by = py + FS(50);
-    const int cellSize = FS(52), cellGap = FS(4);
+    // Layout shared by the draw pass and the drag hit-test, so they cannot drift.
+    auto eqRowRect = [&](int row) {
+        return Rectangle{(float)(px + FS(16)), (float)(py + FS(72) + row * FS(42)),
+                         (float)FS(178), (float)FS(39)};
+    };
+    auto eqRect = [&](int slot) { return eqRowRect(EquipSlotInfos()[slot].row); };
+    const int cellSize = FS(48), cellGap = FS(4);
+    const int bx = px + FS(206), by = py + FS(76);
+    auto bpRect = [&](int i) {
+        return Rectangle{(float)(bx + (i % BACKPACK_COLS) * (cellSize + cellGap)),
+                         (float)(by + (i / BACKPACK_COLS) * (cellSize + cellGap)),
+                         (float)cellSize, (float)cellSize};
+    };
 
     auto& lem = LightningEntityManager::Instance();
 
+    auto iconFor = [](const ItemDBEntry& def) { return ItemIcon(def); };
+    auto drawIcon = [](Texture2D t, Rectangle box, Color tint) { FitIcon(t, box, tint); };
+
     // === Drag-and-drop: resolve an in-flight drag before drawing ===
-    //
-    // Click-to-pick used to live inside each cell's hover block, so a press
-    // both selected AND armed a use. A drag needs press / release on DIFFERENT
-    // cells, which cannot be decided in the per-cell block (the release cell is
-    // a different iteration). So: a press that lands on an occupied cell starts a
-    // drag; the drop is resolved here against the current cursor position, and
-    // the per-cell blocks below only start drags and render the drop highlight.
-    //
-    // Namespace rule: a drag only lands on the same kind it started from
-    // (backpack<->backpack, equipment<->equipment). Item ids and entity
-    // instances are not interchangeable and there is no bridge between them, so
-    // a cross-kind release is ignored rather than half-applying.
+    // Press on an occupied cell starts a drag; the release is resolved here.
+    // A drag only lands on the kind it started from (item ids and entity
+    // instances are not interchangeable). Right-click cancels.
+    // A release outside the cells is settled after the hotbar has been laid out.
+    int released = -1;
     if (m_dragKind != DragKind::NONE) {
         const Vector2 mp = GetMousePosition();
-        // Right-click cancels rather than dropping, so a mis-press is undoable
-        // without the pieces having moved.
         if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) {
             m_dragKind = DragKind::NONE;
             m_dragSlot = -1;
         } else if (IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) {
             if (m_dragKind == DragKind::BACKPACK) {
+                // Dropping gear on its equipment row wears it.
+                const ItemDBEntry* dragged = GetItemDef(gInventory.backpack[m_dragSlot].itemId);
+                if (dragged && IsGearItem(*dragged) &&
+                    CheckCollisionPointRec(mp, eqRect((int)dragged->equipSlot)))
+                    EquipFromBackpack(m_dragSlot);
+                else
+                    released = m_dragSlot;
                 for (int i = 0; i < BACKPACK_SLOTS; i++) {
-                    const int r = i / BACKPACK_COLS, c = i % BACKPACK_COLS;
-                    Rectangle cell = {(float)(bx + c * (cellSize + cellGap)),
-                                      (float)(by + r * (cellSize + cellGap)),
-                                      (float)cellSize, (float)cellSize};
-                    if (CheckCollisionPointRec(mp, cell)) {
-                        if (i != m_dragSlot) gInventory.SwapBackpackSlots(m_dragSlot, i);
+                    if (CheckCollisionPointRec(mp, bpRect(i)) &&
+                        (i < BackpackCapacity() || gInventory.backpack[i].itemId >= 0)) {
+                        if (i != m_dragSlot) gInventory.MoveBackpack(m_dragSlot, i);
+                        released = -1;
                         break;
                     }
                 }
-            } else { // EQUIPMENT
-                for (int s = 0; s < EQUIP_SLOT_COUNT; s++) {
-                    Rectangle r = {(float)ex, (float)(py + 50 + s * (slotH + 4)),
-                                   (float)slotW, (float)slotH};
-                    if (CheckCollisionPointRec(mp, r)) {
-                        if (s != m_dragSlot) lem.EquipmentSwap(m_dragSlot, s);
+            } else {
+                // Dragged off its row into the bag: take it off.
+                for (int i = 0; i < BACKPACK_SLOTS; i++)
+                    if (CheckCollisionPointRec(mp, bpRect(i))) {
+                        UnequipToBackpack(m_dragSlot);
+                        break;
+                    }
+                for (int i = 0; i < EQUIP_SLOT_COUNT; i++) {
+                    if (CheckCollisionPointRec(mp, eqRect(i))) {
+                        // Every piece has one slot, so rows cannot be swapped
+                        // for tiered gear.
+                        int worn[EQUIP_SLOT_COUNT];
+                        lem.WornGearIds(worn);
+                        if (i != m_dragSlot && !worn[m_dragSlot] && !worn[i])
+                            lem.EquipmentSwap(m_dragSlot, i);
                         break;
                     }
                 }
@@ -682,8 +945,6 @@ void InventoryBehaviour::DrawOverlay(const Camera3D& cam) {
             m_dragKind = DragKind::NONE;
             m_dragSlot = -1;
         }
-        // If the release happened outside every drop target, clear the drag so a
-        // stale source can never apply to a freshly-opened panel.
         if (!IsMouseButtonDown(MOUSE_BUTTON_LEFT) &&
             !IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
             !IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) {
@@ -692,180 +953,142 @@ void InventoryBehaviour::DrawOverlay(const Camera3D& cam) {
         }
     }
 
-    // Panel chrome: dimmed backdrop, body, hairline border, top accent rule.
-    DrawRectangle(0, 0, sw, sh, (Color){0, 0, 0, 170});
-    DrawRectangle(px, py, panel_w, panel_h, (Color){22, 24, 34, 248});
-    DrawRectangleLines(px, py, panel_w, panel_h, (Color){190, 190, 215, 255});
-    DrawRectangle(px + FS(2), py + FS(2), panel_w - FS(4), FS(2), (Color){210, 200, 150, 90});
-
-    DrawTextEx(GetFontDefault(), "INVENTORY", {(float)(px + FS(15)), (float)(py + FS(10))},
-               22.0f * S, 1.0f, WHITE);
+    // === Panel chrome ===
+    DrawRectangle(0, 0, sw, sh, (Color){0, 0, 0, 150});
+    const Rectangle win = {(float)px, (float)py, (float)panel_w, (float)panel_h};
+    angelhud::Window(win, (float)FS(42));
+    angelhud::Resizable(angelhud::EL_PANELS, win);
+    DrawText("INVENTORY", px + FS(20), py + FS(11), FS(20), angelsui::kText);
+    const bool close = angelsui::WinButton(
+        {(float)(px + panel_w - FS(34)), (float)(py + FS(9)), (float)FS(24), (float)FS(24)}, 2);
     {
         const char* coinTxt = TextFormat("Coins: %d", gInventory.coins);
-        int cw = MeasureText(coinTxt, FS(16));
-        DrawTextEx(GetFontDefault(), coinTxt,
-                   {(float)(px + panel_w - cw - FS(15)), (float)(py + FS(14))},
-                   16.0f * S, 1.0f, GOLD);
+        DrawText(coinTxt, px + panel_w - FS(48) - MeasureText(coinTxt, FS(16)), py + FS(13),
+                 FS(16), GOLD);
     }
 
-    int ey = py + FS(50);
+    auto header = [&](const char* t, int x) {
+        DrawText(t, x, py + FS(56), FS(12), angelsui::kEdge);
+    };
+    header("EQUIPMENT", px + FS(20));
+    header("BACKPACK", bx);
 
-    // Hover targets for the Q-to-drop action, resolved by the draw loops below.
     int hoveredEq = -1;
     int hoveredBp = -1;
     int hoveredHotbar = -1;
+    const Vector2 mouse = GetMousePosition();
 
-    DrawTextEx(GetFontDefault(), "EQUIPMENT", {(float)ex, (float)(ey - FS(18))},
-               12.0f * S, 1.0f, LIGHTGRAY);
-
-    // Labels now live in Pawn/EquipSlots.hpp, sized by EQUIP_SLOT_COUNT, so a new
-    // equipment slot without a label is a compile error instead of a blank row.
-
+    // === Equipment ===
     for (int i = 0; i < EQUIP_SLOT_COUNT; i++) {
-        int idx = lem.EquipmentAt(i);
-        bool owned = (idx >= 0 && lem.Get(idx) && lem.Get(idx)->owned);
-        Color c = owned ? WHITE : (Color){80, 80, 80, 255};
-        Color bg = owned ? (Color){40, 50, 45, 255} : (Color){20, 25, 20, 255};
-
-        Rectangle eqRect = {(float)ex, (float)ey, (float)slotW, (float)slotH};
-        bool eqHover = CheckCollisionPointRec(GetMousePosition(), eqRect);
-        if (eqHover && owned) hoveredEq = i;
-        // Drop target highlight while an equipment drag is in flight.
-        bool eqDropTarget = (m_dragKind == DragKind::EQUIPMENT && m_dragSlot >= 0 &&
-                             m_dragSlot != i && eqHover);
-        if (eqDropTarget) c = (Color){120, 200, 255, 255};
-
-        // Start a drag on press over an owned piece. The drop resolves in the
-        // pre-pass above (a release can land on a different row).
-        if (eqHover && owned && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
+        const int idx = lem.EquipmentAt(i);
+        const bool owned = (idx >= 0 && lem.Get(idx) && lem.Get(idx)->owned);
+        const Rectangle r = eqRect(i);
+        const bool hover = CheckCollisionPointRec(mouse, r);
+        if (hover && owned) hoveredEq = i;
+        if (hover && owned && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
             m_dragKind == DragKind::NONE) {
             m_dragKind = DragKind::EQUIPMENT;
             m_dragSlot = i;
         }
-        // Right-click / press-and-release-in-place unequips (kept from the old
-        // click-to-unequip; a same-slot release is a no-op swap).
-        if (eqHover && owned && IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) {
-            lem.EquipmentUnequip(i);
+        if (hover && owned && IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) {
+            UnequipToBackpack(i);
             m_dragKind = DragKind::NONE;
             m_dragSlot = -1;
         }
-
-        DrawRectangle(ex, ey, slotW, slotH, bg);
-        DrawRectangleLines(ex, ey, slotW, slotH, c);
-        DrawTextEx(GetFontDefault(), kEquipSlotLabels[i],
-                   {(float)(ex + FS(6)), (float)(ey + FS(12))}, 12.0f * S, 1.0f, c);
-
-        if (owned && lem.Get(idx)->iconIdx >= 0) {
-            Texture2D* iconTex = (Texture2D*)lem.GetIcon(lem.Get(idx)->iconIdx);
-            if (iconTex && iconTex->id > 0)
-                DrawTextureEx(*iconTex, (Vector2){(float)(ex + slotW - FS(34)), (float)(ey + FS(2))},
-                              0, 1.5f * S, WHITE);
+        const bool target = (m_dragKind == DragKind::EQUIPMENT && m_dragSlot != i && hover);
+        const Rectangle iconBox = {r.x + FS(2), r.y + FS(2), r.height - FS(4), r.height - FS(4)};
+        angelhud::Box("button_default", r, owned ? WHITE : Color{180, 185, 200, 255});
+        angelhud::Box(owned ? "slot_equipped" : "slot_normal", iconBox);
+        if (target) DrawRectangleLinesEx(r, 2, GREEN);
+        else if (hover) DrawRectangleLinesEx(r, 1, angelsui::kEdge);
+        const float textX = iconBox.x + iconBox.width + FS(7);
+        DrawText(EquipSlotInfos()[i].label.c_str(), (int)textX, (int)r.y + FS(6), FS(10), angelsui::kTextDim);
+        const EntityInstance* e = (idx >= 0) ? lem.Get(idx) : nullptr;
+        angelsui::TextFit((owned && e && e->def) ? angelsui::PrettyName(e->def->name) : "-",
+                          textX, r.y + FS(21), FS(12), r.x + r.width - textX - FS(6),
+                          owned ? angelsui::kText : angelsui::kTextDim);
+        if (owned && e && e->iconIdx >= 0) {
+            if (Texture2D* t = (Texture2D*)lem.GetIcon(e->iconIdx))
+                drawIcon(*t, {iconBox.x + FS(3), iconBox.y + FS(3), iconBox.width - FS(6), iconBox.height - FS(6)},
+                         WHITE);
         }
-        ey += slotH + FS(4);
+    }
+    // Weapon row: what the selected hotbar slot holds (change it on the hotbar).
+    {
+        const Rectangle r = eqRowRect(8);
+        const Rectangle iconBox = {r.x + FS(2), r.y + FS(2), r.height - FS(4), r.height - FS(4)};
+        EntityInstance* sel = lem.SelectedEntity();
+        const bool weapon = sel && sel->def && sel->def->type == EntityType::WEAPON;
+        angelhud::Box("button_default", r, weapon ? WHITE : Color{180, 185, 200, 255});
+        angelhud::Box(weapon ? "slot_equipped" : "slot_normal", iconBox);
+        const float textX = iconBox.x + iconBox.width + FS(7);
+        DrawText("Weapon", (int)textX, (int)r.y + FS(6), FS(10), angelsui::kTextDim);
+        angelsui::TextFit(weapon ? angelsui::PrettyName(sel->def->name) : "-", textX, r.y + FS(21), FS(12),
+                          r.x + r.width - textX - FS(6), weapon ? angelsui::kText : angelsui::kTextDim);
+        if (weapon && sel->iconIdx >= 0)
+            if (Texture2D* t = (Texture2D*)lem.GetIcon(sel->iconIdx))
+                drawIcon(*t, {iconBox.x + FS(3), iconBox.y + FS(3), iconBox.width - FS(6), iconBox.height - FS(6)}, WHITE);
     }
 
-    // === BACKPACK (right side) ===
-    // bx/by/cellSize/cellGap are declared once at the top of DrawOverlay so the
-    // drag hit-test and this draw pass agree; redeclaring them here used to be
-    // the pattern and is what made the two passes drift.
-    DrawTextEx(GetFontDefault(), "BACKPACK", {(float)bx, (float)(by - FS(18))},
-               12.0f * S, 1.0f, LIGHTGRAY);
+    // === Backpack ===
+    const int capacity = BackpackCapacity();
+    for (int idx = 0; idx < BACKPACK_SLOTS; idx++) {
+        if (idx >= capacity && gInventory.backpack[idx].itemId < 0) continue;
+        int itemId = gInventory.backpack[idx].itemId;
+        int qty = gInventory.backpack[idx].quantity;
+        bool hasItem = itemId >= 0 && qty > 0;
+        const Rectangle r = bpRect(idx);
+        const bool hover = CheckCollisionPointRec(mouse, r);
+        if (hover && hasItem) hoveredBp = idx;
 
-    for (int row = 0; row < BACKPACK_ROWS; row++) {
-        for (int col = 0; col < BACKPACK_COLS; col++) {
-            int idx = row * BACKPACK_COLS + col;
-            int cx = bx + col * (cellSize + cellGap);
-            int cy = by + row * (cellSize + cellGap);
-
-            int itemId = gInventory.backpack[idx].itemId;
-            int qty = gInventory.backpack[idx].quantity;
-            bool hasItem = itemId >= 0 && qty > 0;
-
-            Rectangle cellRect = {(float)cx, (float)cy, (float)cellSize, (float)cellSize};
-            bool hover = CheckCollisionPointRec(GetMousePosition(), cellRect);
-            if (hover && hasItem) hoveredBp = idx;
-
-            // Press on an occupied cell starts a drag (and selects it). The drop
-            // resolves in the pre-pass; a press-and-release on the SAME cell is a
-            // no-op swap, so click-to-select still works. Right-click keeps the
-            // old use-an-item behaviour.
-            if (hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-                if (hasItem && m_dragKind == DragKind::NONE) {
-                    m_dragKind = DragKind::BACKPACK;
-                    m_dragSlot = idx;
-                    m_selectedBpSlot = idx;
-                } else if (!hasItem && m_dragKind == DragKind::BACKPACK) {
-                    // Drop onto an empty cell: the pre-pass already moved the
-                    // source here, so just clear the selection highlight.
-                    m_selectedBpSlot = -1;
-                }
+        if (hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            if (hasItem && m_dragKind == DragKind::NONE) {
+                m_dragKind = DragKind::BACKPACK;
+                m_dragSlot = idx;
+                m_selectedBpSlot = idx;
+            } else if (!hasItem) {
+                m_selectedBpSlot = -1;
             }
-            if (hover && IsMouseButtonPressed(MOUSE_BUTTON_RIGHT) && hasItem) {
-                if (UseBackpackItem(idx)) { itemId = -1; qty = 0; hasItem = false; }
+        }
+        if (hover && IsMouseButtonPressed(MOUSE_BUTTON_RIGHT) && hasItem) {
+            if (UseBackpackItem(idx)) {
+                hasItem = gInventory.backpack[idx].itemId >= 0 &&
+                          gInventory.backpack[idx].quantity > 0;
+                qty = gInventory.backpack[idx].quantity;
             }
+        }
 
-            Color bgC = hasItem ? (Color){40, 40, 55, 255} : (Color){15, 15, 20, 255};
-            Color borderC = hasItem ? WHITE : (Color){50, 50, 50, 255};
+        Color border = hasItem ? angelsui::kBorder : angelsui::kBorderDim;
+        if (hover) border = angelsui::kEdge;
+        if (m_selectedBpSlot == idx) border = (Color){255, 220, 90, 255};
+        if (m_dragKind == DragKind::BACKPACK && hover && m_dragSlot != idx)
+            border = (Color){80, 255, 120, 255};
 
-            if (hover) borderC = (Color){120, 200, 255, 255};
-            // Green outline = legal drop target for the drag in flight.
-            if (m_dragKind == DragKind::BACKPACK && hover && m_dragSlot != idx)
-                borderC = (Color){80, 255, 120, 255};
-            if (m_selectedBpSlot == idx) {
-                borderC = (Color){255, 255, 0, 255};
-            }
-            // Dim the source while it is being dragged.
-            if (m_dragKind == DragKind::BACKPACK && m_dragSlot == idx)
-                bgC = (Color){30, 30, 45, 255};
+        angelhud::Box(m_selectedBpSlot == idx ? "slot_selected" : hover ? "slot_hover" : "slot_normal",
+                      r, hasItem ? WHITE : Color{190, 195, 210, 255});
+        if (hover || m_selectedBpSlot == idx) DrawRectangleLinesEx(r, 1.5f, border);
 
-            DrawRectangle(cx, cy, cellSize, cellSize, bgC);
-            DrawRectangleLines(cx, cy, cellSize, cellSize, borderC);
-            // Subtle top highlight so a cell reads as a bevelled well rather
-            // than a flat rectangle (same trick as the panel accent rule).
-            DrawRectangle(cx + 1, cy + 1, cellSize - 2, 1, (Color){255, 255, 255, 18});
-
-            if (hasItem) {
-                const ItemDBEntry* def = GetItemDef(itemId);
-                if (def) {
-                    Texture2D* icon = nullptr;
-                    const char* iconAlias = nullptr;
-                    switch (def->category) {
-                        case ItemCategory::HEALTH_VIAL:    iconAlias = "HealthVial"; break;
-                        case ItemCategory::MANA_VIAL:      iconAlias = "ManaVial"; break;
-                        case ItemCategory::ENERGY_CRYSTAL: iconAlias = "EnergyCrystal"; break;
-                        case ItemCategory::KEY:            iconAlias = "Key"; break;
-                        case ItemCategory::COIN:           iconAlias = "Coin"; break;
-                        case ItemCategory::POWERUP:        iconAlias = "Powerup"; break;
-                        default: break;
-                    }
-                    if (iconAlias) {
-                        Texture2D t = AssetMapper::Instance().GetTexture(iconAlias);
-                        if (t.id > 0) {
-                            static Texture2D s_cachedIcon = t;
-                            s_cachedIcon = t;
-                            icon = &s_cachedIcon;
-                        }
-                    }
-                    if (icon && icon->id > 0) {
-                        float scale = (float)cellSize / (float)icon->width * 0.7f;
-                        DrawTextureEx(*icon, (Vector2){(float)(cx + FS(6)), (float)(cy + FS(4))}, 0, scale, WHITE);
-                    }
-                    // Quantity text
-                    if (qty > 1) {
-                        const char* qt = TextFormat("%d", qty);
-                        int qw = MeasureText(qt, FS(12));
-                        DrawTextEx(GetFontDefault(), qt,
-                                   {(float)(cx + cellSize - qw - FS(4)),
-                                    (float)(cy + cellSize - FS(16))}, 12.0f * S, 1.0f, WHITE);
-                    }
-                }
+        const ItemDBEntry* def = hasItem ? GetItemDef(itemId) : nullptr;
+        if (def) {
+            const bool dragged = (m_dragKind == DragKind::BACKPACK && m_dragSlot == idx);
+            const Color tint = dragged ? Fade(WHITE, 0.3f) : WHITE;
+            const Texture2D t = iconFor(*def);
+            if (t.id > 0)
+                drawIcon(t, {r.x + FS(8), r.y + FS(8), r.width - FS(16), r.height - FS(16)}, tint);
+            else
+                angelsui::TextFit(def->name, r.x + FS(4), r.y + r.height / 2 - FS(5), FS(10),
+                                  r.width - FS(8), angelsui::kText);
+            if (qty > 1) {
+                const char* q = TextFormat("%d", qty);
+                angelsui::TextShadow(q, r.x + r.width - MeasureText(q, FS(12)) - FS(4),
+                                     r.y + r.height - FS(15), FS(12), WHITE);
             }
         }
     }
 
     // Keyboard navigation over the backpack (arrows move, Enter uses)
     {
-        int sel = m_selectedBpSlot;
+        const int sel = m_selectedBpSlot;
         int row = (sel >= 0) ? (sel / BACKPACK_COLS) : 0;
         int col = (sel >= 0) ? (sel % BACKPACK_COLS) : 0;
         bool moved = false;
@@ -878,154 +1101,189 @@ void InventoryBehaviour::DrawOverlay(const Camera3D& cam) {
             UseBackpackItem(m_selectedBpSlot);
     }
 
-    // Hover tooltip for backpack items
+    const std::string dropKey = Keybinds::KeyName(Keybinds::Key(GameAction::DropItem));
+
+    // === Item details: hovered item, else the selected one. A fixed box, so it
+    // never covers the cells the player is aiming at. ===
     {
-        Vector2 mp = GetMousePosition();
-        for (int index = 0; index < BACKPACK_SLOTS; index++) {
-            int row = index / BACKPACK_COLS, col = index % BACKPACK_COLS;
-            Rectangle r = {(float)(bx + col * (cellSize + cellGap)),
-                           (float)(by + row * (cellSize + cellGap)),
-                           (float)cellSize, (float)cellSize};
-            if (!CheckCollisionPointRec(mp, r)) continue;
-            int itemId = gInventory.backpack[index].itemId;
-            if (itemId < 0) break;
-            const ItemDBEntry* def = GetItemDef(itemId);
-            if (!def) break;
-            const int nameFs = FS(13), descFs = FS(11);
-            int nameW = MeasureText(def->name, nameFs);
-            int descW = MeasureText(def->description, descFs);
-            int tw = (nameW > descW ? nameW : descW) + FS(16);
-            int tipH = nameFs + descFs + FS(18);
-            int tipX = (int)mp.x + FS(14), tipY = (int)mp.y + FS(14);
-            if (tipX + tw > sw) tipX = sw - tw - FS(4);
-            if (tipY + tipH > sh) tipY = sh - tipH - FS(4);
-            DrawRectangle(tipX + FS(2), tipY + FS(2), tw, tipH, (Color){0, 0, 0, 120});
-            DrawRectangle(tipX, tipY, tw, tipH, (Color){10, 10, 20, 240});
-            DrawRectangleLines(tipX, tipY, tw, tipH, (Color){210, 180, 90, 255});
-            DrawTextEx(GetFontDefault(), def->name, {(float)(tipX + FS(8)), (float)(tipY + FS(5))},
-                       13.0f * S, 1.0f, WHITE);
-            DrawTextEx(GetFontDefault(), def->description,
-                       {(float)(tipX + FS(8)), (float)(tipY + FS(5) + nameFs + FS(4))},
-                       11.0f * S, 1.0f, LIGHTGRAY);
-            break;
+        const Rectangle box = {(float)bx, (float)(py + FS(338)), (float)FS(316), (float)FS(84)};
+        angelhud::Box("text_box", box);
+        const float tx = box.x + FS(10), maxW = box.width - FS(20);
+
+        const int bp = hoveredBp >= 0 ? hoveredBp : (hoveredEq >= 0 ? -1 : m_selectedBpSlot);
+        const ItemDBEntry* def =
+            (bp >= 0 && gInventory.backpack[bp].itemId >= 0 && gInventory.backpack[bp].quantity > 0)
+                ? GetItemDef(gInventory.backpack[bp].itemId) : nullptr;
+        if (def) {
+            const char* title = gInventory.backpack[bp].quantity > 1
+                ? TextFormat("%s  x%d", def->name, gInventory.backpack[bp].quantity) : def->name;
+            angelsui::TextFit(title, tx, box.y + FS(10), FS(16), maxW, (Color){255, 230, 160, 255});
+            angelsui::TextFit(def->description, tx, box.y + FS(34), FS(12), maxW, angelsui::kText);
+            const bool usable = IsGearItem(*def) || def->category == ItemCategory::BIO_VIAL ||
+                                def->category == ItemCategory::HEALTH_VIAL ||
+                                def->category == ItemCategory::MANA_VIAL ||
+                                def->category == ItemCategory::ENERGY_CRYSTAL;
+            angelsui::TextFit(usable ? TextFormat("Right-click or ENTER: use    %s: drop", dropKey.c_str())
+                                     : TextFormat("%s: drop", dropKey.c_str()),
+                              tx, box.y + FS(60), FS(10), maxW, angelsui::kTextDim);
+        } else if (hoveredEq >= 0) {
+            const EntityInstance* e = lem.Get(lem.EquipmentAt(hoveredEq));
+            angelsui::TextFit((e && e->def) ? angelsui::PrettyName(e->def->name) : "", tx,
+                              box.y + FS(10), FS(16), maxW, (Color){255, 230, 160, 255});
+            angelsui::TextFit(TextFormat("Right-click: unequip    %s: drop", dropKey.c_str()), tx,
+                              box.y + FS(60), FS(10), maxW, angelsui::kTextDim);
+        } else {
+            angelsui::TextFit("Hover an item to see what it does.", tx, box.y + FS(36), FS(12),
+                              maxW, angelsui::kTextDim);
         }
     }
 
-    // === STATS (between equipment and backpack) ===
-    int sx = px + FS(530);
-    int sy = py + FS(50);
-    DrawTextEx(GetFontDefault(), "STATS", {(float)sx, (float)(sy - FS(18))},
-               12.0f * S, 1.0f, LIGHTGRAY);
-
-    auto drawStatBar = [&](const char* label, float value, float maxv, Color fill,
-                           Color well, int& outY) {
-        const int barW = FS(150), barH = FS(10);
-        float pct = maxv > 0.0f ? value / maxv : 0.0f;
-        if (pct < 0.0f) pct = 0.0f;
-        if (pct > 1.0f) pct = 1.0f;
-        DrawRectangle(sx - 1, outY - 1, barW + 2, barH + 2, (Color){10, 10, 10, 200});
-        DrawRectangle(sx, outY, barW, barH, well);
-        DrawRectangle(sx, outY, (int)(barW * pct), barH, fill);
-        DrawRectangle(sx + 1, outY + 1, barW - 2, 1, (Color){255, 255, 255, 16});
-        DrawTextEx(GetFontDefault(), label, {(float)(sx + 1), (float)(outY + barH + FS(2))},
-                   12.0f * S, 1.0f, fill);
-        outY += barH + FS(18);
-    };
-
-    sy += FS(4);
-    DrawTextEx(GetFontDefault(), TextFormat("Level: %d", LightningEntityManager::Instance().GetPlayerLevel()),
-               {(float)sx, (float)sy}, 14.0f * S, 1.0f, WHITE);
-    sy += FS(22);
+    // === Character stats ===
     {
-        int xp = LightningEntityManager::Instance().GetPlayerXP();
-        int xpN = LightningEntityManager::Instance().GetPlayerXPToNext();
-        DrawTextEx(GetFontDefault(), TextFormat("XP: %d/%d", xp, xpN),
-                   {(float)sx, (float)sy}, 14.0f * S, 1.0f, WHITE);
-        sy += FS(22);
-    }
+        const int sx = px + FS(540), w = FS(220);
+        header("CHARACTER", sx);
+        int y = py + FS(76);
+        DrawText(TextFormat("Level %d", lem.GetPlayerLevel()), sx, y, FS(20),
+                 (Color){255, 230, 160, 255});
+        y += FS(30);
+        auto row = [&](const char* label, float v, float mx, Color fill) {
+            DrawText(label, sx, y, FS(12), angelsui::kTextSoft);
+            const char* val = TextFormat("%.0f / %.0f", v, mx);
+            DrawText(val, sx + w - MeasureText(val, FS(12)), y, FS(12), angelsui::kText);
+            angelsui::Bar({(float)sx, (float)(y + FS(16)), (float)w, (float)FS(10)}, v, mx, fill,
+                          angelsui::kTrack);
+            y += FS(40);
+        };
+        row("Experience", (float)lem.GetPlayerXP(), (float)lem.GetPlayerXPToNext(),
+            (Color){214, 172, 62, 255});
+        row("Health", lem.GetPlayerHealth(), lem.GetPlayerMaxHealth(), (Color){200, 36, 44, 255});
+        row("Mana", lem.GetPlayerMana(), lem.GetPlayerMaxMana(), (Color){52, 104, 220, 255});
+        row("Psychic Energy", lem.GetPlayerPsychicEnergy(), lem.GetPlayerMaxPsychicEnergy(),
+            (Color){140, 70, 215, 255});
 
-    float hpInv = LightningEntityManager::Instance().GetPlayerHealth();
-    float hpMaxInv = LightningEntityManager::Instance().GetPlayerMaxHealth();
-    drawStatBar(TextFormat("HP: %.0f/%.0f", hpInv, hpMaxInv), hpInv, hpMaxInv,
-                (Color){230, 40, 40, 255}, (Color){60, 12, 12, 235}, sy);
-
-    float mpInv = LightningEntityManager::Instance().GetPlayerMana();
-    float mpMaxInv = LightningEntityManager::Instance().GetPlayerMaxMana();
-    drawStatBar(TextFormat("MP: %.0f/%.0f", mpInv, mpMaxInv), mpInv, mpMaxInv,
-                (Color){70, 130, 255, 255}, (Color){12, 18, 60, 235}, sy);
-
-    float peInv = LightningEntityManager::Instance().GetPlayerPsychicEnergy();
-    float peMaxInv = LightningEntityManager::Instance().GetPlayerMaxPsychicEnergy();
-    drawStatBar(TextFormat("PE: %.0f/%.0f", peInv, peMaxInv), peInv, peMaxInv,
-                (Color){170, 90, 255, 255}, (Color){38, 12, 54, 235}, sy);
-
-    // Selected item info
-    if (m_selectedBpSlot >= 0) {
-        int itemId = gInventory.backpack[m_selectedBpSlot].itemId;
-        if (itemId >= 0) {
-            const ItemDBEntry* def = GetItemDef(itemId);
-            if (def) {
-                DrawTextEx(GetFontDefault(), def->name, {(float)sx, (float)(sy + FS(14))},
-                           14.0f * S, 1.0f, WHITE);
-                DrawTextEx(GetFontDefault(), def->description, {(float)sx, (float)(sy + FS(32))},
-                           12.0f * S, 1.0f, LIGHTGRAY);
+        // Figure wearing the current gear, with the gear bonuses beside it.
+        int worn[EQUIP_SLOT_COUNT];
+        lem.WornGearIds(worn);
+        {
+            // Leaked on purpose: a static destructor would free its render texture
+            // after the window (and GL context) has gone.
+            static auto& figure = *new angelsmenu::CharacterPreview();
+            auto& roster = angelsmenu::CharacterRoster::Instance();
+            std::string id = roster.ResolveSelection(
+                PlayerProfileManager::Instance().Active().modelPath);
+            if (id.empty()) id = "arcanist";
+            if (const angelsmenu::CharacterDef* who = roster.Find(id)) {
+                figure.SetGear(worn);
+                const Rectangle dst{(float)sx, (float)(py + FS(268)), (float)FS(106), (float)FS(186)};
+                const Texture2D t = figure.LivePreview(*who, {0, 0, 240, 420},
+                                                       sinf((float)GetTime() * 0.7f) * 35.0f, 0.0f);
+                DrawTexturePro(t, {0, 0, (float)t.width, -(float)t.height}, dst, {0, 0}, 0.0f, WHITE);
+                DrawRectangleLinesEx(dst, 1.0f, angelsui::kBorderDim);
             }
         }
+        const oz::gear::Totals g = lem.GearTotals();
+        const int bx2 = sx + FS(112);
+        int ty = py + FS(268);
+        auto line = [&](const char* text, Color c) {
+            angelsui::TextFit(text, bx2, ty, FS(10), FS(116), c);
+            ty += FS(13);
+        };
+        line(TextFormat("Armor %.0f", lem.GetPlayerDefense()), angelsui::kText);
+        if (g.s.pierce > 0)      line(TextFormat("Piercing %.0f%%", g.s.pierce), angelsui::kTextSoft);
+        if (g.s.critChance > 0)  line(TextFormat("Crit chance %.0f%%", g.s.critChance), angelsui::kTextSoft);
+        if (g.s.critDmg > 0)     line(TextFormat("Crit damage +%.0f%%", g.s.critDmg), angelsui::kTextSoft);
+        if (g.s.attackSpeed > 0) line(TextFormat("Attack speed +%.0f%%", g.s.attackSpeed), angelsui::kTextSoft);
+        if (g.s.moveSpeed > 0)   line(TextFormat("Move speed +%.0f%%", g.s.moveSpeed), angelsui::kTextSoft);
+        if (g.s.dodge > 0)       line(TextFormat("Dodge %.0f%%", g.s.dodge), angelsui::kTextSoft);
+        if (g.s.cooldown > 0)    line(TextFormat("Cooldowns -%.0f%%", g.s.cooldown), angelsui::kTextSoft);
+        if (g.s.xp > 0)          line(TextFormat("XP +%.0f%%", g.s.xp), angelsui::kTextSoft);
+        if (g.s.loot > 0)        line(TextFormat("Loot +%.0f%%", g.s.loot), angelsui::kTextSoft);
+        if (g.s.pouch > 0)       line(TextFormat("Pouch slots +%d", g.s.pouch), angelsui::kTextSoft);
+        for (int tier = 2; tier <= 4; tier++)
+            if (g.setCount[tier] > 0)
+                line(TextFormat("%s set %d/8", tier == 2 ? "Ironbound" : tier == 3 ? "Tactical"
+                                                             : "Sovereign", g.setCount[tier]),
+                     g.setCount[tier] >= 2 ? (Color){120, 220, 140, 255} : angelsui::kTextDim);
+        for (const auto& sb : oz::gear::Data().bonuses)
+            if (!sb.effect.empty() && sb.tier >= 0 && sb.tier < oz::gear::kTiers && g.setCount[sb.tier] >= sb.pieces)
+                line(sb.label.empty() ? sb.effect.c_str() : sb.label.c_str(), (Color){250, 205, 95, 255});
+        if (lem.VialSecondsLeft() > 0)
+            line(TextFormat("Vial %.0fs", lem.VialSecondsLeft()), (Color){120, 220, 200, 255});
     }
 
-    // Hotbar preview at the bottom, drawn with the same authored bar art as the
-    // in-world HUD (GameUI.ozls) so the two never drift apart.
+    // === Hotbar (same authored bar art as the in-world HUD) ===
     {
-        const int   hy       = py + panel_h - FS(48);
-        const float miniCell = 34.0f * S;
-        const int   nSlots    = LightningEntityManager::HOTBAR_SIZE;
+        const int nSlots = LightningEntityManager::HOTBAR_SIZE;
+        DrawText("HOTBAR", bx, py + FS(434), FS(12), angelsui::kEdge);
 
         SlotBarOptions opt;
         opt.firstSlot       = 0;
         opt.slotCount       = nSlots;
-        opt.forcedWidth     = miniCell * (float)nSlots * 1.18f;
-        opt.centerX         = (float)px + (float)FS(20) + opt.forcedWidth * 0.5f;
-        opt.bottomY         = (float)(hy + FS(40));
+        opt.forcedWidth     = (float)FS(450);
+        opt.centerX         = (float)bx + opt.forcedWidth * 0.5f;
+        opt.bottomY         = (float)(py + FS(514));
         opt.drawSlotNumbers = true;
-        opt.drawSlotName    = false;   // the panel already labels things
-        // The mini bar is interactive here too: click selects, press-drag-release
-        // reorders. The panel's own drag (backpack/equipment) is a separate state
-        // resolved in the pre-pass above, so the two do not fight - a press can
-        // only land on one kind of cell.
+        opt.drawSlotName    = false;
         opt.clickToSelect   = true;
         opt.dragToReorder   = true;
 
         int hover = -1;
         if (!DrawSlotBar(opt, hover)) {
-            // No authored bar: fall back to plain cells (missing art / headless).
-            int hx = px + FS(20);
-            const int fcSize = FS(32);
-            DrawTextEx(GetFontDefault(), "HOTBAR:", {(float)hx, (float)hy}, 12.0f * S, 1.0f, DARKGRAY);
-            hx += FS(60);
+            // No authored bar: plain cells.
+            const int c = FS(48), gap = FS(6);
+            const int hx0 = bx;
+            const int hy = py + FS(452);
             for (int i = 0; i < nSlots; i++) {
-                Rectangle cell{(float)hx, (float)hy, (float)fcSize, (float)fcSize};
-                if (CheckCollisionPointRec(GetMousePosition(), cell)) {
+                const Rectangle cell{(float)(hx0 + i * (c + gap)), (float)hy, (float)c, (float)c};
+                const bool over = CheckCollisionPointRec(mouse, cell);
+                if (over) {
                     hover = i;
                     if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
                         lem.SelectSlot(i);
                         lem.HotbarBeginDrag(i);
                     }
                 }
-                int idx = lem.HotbarAt(i);
-                bool hasItem = (idx >= 0 && lem.Get(idx) && lem.Get(idx)->def);
-                Color c = hasItem ? WHITE : (Color){50, 50, 50, 255};
-                DrawRectangle(hx, hy, fcSize, fcSize, (Color){20, 20, 30, 255});
-                DrawRectangleLines(hx, hy, fcSize, fcSize, c);
-                if (hasItem && lem.Get(idx)->iconIdx >= 0) {
-                    Texture2D* iconTex = (Texture2D*)lem.GetIcon(lem.Get(idx)->iconIdx);
-                    if (iconTex && iconTex->id > 0)
-                        DrawTextureEx(*iconTex, (Vector2){(float)(hx + FS(4)), (float)(hy + FS(4))}, 0, S, WHITE);
+                const int idx = lem.HotbarAt(i);
+                const EntityInstance* e = (idx >= 0) ? lem.Get(idx) : nullptr;
+                const bool selected = (i == lem.SelectedSlot());
+                DrawRectangleRec(cell, (e && e->def) ? angelsui::kBtnNormal : angelsui::kTrack);
+                DrawRectangleLinesEx(cell, selected ? 2.0f : 1.0f,
+                                     selected ? (Color){250, 205, 95, 255}
+                                              : over ? angelsui::kEdge : angelsui::kBorderDim);
+                if (e && e->def) {
+                    Texture2D* t = e->iconIdx >= 0 ? (Texture2D*)lem.GetIcon(e->iconIdx) : nullptr;
+                    if (t && t->id > 0)
+                        drawIcon(*t, {cell.x + 4, cell.y + 4, cell.width - 8, cell.height - 8}, WHITE);
+                    else
+                        angelsui::TextFit(angelsui::PrettyName(e->def->name), cell.x + 3,
+                                          cell.y + cell.height - FS(14), FS(10), cell.width - 6,
+                                          angelsui::kText);
                 }
-                hx += fcSize + FS(4);
+                DrawText(TextFormat("%d", i + 1), (int)cell.x + 3, (int)cell.y + 3, FS(10),
+                         angelsui::kTextDim);
             }
             if (lem.IsHotbarDragging()) lem.HotbarEndDragOnRelease(hover);
         }
         hoveredHotbar = hover;
+    }
+
+    if (hoveredHotbar >= 0 && lem.HotbarAt(hoveredHotbar) < 0 && oz::hotbar::ids[hoveredHotbar] &&
+        IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))
+        oz::hotbar::Pin(hoveredHotbar, 0);
+
+    // Backpack item let go over the hotbar (pin it) or outside the window (drop).
+    if (released >= 0) {
+        const ItemDBEntry* def = GetItemDef(gInventory.backpack[released].itemId);
+        if (def && hoveredHotbar >= 0) {
+            if (!IsHotbarUsable(*def))
+                Emit(std::string(def->name) + " cannot go on the hotbar");
+            else if (lem.HotbarAt(hoveredHotbar) >= 0)
+                Emit("That slot holds a weapon or spell - use an empty one");
+            else
+                oz::hotbar::Pin(hoveredHotbar, def->id);
+        } else if (def && !CheckCollisionPointRec(mouse, win)) {
+            DropBackpackItem(released, cam);
+        }
     }
 
     // === Drop (rebindable; default G) ===
@@ -1036,72 +1294,44 @@ void InventoryBehaviour::DrawOverlay(const Camera3D& cam) {
     // This used to be Q, the SAME key as the spellbook toggle. Pressing it with
     // the inventory open dropped the item AND switched to the spellbook, which
     // closed the overlay - so "drop" looked like it dismissed the inventory.
-    if (Keybinds::Pressed(GameAction::DropItem) && m_dragKind == DragKind::NONE) {
+    if ((Keybinds::Pressed(GameAction::DropItem) || IsKeyPressed(KEY_DELETE)) && m_dragKind == DragKind::NONE) {
         if (hoveredBp >= 0)             DropBackpackItem(hoveredBp, cam);
         else if (hoveredEq >= 0)        DropEquipmentSlot(hoveredEq, cam);
         else if (hoveredHotbar >= 0)    DropHotbarSlot(hoveredHotbar, cam);
     }
 
-    // === Drag ghost ===
-    // The dragged piece follows the cursor, semi-transparent, so the player can
-    // see what they are carrying and where it will land.
+    // === Drag ghost: the dragged piece follows the cursor ===
     if (m_dragKind != DragKind::NONE && m_dragSlot >= 0) {
-        Vector2 mp = GetMousePosition();
+        const Vector2 mp = GetMousePosition();
+        const Rectangle g = {mp.x - cellSize / 2.0f, mp.y - cellSize / 2.0f,
+                             (float)cellSize, (float)cellSize};
+        DrawRectangleRec(g, Fade(angelsui::kBtnActive, 0.45f));
+        DrawRectangleLinesEx(g, 1, angelsui::kEdge);
         if (m_dragKind == DragKind::BACKPACK) {
-            const int itemId = gInventory.backpack[m_dragSlot].itemId;
-            const int qty = gInventory.backpack[m_dragSlot].quantity;
-            const ItemDBEntry* def = GetItemDef(itemId);
-            DrawRectangle(mp.x - 4, mp.y - 4, cellSize, cellSize, (Color){255, 255, 255, 60});
-            DrawRectangleLinesEx({mp.x - 4, mp.y - 4, (float)cellSize, (float)cellSize}, 1,
-                                 (Color){255, 255, 255, 200});
-            if (def) {
-                const char* iconAlias = nullptr;
-                switch (def->category) {
-                    case ItemCategory::HEALTH_VIAL:    iconAlias = "HealthVial"; break;
-                    case ItemCategory::MANA_VIAL:      iconAlias = "ManaVial"; break;
-                    case ItemCategory::ENERGY_CRYSTAL: iconAlias = "EnergyCrystal"; break;
-                    case ItemCategory::KEY:            iconAlias = "Key"; break;
-                    case ItemCategory::COIN:           iconAlias = "Coin"; break;
-                    case ItemCategory::POWERUP:        iconAlias = "Powerup"; break;
-                    default: break;
-                }
-                if (iconAlias) {
-                    Texture2D t = AssetMapper::Instance().GetTexture(iconAlias);
-                    if (t.id > 0) {
-                        float scale = (float)cellSize / (float)t.width * 0.7f;
-                        DrawTextureEx(t, {mp.x + 2, mp.y + 0}, 0, scale, (Color){255,255,255,200});
-                    }
-                }
-                DrawTextEx(GetFontDefault(), def->name, {(float)((int)mp.x + FS(6)), (float)((int)mp.y - FS(16))},
-                           12.0f * S, 1.0f, WHITE);
-                if (qty > 1)
-                    DrawTextEx(GetFontDefault(), TextFormat("%d", qty),
-                               {(float)((int)mp.x + cellSize - FS(14)),
-                                (float)((int)mp.y + cellSize - FS(16))}, 12.0f * S, 1.0f, WHITE);
-            }
+            if (const ItemDBEntry* def = GetItemDef(gInventory.backpack[m_dragSlot].itemId))
+                drawIcon(iconFor(*def), {g.x + 6, g.y + 6, g.width - 12, g.height - 12},
+                         Fade(WHITE, 0.85f));
         } else {
             const int inst = lem.EquipmentAt(m_dragSlot);
-            DrawRectangle(mp.x - 4, mp.y - 4, slotW / 2, slotH, (Color){255, 255, 255, 60});
-            DrawRectangleLinesEx({mp.x - 4, mp.y - 4, (float)slotW / 2, (float)slotH}, 1,
-                                 (Color){255, 255, 255, 200});
             if (inst >= 0 && lem.Get(inst) && lem.Get(inst)->def)
-                DrawTextEx(GetFontDefault(), lem.Get(inst)->def->name.c_str(),
-                           {(float)((int)mp.x + FS(6)), (float)((int)mp.y)}, 12.0f * S, 1.0f, WHITE);
+                angelsui::TextFit(angelsui::PrettyName(lem.Get(inst)->def->name), g.x + 4,
+                                  g.y + g.height / 2 - 5, FS(10), g.width - 8, WHITE);
         }
     }
 
-    // Controls hint. The keys come from the same table the input reads, so a
-    // rebind can never leave the overlay advertising the old key.
+    // Controls hint, keys taken from the live bindings.
     {
-        const std::string dropKey = Keybinds::KeyName(Keybinds::Key(GameAction::DropItem));
-        const std::string useKey  = Keybinds::KeyName(Keybinds::Key(GameAction::Interact));
+        const std::string invKey = Keybinds::KeyName(Keybinds::Key(GameAction::Inventory));
         const std::string skillKey = Keybinds::KeyName(Keybinds::Key(GameAction::Skills));
-        const std::string consoleKey = Keybinds::KeyName(Keybinds::Key(GameAction::Console));
-        DrawTextEx(GetFontDefault(),
-                   TextFormat("TAB: close  |  Drag to reorder  |  Right-click use / unequip  |  %s: drop hovered  |  ENTER use  |  %s: pickup  |  %s: skills  |  %s: console",
-                              dropKey.c_str(), useKey.c_str(), skillKey.c_str(), consoleKey.c_str()),
-                   {(float)(px + FS(20)), (float)(py + panel_h - FS(22))}, 12.0f * S, 1.0f, DARKGRAY);
+        const std::string bookKey = Keybinds::KeyName(Keybinds::Key(GameAction::Spellbook));
+        DrawLine(px, py + FS(526), px + panel_w, py + FS(526), angelsui::kBorderDim);
+        const char* hint = TextFormat(
+            "Drag: move / hotbar / drop   |   Right-click: use / unequip   |   %s: drop   |   %s: skills   |   %s: spellbook   |   %s: close",
+            dropKey.c_str(), skillKey.c_str(), bookKey.c_str(), invKey.c_str());
+        angelsui::TextFit(hint, px + FS(20), py + FS(537), FS(12), panel_w - FS(40),
+                          angelsui::kTextDim);
     }
+    return close;
 }
 
 // ---------------------------------------------------------------------------
@@ -1116,7 +1346,7 @@ void InventoryBehaviour::OnItemCollected(int item_id, int quantity) {
     if (!def) {
         if (item_id > 0) gInventory.AddToBackpack(item_id, quantity);
     } else if (def->category == ItemCategory::COIN) {
-        gInventory.coins += def->value * quantity;
+        gInventory.coins += LootedCoins(def->value * quantity);
     } else if (!ApplyItemEffect(*def, quantity)) {
         // No instant effect (armor/ammo/powerup/keys): fall back to storage so
         // the grant is not silently dropped. Previously this branch also
@@ -1132,6 +1362,7 @@ void InventoryBehaviour::OnItemCollected(int item_id, int quantity) {
     fb.typeName = def ? def->name : name;
     fb.itemId = item_id;
     fb.flashTimer = 0.5f;
+    oz::PlayPickupSound(item_id);
 
     if (m_feedbackSink) m_feedbackSink();
 }
@@ -1174,6 +1405,14 @@ void InventoryBehaviour::OnWeaponCollected(const char* weapon_def_name) {
         OZ_WARN("Weapon collect: unknown def '%s' — falling back to automag", weapon_def_name);
         def = registry.Find("automag");
         if (!def) return;
+    }
+    if (const int carried = CarriedItemId(def->name.c_str())) {
+        // Gear and level items arrive through the same network grant.
+        if (ReceiveCarried(gInventory, carried))
+            Emit(std::string("Picked up ") + GetItemDef(carried)->name);
+        else
+            Emit("Backpack full");
+        return;
     }
     // Already carrying it: do not spawn a second instance. The server refuses
     // this collect (PickupReject::ALREADY_OWNED), so this only catches the

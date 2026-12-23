@@ -1,0 +1,8 @@
+# The talk window (UI/RpgUi.hpp). Sizes are in HUD pixels at scale 1.
+entity "Hud_Dialogue" : hudelement extends "HudElement" {
+    stats {
+        width = 640
+        row_height = 26
+        margin_bottom = 120
+    }
+}

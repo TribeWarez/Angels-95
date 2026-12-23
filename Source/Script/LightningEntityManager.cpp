@@ -1,3 +1,5 @@
+#include "../Pawn/HotbarItems.hpp"
+#include "../UI/HudLayout.hpp"
 #include "LightningEntityManager.hpp"
 #include "LightningEntityRegistry.hpp"
 #include "../Package/PackageAssetLoader.hpp"
@@ -17,6 +19,9 @@
 #define OMEGA_HAVE_PAWNSYSTEM 1
 #include "../Pawn/OzPawnSystem.hpp"
 #include "../Pawn/AngelPlayer/SlotBar.hpp"
+#ifndef OMEGA_TEST_ENV
+#include "../Menu/MenuStyle.hpp"
+#endif
 #include "../Renderer/CombatFX.hpp"
 #include "../Renderer/CombatFeedback.hpp"
 #include "../GameplayFlags.hpp"
@@ -279,7 +284,12 @@ int LightningEntityManager::FireSelectedWeapon(const Vector3& origin, const Vect
                         // only (no amber kill tint from a client guess).
                         oz::CombatFeedback::Instance().ConfirmHit(false);
                     } else {
-                        PawnSystem::Instance().ApplyPawnDamage(*target, (int)projectileDamage);
+                        bool shock = false;
+                        const int dealt = RollPlayerHit((int)projectileDamage, &shock);
+                        PawnSystem::Instance().ApplyPawnDamage(*target, dealt);
+                        if (shock)
+                            CombatFX::Instance().SpawnImpact(hitPos, {0, 1, 0},
+                                                             Color{60, 230, 255, 255}, 24, 9.0f);
                         oz::CombatFeedback::Instance().ConfirmHit(
                             target->state == PawnState::DEAD);
                         // Local sim knows the amount AND the contact point, so it
@@ -287,7 +297,7 @@ int LightningEntityManager::FireSelectedWeapon(const Vector3& origin, const Vect
                         // cannot (it has neither), which is why MP shows only the
                         // hit marker.
                         oz::CombatFeedback::Instance().SpawnDamageNumber(
-                            hitPos, (int)projectileDamage, target->state == PawnState::DEAD);
+                            hitPos, dealt, target->state == PawnState::DEAD);
                     }
                 }
             }
@@ -344,7 +354,7 @@ else {
         if (ammoIt->second <= 0.0f) {
             // Out of ammo — auto-reload
             float reloadTime = readStat("reload_time", 2.0f);
-            ent->cooldownRemaining = reloadTime;
+            ent->cooldownRemaining = oz::gear::SpeedUp(reloadTime, GearTotals().s.attackSpeed);
             ent->runtimeStats["ammo"] = magazine;
             RunAction(ent, "on_reload");
             float scriptCd = ent->ctx.TakePendingFloat("__cooldown");
@@ -358,7 +368,7 @@ else {
         if (m_on_ammo_changed) m_on_ammo_changed(SelectedSlot(), (int)ammoIt->second, (int)magazine, 0);
     }
 
-    ent->cooldownRemaining = fireRate;
+    ent->cooldownRemaining = oz::gear::SpeedUp(fireRate, GearTotals().s.attackSpeed);
 
     // Trigger on_fire script action if defined
     RunAction(ent, "on_fire");
@@ -410,6 +420,7 @@ else {
 // ---------------------------------------------------------------------------
 void LightningEntityManager::UpdateSpellPools(float dt) {
     if (dt <= 0.0f) return;
+    UpdateGear(dt);
 
     // Rates deliberately match the server's pools (Server/GameState.hpp ticks
     // mana +1 per 8 sim ticks and PE +1 per 12) so a spell has the same budget
@@ -499,6 +510,17 @@ float LightningEntityManager::GetSpellCooldown(int slot) const {
         if (in.def && in.def->name == name && in.spellSlot == slot)
             return in.cooldownRemaining;
     return 0.0f;
+}
+
+bool LightningEntityManager::CurrentCast(std::string& name, float& elapsed, float& duration) const {
+    for (const auto& in : m_instances)
+        if (in.def && in.casting && in.spellSlot >= 0 && in.castDuration > 0.0f) {
+            name = in.def->name;
+            elapsed = in.castElapsed;
+            duration = in.castDuration;
+            return true;
+        }
+    return false;
 }
 
 bool LightningEntityManager::IsCasting(int slot) const {
@@ -603,7 +625,7 @@ int LightningEntityManager::ResolveSpellCast(EntityInstance& ent,
     const Color spellColor = SpellDefColor(inst.def);
     const SpellElement spellElement = SpellDefElement(inst.def);
 
-    inst.cooldownRemaining = cooldown;
+    inst.cooldownRemaining = cooldown * (1.0f - GearTotals().s.cooldown / 100.0f);
     if (usesPe) SpendPsychicEnergy(cost); else SpendMana(cost);
     RunAction(&inst, "on_cast");
 
@@ -799,7 +821,7 @@ int LightningEntityManager::ApplyAreaDamage(const Vector3& centre, float radius,
         if (Vector3Distance(body, centre) > radius) continue;
         Pawn* target = PawnSystem::Instance().Get((int)p.id);
         if (target) {
-            PawnSystem::Instance().ApplyPawnDamage(*target, damage);
+            PawnSystem::Instance().ApplyPawnDamage(*target, RollPlayerHit(damage));
             // An area spell applies its element to everything it touches, not
             // just to the pawn the impact visual happened to cover.
             const StatusEffect st = StatusForElement(element);
@@ -847,7 +869,7 @@ bool LightningEntityManager::ReloadSelectedWeapon() {
                    : (dit != ent->def->stats.floats.end()) ? dit->second : 2.0f;
     }
 
-    ent->cooldownRemaining = reloadTime;
+    ent->cooldownRemaining = oz::gear::SpeedUp(reloadTime, GearTotals().s.attackSpeed);
     ent->runtimeStats["ammo"] = magazine;
 
     RunAction(ent, "on_reload");
@@ -1205,7 +1227,7 @@ void LightningEntityManager::ApplyEntityScriptEffects(EntityInstance& inst) {
         } else if (cmd.op == "worldflag_set") {
             oz::events::ObjectiveSystem::Instance().SetWorldFlag(cmd.s0, cmd.i0);
         } else if (cmd.op == "xp") {
-            SetPlayerXP(GetPlayerXP() + (int)cmd.f0);
+            SetPlayerXP(GetPlayerXP() + (int)(cmd.f0 * (1.0f + GearTotals().s.xp / 100.0f) + 0.5f));
         } else if (cmd.op == "grant_item") {
             int idx = Spawn(cmd.s0);
             if (idx >= 0 && !HotbarPlaceFirstFree(idx))
@@ -1277,6 +1299,10 @@ int LightningEntityManager::Spawn(const std::string& defName) {
 // e.g. world-scoped zone defs that must not be re-looked-up by name)
 int LightningEntityManager::Spawn(const EntityDef* def) {
     if (!def) return -1;
+    if (def->isAbstract) {
+        OZ_WARN("LightningEntityManager: '%s' is an abstract base and cannot be spawned", def->name.c_str());
+        return -1;
+    }
 
     if ((int)m_instances.size() >= MAX_ENTITIES) {
         OZ_WARN("LightningEntityManager: max entities (%d) reached", MAX_ENTITIES);
@@ -1496,7 +1522,7 @@ void LightningEntityManager::HotbarAssign(int slot, int instanceIndex) {
 // ---------------------------------------------------------------------------
 void LightningEntityManager::HotbarBeginDrag(int slot) {
     if (slot < 0 || slot >= HOTBAR_SIZE) { m_dragFrom = -1; return; }
-    if (m_hotbar[slot] < 0) { m_dragFrom = -1; return; }  // nothing to move
+    if (m_hotbar[slot] < 0 && !oz::hotbar::ids[slot]) { m_dragFrom = -1; return; }  // nothing to move
     m_dragFrom = slot;
     m_dragTo = slot;
 }
@@ -1543,9 +1569,16 @@ int LightningEntityManager::HotbarDragFrom() const { return m_dragFrom; }
 
 int LightningEntityManager::HotbarDragTo() const { return m_dragTo; }
 
+// A number key: a pinned consumable is used and the weapon stays in hand.
+void LightningEntityManager::PressSlot(int slot) {
+    if (HotbarAt(slot) < 0 && oz::hotbar::use && oz::hotbar::use(slot)) return;
+    SelectSlot(slot);
+}
+
 void LightningEntityManager::HotbarSwap(int slotA, int slotB) {
     if (slotA < 0 || slotA >= HOTBAR_SIZE || slotB < 0 || slotB >= HOTBAR_SIZE) return;
     std::swap(m_hotbar[slotA], m_hotbar[slotB]);
+    oz::hotbar::Swap(slotA, slotB);   // a pinned consumable travels with its slot
 }
 
 int LightningEntityManager::HotbarAt(int slot) const {
@@ -1736,14 +1769,14 @@ void LightningEntityManager::HandleInput(bool uiBlocking) {
     // A modal owns the keyboard and the wheel while it is up.
     if (uiBlocking) return;
 
-    if (Keybinds::Pressed(GameAction::Hotbar1)) SelectSlot(0);
-    if (Keybinds::Pressed(GameAction::Hotbar2)) SelectSlot(1);
-    if (Keybinds::Pressed(GameAction::Hotbar3)) SelectSlot(2);
-    if (Keybinds::Pressed(GameAction::Hotbar4)) SelectSlot(3);
-    if (Keybinds::Pressed(GameAction::Hotbar5)) SelectSlot(4);
-    if (Keybinds::Pressed(GameAction::Hotbar6)) SelectSlot(5);
-    if (Keybinds::Pressed(GameAction::Hotbar7)) SelectSlot(6);
-    if (Keybinds::Pressed(GameAction::Hotbar8)) SelectSlot(7);
+    if (Keybinds::Pressed(GameAction::Hotbar1)) PressSlot(0);
+    if (Keybinds::Pressed(GameAction::Hotbar2)) PressSlot(1);
+    if (Keybinds::Pressed(GameAction::Hotbar3)) PressSlot(2);
+    if (Keybinds::Pressed(GameAction::Hotbar4)) PressSlot(3);
+    if (Keybinds::Pressed(GameAction::Hotbar5)) PressSlot(4);
+    if (Keybinds::Pressed(GameAction::Hotbar6)) PressSlot(5);
+    if (Keybinds::Pressed(GameAction::Hotbar7)) PressSlot(6);
+    if (Keybinds::Pressed(GameAction::Hotbar8)) PressSlot(7);
 
     // Mouse wheel cycles slots. GetMouseWheelMove is the only wheel source in
     // the engine (raygui's is unused here), and nothing read it before, so the
@@ -1782,7 +1815,7 @@ void LightningEntityManager::HandleInput(bool uiBlocking) {
     // Interact uses the bound action only. Enter used to be a fixed extra
     // binding here, which is now the CONSOLE key - the two collided and the
     // console won, so Enter would have stopped using the selected hotbar item.
-    if (Keybinds::Pressed(GameAction::Interact)) {
+    if (Keybinds::Pressed(GameAction::Interact) && !angelhud::g_interactClaimed) {
         EntityInstance* sel = SelectedEntity();
         if (sel && sel->def) {
             // Trigger on_use action. Goes through RunAction so its queued
@@ -1825,11 +1858,16 @@ void LightningEntityManager::DrawHotbar() {
 
     int sw = GetScreenWidth();
     int sh = GetScreenHeight();
-    int slotSize = 50;
-    int margin = 4;
+#ifndef OMEGA_TEST_ENV
+    const float k = angelsui::BarScale();
+#else
+    const float k = 1.0f;
+#endif
+    int slotSize = (int)(50 * k);
+    int margin = (int)(4 * k);
     int totalWidth = HOTBAR_SIZE * (slotSize + margin) - margin;
     int startX = (sw - totalWidth) / 2;
-    int y = sh - slotSize - 20;
+    int y = sh - slotSize - (int)(20 * k);
 
     // Same drag reorder as the authored bar, driven from these plain rectangles.
     // Only reachable when the authored bar is absent, since DrawSlotBar returns
@@ -1850,7 +1888,7 @@ void LightningEntityManager::DrawHotbar() {
         int x = startX + s * (slotSize + margin);
         Color bg = (s == m_selectedSlot) ? (Color){60, 60, 120, 200} : (Color){30, 30, 30, 180};
         DrawRectangle(x, y, slotSize, slotSize, bg);
-        DrawRectangleLines(x, y, slotSize, slotSize, (s == m_selectedSlot) ? WHITE : GRAY);
+        DrawRectangleLines(x, y, slotSize, slotSize, (s == m_selectedSlot) ? (Color){250, 205, 95, 255} : GRAY);
 
         int idx = m_hotbar[s];
         if (idx >= 0 && idx < (int)m_instances.size()) {
@@ -1868,13 +1906,19 @@ void LightningEntityManager::DrawHotbar() {
                     }
                 }
                 // Draw name
+                #ifndef OMEGA_TEST_ENV
+                angelsui::TextFit(angelsui::PrettyName(inst.def->name), x + 3.0f,
+                                  y + slotSize - 13.0f * k, (int)(10 * k), slotSize - 5.0f,
+                                  LIGHTGRAY);
+#else
                 DrawText(inst.def->name.c_str(), x + 2, y + slotSize - 14, 10, LIGHTGRAY);
+#endif
             }
         }
 
         // Draw slot number
         char num[2] = {(char)('1' + s), '\0'};
-        DrawText(num, x + 2, y + 2, 12, (s == m_selectedSlot) ? WHITE : DARKGRAY);
+        DrawText(num, x + 3, y + 3, (int)(12 * k), (s == m_selectedSlot) ? WHITE : DARKGRAY);
     }
 }
 
@@ -2127,7 +2171,66 @@ float LightningEntityManager::EquipmentStatSum(const char* key) const {
 }
 
 float LightningEntityManager::GetPlayerDefense() const {
-    return EquipmentStatSum("defense");
+    return oz::gear::Defense(GearTotals(), EquipmentStatSum("defense"));
+}
+
+void LightningEntityManager::WornGearIds(int (&out)[EQUIP_SLOT_COUNT]) const {
+    for (int s = 0; s < EQUIP_SLOT_COUNT; s++) {
+        out[s] = 0;
+        const int idx = m_equipment[s];
+        if (idx < 0 || idx >= (int)m_instances.size() || !m_instances[idx].def) continue;
+        auto it = m_instances[idx].def->stats.floats.find("gear_id");
+        if (it != m_instances[idx].def->stats.floats.end()) out[s] = (int)it->second;
+    }
+}
+
+oz::gear::Totals LightningEntityManager::GearTotals() const {
+    int ids[EQUIP_SLOT_COUNT];
+    WornGearIds(ids);
+    oz::gear::Totals t = oz::gear::Compute(ids);
+    if (m_vialTimer > 0.0f) {
+        const oz::gear::VialBuff v = oz::gear::Vial(m_vialTier);
+        t.s.xp += v.xp;
+        t.s.moveSpeed = std::min(t.s.moveSpeed + v.move, oz::gear::Data().rules.moveCap);
+        t.s.attackSpeed += v.attack;
+    }
+    if (m_bastionTimer > 0.0f) t.s.attackSpeed += t.bastionSpeed;
+    return t;
+}
+
+int LightningEntityManager::RollPlayerHit(int damage, bool* shock) {
+    const oz::gear::Hit h =
+        oz::gear::Attack(GearTotals(), (float)damage, (float)(rand() % 100), m_gearHits);
+    if (shock) *shock = h.shock;
+    return (int)(h.damage + 0.5f);
+}
+
+bool LightningEntityManager::RollDodge() const {
+    return (float)(rand() % 100) < GearTotals().s.dodge;
+}
+
+void LightningEntityManager::OnPlayerDamaged() {
+    if (m_bastionCooldown > 0.0f || !GearTotals().bastion) return;
+    const oz::gear::Totals worn = GearTotals();
+    m_bastionTimer = worn.bastionSeconds;
+    m_bastionCooldown = worn.bastionCooldown;
+}
+
+void LightningEntityManager::DrinkVial(int tier) {
+    m_vialTier = tier;
+    m_vialTimer = oz::gear::Data().rules.vialSeconds;
+}
+
+void LightningEntityManager::UpdateGear(float dt) {
+    if (dt <= 0.0f) return;
+    m_vialTimer = fmaxf(0.0f, m_vialTimer - dt);
+    m_bastionTimer = fmaxf(0.0f, m_bastionTimer - dt);
+    m_bastionCooldown = fmaxf(0.0f, m_bastionCooldown - dt);
+    // Taking a piece off can lower a pool's maximum below what is in it.
+    if (GetPlayerHealth() > GetPlayerMaxHealth()) SetPlayerHealth(GetPlayerMaxHealth());
+    if (GetPlayerMana() > GetPlayerMaxMana()) SetPlayerMana(GetPlayerMaxMana());
+    if (GetPlayerPsychicEnergy() > GetPlayerMaxPsychicEnergy())
+        SetPlayerPsychicEnergy(GetPlayerMaxPsychicEnergy());
 }
 
 // ---------------------------------------------------------------------------
@@ -2147,13 +2250,13 @@ void LightningEntityManager::SetPlayerStat(const std::string& name, float val) {
 
 float LightningEntityManager::GetPlayerHealth() const { return GetPlayerStat("health", 100.0f); }
 float LightningEntityManager::GetPlayerMaxHealth() const {
-    return GetPlayerStat("max_health", 100.0f) + EquipmentStatSum("max_health_bonus");
+    return GetPlayerStat("max_health", 100.0f) + EquipmentStatSum("max_health_bonus") + GearTotals().s.maxHp;
 }
 void LightningEntityManager::SetPlayerHealth(float v) { SetPlayerStat("health", v); }
 
 float LightningEntityManager::GetPlayerMana() const { return GetPlayerStat("mana", 0.0f); }
 float LightningEntityManager::GetPlayerMaxMana() const {
-    return GetPlayerStat("max_mana", 100.0f) + EquipmentStatSum("max_mana_bonus");
+    return GetPlayerStat("max_mana", 100.0f) + EquipmentStatSum("max_mana_bonus") + GearTotals().s.mana;
 }
 void LightningEntityManager::SetPlayerMana(float v) { SetPlayerStat("mana", v); }
 
@@ -2214,7 +2317,8 @@ void LightningEntityManager::UpdateStamina(float dt) {
 
 float LightningEntityManager::GetPlayerPsychicEnergy() const { return GetPlayerStat("psychic_energy", 0.0f); }
 float LightningEntityManager::GetPlayerMaxPsychicEnergy() const {
-    return GetPlayerStat("max_psychic_energy", 100.0f) + EquipmentStatSum("max_psychic_energy_bonus");
+    return GetPlayerStat("max_psychic_energy", 100.0f) + EquipmentStatSum("max_psychic_energy_bonus") +
+           GearTotals().s.energy;
 }
 void LightningEntityManager::SetPlayerPsychicEnergy(float v) { SetPlayerStat("psychic_energy", v); }
 
@@ -2242,7 +2346,7 @@ float LightningEntityManager::GetPlayerMovementSpeed() const {
     }
     // Equipped items may also carry a movement bonus.
     speed += EquipmentStatSum("move_speed_bonus");
-    return speed;
+    return speed * (1.0f + GearTotals().s.moveSpeed / 100.0f);
 }
 
 // ---------------------------------------------------------------------------

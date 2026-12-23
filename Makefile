@@ -443,6 +443,10 @@ test_ozone_parser: tests/OzoneParser.test.cpp Source/World/OzoneParser.cpp Sourc
 test_world_roundtrip: tests/WorldRoundTrip.test.cpp Source/World/OzoneParser.cpp Source/World/SurfaceFlags.cpp Source/Log.cpp
 	$(SERVER_CXX) $(TEST_FLAGS) -ISource $(TEST_SRCS) $(BUILD_DIR)/miniz.o -o $@
 
+# Baked ground lightmap (Source/World/LightmapBaker.hpp). Header-only, raylib-free.
+test_lightmap: tests/LightmapBaker.test.cpp Source/World/LightmapBaker.hpp
+	$(SERVER_CXX) $(TEST_FLAGS) -pthread -ISource tests/LightmapBaker.test.cpp -o $@
+
 # Surface flag registry + per-face surface props. Raylib-free, so headless.
 test_surface: tests/Surface.test.cpp Source/World/SurfaceFlags.cpp
 	$(SERVER_CXX) $(TEST_FLAGS) -ISource $(TEST_SRCS) -o $@
@@ -617,7 +621,7 @@ TEST_SUITES := test_parser test_context test_registry test_entity_manager \
                test_editorbus test_assetscope test_events test_game test_gizmomath \
                test_keybinds test_menu test_clientsettings test_material test_viewport \
                test_profiler test_editorsnap test_selectionset test_assetpath test_spawn \
-               test_fbx
+               test_fbx test_lightmap
 
 # The editor is built twice from two hand-maintained object lists - AngelEd/Makefile
 # and the inline `g++` list in ci.yml - because CI does not use the Makefile. They
@@ -690,4 +694,4 @@ test: check-editor-objects $(TEST_SUITES) worldcheck
 	@echo "All suites passed."
 
 clean:
-	rm -rf $(BUILD_DIR) *.exe AngelServ Angels95 AngelMaster OzPack *.o AngelEd/*.o AngelEd/Source/*.o test_context test_parser test_registry test_ozone_parser test_world_roundtrip test_entity_manager test_pawn_system test_join_uri test_master test_network test_game_state test_ozanim test_ozls_writer test_autoconvex test_csg test_brushmesh test_surface test_gametype test_editorbus test_assetscope test_events test_game test_gizmomath test_keybinds test_menu test_clientsettings test_material test_viewport test_profiler worldcheck test_selectionset test_assetpath test_spawn
+	rm -rf $(BUILD_DIR) *.exe AngelServ Angels95 AngelMaster OzPack *.o AngelEd/*.o AngelEd/Source/*.o test_context test_parser test_registry test_ozone_parser test_world_roundtrip test_entity_manager test_pawn_system test_join_uri test_master test_network test_game_state test_ozanim test_ozls_writer test_autoconvex test_csg test_brushmesh test_surface test_gametype test_editorbus test_assetscope test_events test_game test_gizmomath test_keybinds test_menu test_clientsettings test_material test_viewport test_profiler worldcheck test_selectionset test_assetpath test_spawn test_lightmap

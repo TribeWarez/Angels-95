@@ -1,0 +1,14 @@
+entity "Sovereign_Ruby_Ring" : armor extends "Gear_Sovereign" {
+    title = "Sovereign Ruby Ring"
+    mesh = "GameData/Global/Gear/Sovereign_Ruby_Ring.obj"
+    texture = "GameData/Global/Gear/gear_t4.png"
+    icon = "GameData/Global/Gear/Sovereign_Ruby_Ring.png"
+    stats {
+        bonus_pierce = 18
+        bonus_crit_dmg = 18
+        bonus_attack_speed = 10
+        gear_id = 647
+        equip_slot = "jewelry2"
+        respawn_time = 60.0
+    }
+}

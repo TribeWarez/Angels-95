@@ -205,6 +205,16 @@ enum class MessageType : uint32_t {
     // firefight looked like two players shooting at nothing. Additive
     // MessageType - no PROTOCOL_VERSION bump.
     COMBAT_FX = 37,
+    // Both ways: worn gear ids by equipment slot plus the active vial. Sent by
+    // a client about itself, relayed by the server to the others. Additive
+    // MessageType - no PROTOCOL_VERSION bump.
+    GEAR_STATE = 38,
+
+    // NPC dialogue, quests and trade (Game/Rpg/RpgWire.hpp). The client asks,
+    // the server decides and answers with the player's ledger. Additive - no
+    // PROTOCOL_VERSION bump.
+    NPC_REQUEST = 39,
+    NPC_REPLY = 40,
 };
 
 // Melee stamina: the server keeps its own pool per player so a swinging client
@@ -615,6 +625,12 @@ struct WeaponAmmoData {
     int ammo;           // current ammo count
     int magazine;       // max ammo
     int action;         // 0=fire, 1=reload, 2=sync
+};
+
+struct GearStateData {
+    uint32_t player_id;
+    int32_t ids[8];
+    int32_t vial_tier;
 };
 
 struct WeaponFireData {

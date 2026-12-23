@@ -1,0 +1,11 @@
+entity "d_storyteller_root" : dialogue {
+    stats {
+        text = "Sit. The shrine below was old when the portal was new."
+        choice1 = "Tell me about the shrine."
+        next1 = d_storyteller_shrine
+        choice2 = "And the scar behind it?"
+        next2 = d_storyteller_scar
+        if2 = "level>=2"
+        choice3 = "Farewell."
+    }
+}

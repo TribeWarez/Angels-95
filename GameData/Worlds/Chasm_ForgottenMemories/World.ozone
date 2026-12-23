@@ -51,7 +51,7 @@ add box -13.5 8 -8.7 1 1.4 12 0 2
 add box 1.5 8 -8.7 1 1.4 12 0 2
 add box -6 2.5 -8.7 16 1.4 1 0 2
 add box -6 13.5 -8.7 16 1.4 1 0 2
-add box -6 8 -8.16 14 0.08 10 0 4 flags=268700800 texPath=GameData/Tex/Global/EFX/water_pool.png texScaleU=6 texScaleV=6 panU=0.02 panV=0.015 surfAlpha=0.8 surfGlow=(0.05,0.10,0.16) surfGlowScale=0.2
+add box -6 8 -8.16 14 0.08 10 0 4 flags=268700800 texPath=GameData/Global/EFX/water_pool.png texScaleU=6 texScaleV=6 panU=0.02 panV=0.015 surfAlpha=0.8 surfGlow=(0.05,0.10,0.16) surfGlowScale=0.2
 # Kerbed rim of wet stone.
 add box -14.3 8 -7.875 0.6 0.25 13.2 0 3
 add box 2.3 8 -7.875 0.6 0.25 13.2 0 3
@@ -180,7 +180,7 @@ add box -20 -20 0.945 2.82 1.89 1.92 0 flags=16
 # ============================================================================
 # Entities
 # ============================================================================
-levelinfo 0 8 5 0 10 50 0 GameData/Tex/Global/Sky/sky_grad_dusk.png GameData/Tex/Global/Sky/sky_grad_dusk.png
+levelinfo 0 8 5 0 10 50 0 GameData/Global/Sky/sky_grad_dusk.png GameData/Global/Sky/sky_grad_dusk.png
 Mesh.Static GameData/Environment/Props/Rock_Large_A.glb -30 8 -8 55 scale=0.5 tex=GameData/Environment/Props/Rock_Diffuse.png
 Mesh.Static GameData/Environment/Props/Rock_Medium_A.glb 34 4 -8 200 scale=0.5 tex=GameData/Environment/Props/Rock_Diffuse.png
 Mesh.Static GameData/Environment/Props/Rock_Small_A.glb -20 -20 0 300 scale=0.7 tex=GameData/Environment/Props/Rock_Diffuse.png

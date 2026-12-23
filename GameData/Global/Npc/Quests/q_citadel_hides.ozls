@@ -1,0 +1,14 @@
+entity "q_citadel_hides" : quest {
+    title = "Hides for the Walls"
+    description = "The Armorer patches the citadel's screens with monster hide."
+    stats {
+        giver = npc_citadel_armorer
+        level = 2
+        repeatable = 1
+        goal1 = "collect TatteredHide 4"
+        goal1_text = "Tattered Hides"
+        reward_xp = 110
+        reward_money = 500
+        reward_rep = 30
+    }
+}

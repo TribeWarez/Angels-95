@@ -1,0 +1,21 @@
+entity "Vital_XP" : hudelement extends "VitalBar" {
+    stats {
+        order = 4
+        source = "xp"
+        tag = "XP"
+        art_empty = "ui_xp_empty"
+        art_fill = "ui_xp_fill"
+        art_width = 1075
+        art_height = 140
+        fill_x = 151
+        fill_y = 56
+        fill_width = 826
+        fill_height = 43
+        color = (214,172,62)
+        width = 0.86
+        indent = 26
+        text_size = 11
+        text_centered = 1
+        tag_first = 1
+    }
+}

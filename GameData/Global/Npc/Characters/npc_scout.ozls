@@ -1,0 +1,15 @@
+entity "npc_scout" : character extends "NpcBase" {
+    title = "Teren"
+    description = "Scout"
+    stats {
+        role = quest
+        world = Sektor_01_SilentPines
+        pos = (-76.5, 44.0, 18.5)
+        yaw = 90
+        dialogue = d_scout_root
+        greeting = "Keep your voice down."
+        model = GameData/Global/Models/Npc/scout_captain.glb
+        height = 2.85
+        tint = (160, 190, 230)
+    }
+}

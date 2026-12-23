@@ -1,0 +1,13 @@
+entity "Hud_Chat" : hudelement extends "HudElement" {
+    stats {
+        width = 390
+        tab_height = 24
+        body_height = 118
+        input_height = 28
+        art_tab = "ui_chat_tab"
+        art_tab_active = "ui_chat_tab_active"
+        art_body = "ui_chat_body"
+        art_input = "ui_chat_input"
+        art_send = "ui_chat_send"
+    }
+}

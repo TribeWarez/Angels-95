@@ -1,0 +1,12 @@
+entity "gather_scarweed_gorge" : gather {
+    stats {
+        item = Scarweed
+        world = Sektor_01_SilentPines
+        respawn = 180
+        min = 1
+        max = 2
+        spot1 = "-20 -42 0"
+        spot2 = "46 -38 0"
+        spot3 = "-45 -20 0"
+    }
+}

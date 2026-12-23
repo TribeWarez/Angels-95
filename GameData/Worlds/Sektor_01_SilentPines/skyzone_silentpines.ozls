@@ -5,12 +5,12 @@ entity "silentpines_sky" : skyzone {
     fog_color = (0.70, 0.76, 0.70)
     fog_density = 0.0035
     ambient_light = (0.55, 0.58, 0.55)
-    skybox = "GameData/Tex/Global/Sky/sky_day.png"
+    skybox = "GameData/Global/Sky/sky_day.png"
     actions {
         on_enter {
             set_fog 0.70 0.76 0.70 0.0035
             set_ambient 0.55 0.58 0.55
-            set_skybox "GameData/Tex/Global/Sky/sky_day.png"
+            set_skybox "GameData/Global/Sky/sky_day.png"
             say "Silent Pines - the gorge opens below the falls"
         }
         on_exit {

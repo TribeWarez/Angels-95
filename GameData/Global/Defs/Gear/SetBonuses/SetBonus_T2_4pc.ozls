@@ -1,0 +1,9 @@
+entity "SetBonus_T2_4pc" : gearset extends "SetBonus" {
+    title = "Ironbound Vanguard"
+    stats {
+        tier = 2
+        pieces = 4
+        bonus_xp = 8
+        bonus_move_speed = 5
+    }
+}

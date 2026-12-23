@@ -3,6 +3,7 @@
 // Build: g++ -O3 --std=c++20 -fPIC -lpthread -lm
 // Usage: AngelServ [--port P] [--http-port P] [--dir GameData]
 
+#include "RpgServer.hpp"
 #include "../Network/Network.hpp"
 #include "../World/OzoneParser.hpp"
 #include "GameState.hpp"
@@ -54,6 +55,7 @@ std::string g_server_name = "Angels95 Server";
 std::chrono::steady_clock::time_point g_server_start_time;
 
 GameState g_game_state;
+static oz::rpg::Server g_rpg;
 net::NetworkDiscovery* g_discovery = nullptr; // set in main(); keeps LAN announce counts current
 
 // Master-server uplink (internet discovery). Empty lists = master disabled.
@@ -462,6 +464,63 @@ static void send_player_state(const ServerPlayer& sp, bool teleport, int damage)
     }
 }
 
+// Send an NPC-game update to one connected player (split into datagrams).
+static void send_rpg_update(uint32_t player_id, oz::rpg::Update& update) {
+    if (!g_game_server) return;
+    const auto replies = g_rpg.Wire(update, player_id);
+    for (const auto& np : g_game_server->players()) {
+        if (np.id != player_id) continue;
+        for (const auto& reply : replies) {
+            net::NetworkMessage msg{};
+            msg.magic = net::MAGIC;
+            msg.type = static_cast<uint32_t>(net::MessageType::NPC_REPLY);
+            msg.size = sizeof(reply);
+            msg.timestamp = static_cast<uint32_t>(time(nullptr));
+            memcpy(msg.payload, &reply, sizeof(reply));
+            g_game_server->send_message(const_cast<net::NetworkPlayer&>(np), msg);
+        }
+        break;
+    }
+}
+
+static void send_xp_update(const net::NetworkPlayer& target, const ServerPlayer& p) {
+    net::XpUpdateData xud{};
+    xud.player_id = p.id;
+    xud.xp = p.xp;
+    xud.level = p.level;
+    xud.xp_to_next = p.xp_to_next;
+    net::NetworkMessage msg{};
+    msg.magic = net::MAGIC;
+    msg.type = static_cast<uint32_t>(net::MessageType::XP_UPDATE);
+    msg.size = sizeof(xud);
+    msg.timestamp = static_cast<uint32_t>(time(nullptr));
+    memcpy(msg.payload, &xud, sizeof(xud));
+    net::NetworkPlayer copy = target;
+    g_game_server->send_message(copy, msg);
+}
+
+// Kill credit: killer, taggers and their party members nearby.
+static void on_npc_killed(const ServerNPC& npc, uint32_t killer_id, int world_index) {
+    if (!g_game_server) return;
+    std::vector<ServerPlayer*> players;
+    for (const auto& np : g_game_server->players())
+        if (ServerPlayer* p = g_game_state.get_player(np.id)) players.push_back(p);
+    const auto credited = g_rpg.Credit(players, killer_id, npc.taggers, world_index,
+                                       npc.position.x, npc.position.z);
+    const WorldState* ws = g_game_state.get_world(world_index);
+    for (uint32_t id : credited) {
+        ServerPlayer* p = g_game_state.get_player(id);
+        if (!p) continue;
+        if (id != killer_id) {                  // the killer already has the kill XP
+            g_game_state.add_xp(id, XP_PER_KILL);
+            for (const auto& np : g_game_server->players())
+                if (np.id == id) { send_xp_update(np, *p); break; }
+        }
+        oz::rpg::Update u = g_rpg.Kill(*p, npc.typeName, ws ? ws->name : std::string(), npc.position.x, npc.position.z);
+        if (!u.log.empty()) send_rpg_update(id, u);
+    }
+}
+
 static void on_player_join(net::NetworkPlayer& player) {
     OZ_INFO("Player %s (id=%u) joined from %s:%u",
             player.name, player.id, player.ip_address, player.port);
@@ -544,6 +603,8 @@ static void on_player_leave(net::NetworkPlayer& player) {
     // the ServerPlayer, and remove_player is what makes the id invalid.
     broadcast_syschat(player.name + std::string(" left"));
     g_game_state.remove_player(player.id);
+    g_rpg.Leave(player.id);
+    g_rpg.Save();
     if (g_discovery)
         g_discovery->set_player_count((uint32_t)g_game_state.player_count(),
                                       g_game_state.max_players());
@@ -588,10 +649,10 @@ static void on_server_message(const net::NetworkMessage& msg,
                 // modified client cannot inflate the bar - the same trust level
                 // the spells had before (they were entirely client-side).
                 if (std::isfinite(pud.mana))
-                    sp->mana = std::clamp(pud.mana, 0.0f, sp->max_mana);
+                    sp->mana = std::clamp(pud.mana, 0.0f, sp->EffectiveMaxMana());
                 if (std::isfinite(pud.psychic_energy))
                     sp->psychic_energy = std::clamp(pud.psychic_energy, 0.0f,
-                                                    sp->max_psychic_energy);
+                                                    sp->EffectiveMaxEnergy());
             }
             net::NetworkMessage relay;
             relay.magic = net::MAGIC;
@@ -663,6 +724,7 @@ static void on_server_message(const net::NetworkMessage& msg,
                 const PickupGrant grant = ResolvePickupItemId(ptype, pvalue);
                 int item_id = grant.itemId;
                 int quantity = grant.quantity;
+                if (pl) g_rpg.Collected(*pl, item_id, quantity);
                 char weapon_def_out[64] = {0};
                 if (ptype == PickupType::WEAPON) {
                         // Use weapon def name from server pickup, or default
@@ -673,7 +735,8 @@ static void on_server_message(const net::NetworkMessage& msg,
                         }
                         // Store weapon in player's weapon registry (first free slot)
                         ServerPlayer* pl2 = g_game_state.get_player(sender.id);
-                        if (pl2) {
+                        if (pl2 && !oz::gear::FindByDef(weapon_def_out) &&
+                            !oz::gear::FindUtilityByDef(weapon_def_out)) {
                             for (int i = 0; i < SERVER_WEAPON_SLOTS; i++) {
                                 if (pl2->weapon_def[i][0] == '\0') {
                                     strncpy(pl2->weapon_def[i], weapon_def_out, 63);
@@ -720,8 +783,58 @@ static void on_server_message(const net::NetworkMessage& msg,
             send_pickup_snapshot(sender, sp->world_index);
             break;
         }
+        case net::MessageType::NPC_REQUEST: {
+            if (msg.size < sizeof(oz::rpg::WireRequest)) return;
+            oz::rpg::WireRequest wire;
+            memcpy(&wire, msg.payload, sizeof(wire));
+            ServerPlayer* sp = g_game_state.get_player(sender.id);
+            if (!sp) break;
+            const WorldState* ws = g_game_state.get_world(sp->world_index);
+            if (!ws) break;
+            oz::rpg::Update u;
+            if (!g_rpg.Handle(*sp, ws->name, wire, (double)time(nullptr), u)) break;
+            // The server moved them (or told them to): forgive the next jump.
+            if (!u.travel.kind.empty()) sp->position_grace_until = (double)time(nullptr) + 10.0;
+            if (u.xp) {
+                g_game_state.add_xp(sender.id, u.xp);
+                send_xp_update(sender, *sp);
+            }
+            send_rpg_update(sender.id, u);
+            break;
+        }
         case net::MessageType::CHAT: {
+            if (msg.size >= sizeof(net::ChatData)) {
+                net::ChatData cd;
+                memcpy(&cd, msg.payload, sizeof(cd));
+                cd.text[sizeof(cd.text) - 1] = '\0';
+                const std::string reply = g_rpg.ChatCommand(sender.id, cd.text);
+                if (!reply.empty()) { send_syschat(sender, reply); break; }
+            }
             g_game_server->broadcast_message(msg);
+            break;
+        }
+        case net::MessageType::GEAR_STATE: {
+            if (msg.size < sizeof(net::GearStateData)) return;
+            net::GearStateData gsd;
+            memcpy(&gsd, msg.payload, sizeof(gsd));
+            int ids[8];
+            for (int i = 0; i < 8; i++) ids[i] = gsd.ids[i];
+            g_game_state.set_player_gear(sender.id, ids, gsd.vial_tier);
+            const ServerPlayer* sp = g_game_state.get_player(sender.id);
+            if (!sp) break;
+            // Relay the validated set. Clients resend every couple of seconds,
+            // which also covers late joiners and lost datagrams.
+            gsd.player_id = sender.id;
+            for (int i = 0; i < 8; i++) gsd.ids[i] = sp->gear_ids[i];
+            net::NetworkMessage relay;
+            relay.magic = net::MAGIC;
+            relay.type = static_cast<uint32_t>(net::MessageType::GEAR_STATE);
+            relay.size = sizeof(gsd);
+            relay.sequence = 0;
+            relay.timestamp = static_cast<uint32_t>(time(nullptr));
+            memcpy(relay.payload, &gsd, sizeof(gsd));
+            for (const auto& other : g_game_server->players())
+                if (other.id != sender.id) g_game_server->send_message(other, relay);
             break;
         }
         case net::MessageType::PLAYER_ACTION: {
@@ -809,7 +922,8 @@ static void on_server_message(const net::NetworkMessage& msg,
                     if (sp->mana < cost) break;
                     sp->mana -= cost;
                 }
-                sp->spell_ready_at = now + (double)stat("cooldown", stat("fire_rate", 0.5f));
+                sp->spell_ready_at = now + (double)(stat("cooldown", stat("fire_rate", 0.5f)) *
+                                                    (1.0f - sp->gear.s.cooldown / 100.0f));
 
                 // Prefer the def's damage over the client's volley number.
                 const int spellDmg = net::ClampActionDamage((int)stat("damage", (float)dmg));
@@ -822,7 +936,7 @@ static void on_server_message(const net::NetworkMessage& msg,
                     // INSTANT. Heal the caster on the server (health is server-
                     // owned, so a client-side heal was overwritten anyway).
                     if (heal > 0.0f) {
-                        sp->health = std::min((float)sp->max_health, sp->health + heal);
+                        sp->health = std::min(sp->EffectiveMaxHealth(), sp->health + heal);
                         // Health is server-owned; tell the caster so its HUD moves.
                         send_player_state(*sp, /*teleport=*/false, /*damage=*/0);
                     }
@@ -1740,8 +1854,9 @@ int main(int argc, char** argv) {
             printf("  --mission NAME Start the arc at this `: mission` def's world (implies\n");
             printf("                 --campaign). Unknown name = startup error, never a\n");
             printf("                 silent fallback to world 0.\n");
-            printf("  --world NAME   Plain co-op spawn world (default: world 0). Ignored\n");
-            printf("                 with --campaign (the mission frontier owns placement).\n");
+            printf("  --world NAME   Plain co-op spawn world (default: world 0) and the\n");
+            printf("                 source of that server's game rules. Ignored with\n");
+            printf("                 --campaign (the mission frontier owns placement).\n");
             printf("  --parent-pid N Stop gracefully when process N exits. Set by the\n");
             printf("                 client for a locally hosted server; leave unset for\n");
             printf("                 a dedicated server, which must outlive any client.\n");
@@ -1852,6 +1967,8 @@ int main(int argc, char** argv) {
     // init_worlds was still filling it.
     LightningEntityRegistry::Instance().Init();
     oz::game::GameManager::Instance().Init();
+    g_rpg.Load();
+    g_game_state.on_npc_killed = &on_npc_killed;
     oz::game::RegisterGameBoxedTypes();
     oz::game::RegisterGameOpcodes();
 
@@ -2382,6 +2499,7 @@ int main(int argc, char** argv) {
     g_game_server->stop();   // fires on_player_leave for everyone
     master_uplink.Stop();
     g_game_state.save_all_worlds();  // persist world + player state
+    g_rpg.Save(true);
     http_thread.join();
 
     return 0;

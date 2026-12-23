@@ -25,6 +25,7 @@ static const int ID_SCRIPT_NEWCREATE = 110;
 // to a def with no world instance - Player.ozls is exactly that, and its
 // jump_sound / hurt_sound stats have to be editable somewhere.
 static const int ID_SCRIPT_PROPS  = 111;
+static const int ID_SCRIPT_CHILD  = 113;
 // Was 111 too - the same value as ID_SCRIPT_PROPS. The Properties button hit the
 // NEWCANCEL branch below first and merely closed the (inactive) new-script form,
 // so Properties never worked. Keep every control ID in this panel distinct.
@@ -44,7 +45,7 @@ static bool s_scriptNewMode = false;
 // Folder for newly created defs, by entity type. Paths are relative to GameData.
 // Skyzones are handled at the call site: they belong to the world being edited.
 static const char* ScriptFolderForType(const std::string& type) {
-    if (type == "weapon") return "Tex/Global/Gun";
+    if (type == "weapon") return "Global/Gun";
     if (type == "pawn") return "Pawn/Pawns";
     if (type == "game" || type == "campaign") return "Game/Angels95";
     if (type == "sector")    return "Game/Angels95/Sectors";
@@ -52,7 +53,7 @@ static const char* ScriptFolderForType(const std::string& type) {
     if (type == "objective") return "Game/Angels95/Objectives";
     if (type == "trigger")   return "Game/Angels95/Triggers";
     if (type == "event")     return "Game/Angels95/Events";
-    return "Tex/Global/Items"; // pickup / consumable / upgrade / armor
+    return "Global/Items"; // pickup / consumable / upgrade / armor
 }
 
 // Minimal .ozls skeleton per type
@@ -90,7 +91,7 @@ static std::string ScriptTemplate(const std::string& name, const std::string& ty
     if (type == "sector")
         return "entity \"" + name + "\" : sector {\n"
                "    stats {\n        numerology = 1\n        theme = \n        role = \n"
-               "        skybox = GameData/Tex/Global/Sky/sky_day.png\n        missions = \n    }\n}\n";
+               "        skybox = GameData/Global/Sky/sky_day.png\n        missions = \n    }\n}\n";
     if (type == "mission")
         return "entity \"" + name + "\" : mission {\n"
                "    stats {\n        sector = \n        world = \n        mode = campaign\n"
@@ -238,7 +239,7 @@ static LRESULT CALLBACK ScriptMgrProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
         struct Btn { int id; int w; };
         const Btn btns[] = {
             {ID_SCRIPT_EDIT, 70}, {ID_SCRIPT_PROPS, 80}, {ID_SCRIPT_NEW, 90},
-            {ID_SCRIPT_DELETE, 70}, {ID_SCRIPT_RELOAD, 70}, {ID_SCRIPT_CLOSE, 70},
+            {ID_SCRIPT_CHILD, 80}, {ID_SCRIPT_DELETE, 70}, {ID_SCRIPT_RELOAD, 70}, {ID_SCRIPT_CLOSE, 70},
         };
         int x = m;
         for (const auto& b : btns) {
@@ -289,6 +290,7 @@ static LRESULT CALLBACK ScriptMgrProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
             CreateButton(hwnd, L"Delete", 318, 378, 90, 28, ID_SCRIPT_DELETE);
             CreateButton(hwnd, L"Reload", 414, 378, 90, 28, ID_SCRIPT_RELOAD);
             CreateButton(hwnd, L"Close", 510, 378, 90, 28, ID_SCRIPT_CLOSE);
+            CreateButton(hwnd, L"New Child", 606, 378, 90, 28, ID_SCRIPT_CHILD);
         }
         SendMessage(hwnd, WM_SETREDRAW, TRUE, 0);
         applyLayout();
@@ -322,6 +324,42 @@ static LRESULT CALLBACK ScriptMgrProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
         } else if (id == ID_SCRIPT_NEW) {
             s_scriptNewMode = true;
             buildPanel();
+        } else if (id == ID_SCRIPT_CHILD) {
+            // A def that extends the selected one: the way to add an item, gear
+            // piece, HUD button, bar or character fit without touching C++.
+            const int sel = (int)SendMessage(hList, LB_GETCURSEL, 0, 0);
+            auto& reg = LightningEntityRegistry::Instance();
+            const EntityDef* parent = sel >= 0 && sel < (int)g_scripts.size()
+                                          ? reg.Find(g_scripts[sel].name) : nullptr;
+            if (!parent) {
+                MessageBoxA(hwnd, "Select the definition to inherit from first.", "New Child", MB_OK);
+                break;
+            }
+            // Next to the parent's source; a packaged parent has no folder here.
+            const fs::path dir = fs::exists(parent->sourcePath)
+                ? fs::path(parent->sourcePath).parent_path()
+                : fs::current_path() / "GameData" / "Global" / "Defs";
+            std::error_code ec;
+            fs::create_directories(dir, ec);
+            std::string name;
+            fs::path out;
+            for (int n = 1;; n++) {
+                name = parent->name + "_" + std::to_string(n);
+                out = dir / (name + ".ozls");
+                if (!reg.Find(name) && !fs::exists(out)) break;
+            }
+            const std::string text = ozls::ChildTemplate(*parent, name);
+            std::ofstream ofs(out, std::ios::binary);
+            if (!ofs) {
+                MessageBoxA(hwnd, ("Could not write: " + out.string()).c_str(), "New Child", MB_OK);
+                break;
+            }
+            ofs << text;
+            ofs.close();
+            reg.ReloadFile(out.string());   // never Init(), see New Script below
+            ScanScriptFiles();
+            SendMessage(hwnd, WM_USER + 50, 0, 0);
+            ShellExecuteA(hwnd, "open", out.string().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
         } else if (id == ID_SCRIPT_NEWCANCEL) {
             s_scriptNewMode = false;
             buildPanel();

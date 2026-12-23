@@ -13,24 +13,27 @@
 // same on screen. Keep them in step if the TitleMenu palette changes.
 // ============================================================================
 #include "raylib.h"
+#include <cctype>
+#include <string>
 
 namespace angelsui {
 
-// Palette - sampled from TitleMenu's title bar, tab bar and frames.
-inline constexpr Color kPanelBg    = {6, 12, 30, 240};
-inline constexpr Color kTitleBar   = {0, 16, 48, 255};
-inline constexpr Color kBorder     = {60, 100, 160, 255};
-inline constexpr Color kBorderDim  = {40, 60, 100, 200};
-inline constexpr Color kBtnNormal  = {20, 30, 60, 255};
-inline constexpr Color kBtnHover   = {40, 80, 140, 255};
-inline constexpr Color kBtnActive  = {50, 110, 190, 255};
-inline constexpr Color kTrack      = {14, 22, 44, 255};
-inline constexpr Color kText       = {225, 235, 245, 255};
-inline constexpr Color kTextDim    = {150, 172, 196, 255};
-inline constexpr Color kTextSoft   = {200, 212, 228, 255};
-inline constexpr Color kClose      = {140, 30, 30, 255};
-inline constexpr Color kCloseHover = {190, 50, 50, 255};
-inline constexpr Color kEdge       = {120, 180, 240, 255};
+// Palette - sampled from TitleMenu's title bar, tab bar and frames. In game the
+// "Hud_Theme" def overrides these (UI/AngelHud.hpp ApplyTheme).
+inline Color kPanelBg    = {7, 11, 23, 244};
+inline Color kTitleBar   = {14, 24, 46, 255};
+inline Color kBorder     = {104, 128, 164, 255};
+inline Color kBorderDim  = {62, 78, 108, 210};
+inline Color kBtnNormal  = {22, 32, 54, 255};
+inline Color kBtnHover   = {42, 64, 104, 255};
+inline Color kBtnActive  = {58, 96, 150, 255};
+inline Color kTrack      = {12, 18, 34, 255};
+inline Color kText       = {226, 233, 244, 255};
+inline Color kTextDim    = {146, 162, 188, 255};
+inline Color kTextSoft   = {192, 204, 224, 255};
+inline Color kClose      = {140, 30, 30, 255};
+inline Color kCloseHover = {190, 50, 50, 255};
+inline Color kEdge       = {170, 196, 232, 255};
 
 inline bool Hover(Rectangle r) {
     return CheckCollisionPointRec(GetMousePosition(), r);
@@ -133,6 +136,61 @@ inline int Cycle(Rectangle r, const char* const* opts, int count, int index) {
                  (Vector2){(float)cx, (float)cy + 3}, kText);
     if (hover && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) index = (index + 1) % count;
     return index;
+}
+
+// Size multiplier for the fixed-pixel bottom bars: 1 up to 800px tall, then grows.
+inline float BarScale() {
+    const float k = (float)GetScreenHeight() / 800.0f;
+    return k < 1.0f ? 1.0f : (k > 2.0f ? 2.0f : k);
+}
+
+// "arc_bolt" -> "Arc Bolt", "pistol_01" -> "Pistol". Display only: def names stay
+// the identifiers everywhere else.
+inline std::string PrettyName(const std::string& id) {
+    std::string s = id;
+    const size_t us = s.find_last_of('_');
+    if (us != std::string::npos && us + 1 < s.size() &&
+        s.find_first_not_of("0123456789", us + 1) == std::string::npos)
+        s.erase(us);
+    bool up = true;
+    for (char& c : s) {
+        if (c == '_') { c = ' '; up = true; continue; }
+        if (up) c = (char)std::toupper((unsigned char)c);
+        up = false;
+    }
+    return s;
+}
+
+// Draw `text` no wider than maxW: shrink down to 10px first, then cut with "..".
+inline void TextFit(const std::string& text, float x, float y, int size, float maxW, Color c) {
+    while (size > 10 && MeasureText(text.c_str(), size) > maxW) size--;
+    std::string s = text;
+    if (MeasureText(s.c_str(), size) > maxW) {
+        while (s.size() > 1 && MeasureText((s + "..").c_str(), size) > maxW) s.pop_back();
+        s += "..";
+    }
+    DrawText(s.c_str(), (int)x, (int)y, size, c);
+}
+
+inline void TextCentered(const char* text, float cx, float y, int size, Color c) {
+    DrawText(text, (int)(cx - MeasureText(text, size) / 2), (int)y, size, c);
+}
+
+// Text with a 1px drop shadow, for labels sitting on the world or on a fill.
+inline void TextShadow(const char* text, float x, float y, int size, Color c) {
+    DrawText(text, (int)x + 1, (int)y + 1, size, (Color){0, 0, 0, c.a});
+    DrawText(text, (int)x, (int)y, size, c);
+}
+
+// Resource bar: well, fill, top sheen, border.
+inline void Bar(Rectangle r, float value, float maxValue, Color fill, Color well) {
+    float t = maxValue > 0.0f ? value / maxValue : 0.0f;
+    if (t < 0.0f) t = 0.0f;
+    if (t > 1.0f) t = 1.0f;
+    DrawRectangleRec(r, well);
+    DrawRectangleRec({r.x, r.y, r.width * t, r.height}, fill);
+    DrawRectangleRec({r.x, r.y, r.width * t, r.height * 0.4f}, (Color){255, 255, 255, 28});
+    DrawRectangleLinesEx(r, 1, (Color){0, 0, 0, 220});
 }
 
 } // namespace angelsui

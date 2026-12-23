@@ -1,0 +1,11 @@
+entity "route_watchtower" : route {
+    title = "Fallen Watchtower"
+    stats {
+        kind = flight
+        world = Sektor_01_SilentPines
+        pos = (-38.0, 52.0, 1.0)
+        price = 50
+        speed = 40
+        altitude = 30
+    }
+}

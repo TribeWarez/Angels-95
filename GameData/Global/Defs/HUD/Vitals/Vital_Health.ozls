@@ -1,0 +1,19 @@
+entity "Vital_Health" : hudelement extends "VitalBar" {
+    stats {
+        order = 1
+        source = "health"
+        tag = "HP"
+        art_empty = "ui_hp_empty"
+        art_fill = "ui_hp_fill"
+        art_width = 1231
+        art_height = 193
+        fill_x = 286
+        fill_y = 79
+        fill_width = 774
+        fill_height = 53
+        color = (200,36,44)
+        advance = 52
+        level_badge = 1
+        badge_x = 0.158
+    }
+}

@@ -1,0 +1,32 @@
+# Fitted 2026-12-23 to the baked mesh as the engine sees it (root node oz_norm:
+# body centred at z = -0.40 of its height). Pieces sized to wrap the coat.
+entity "Fit_Arcanist" : gearfit extends "GearFit" {
+    stats {
+        character = "arcanist"
+        default_fit = 1
+        head_at = (0, 0.925, -0.387)
+        head_size = (0.165, 0.16, 0.2)
+        chest_at = (0, 0.645, -0.405)
+        chest_size = (0.29, 0.25, 0.26)
+        belt_at = (0, 0.493, -0.405)
+        belt_size = (0.26, 0.05, 0.26)
+        amulet_at = (0, 0.7, -0.25)
+        amulet_size = (0.09, 0.12, 0.05)
+        ring_at = (-0.355, 0.37, -0.387)
+        ring_size = (0.03, 0.03, 0.03)
+        foot_r_at = (-0.058, 0.116, -0.374)
+        foot_r_size = (0.075, 0.2, 0.165)
+        foot_l_at = (0.058, 0.116, -0.374)
+        foot_l_size = (0.075, 0.2, 0.165)
+        leg_r_at = (-0.072, 0.35, -0.4)
+        leg_r_size = (0.17, 0.22, 0.27)
+        leg_l_at = (0.072, 0.35, -0.4)
+        leg_l_size = (0.17, 0.22, 0.27)
+        arm_r_at = (-0.32, 0.42, -0.387)
+        arm_r_size = (0.085, 0.135, 0.1)
+        arm_r_tilt = -32
+        arm_l_at = (0.32, 0.42, -0.387)
+        arm_l_size = (0.085, 0.135, 0.1)
+        arm_l_tilt = 32
+    }
+}

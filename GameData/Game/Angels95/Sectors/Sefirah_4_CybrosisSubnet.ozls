@@ -7,7 +7,7 @@ entity "Sefirah_4_CybrosisSubnet" : sector {
         numerology = 4
         theme = cybrosis_subnet
         role = dungeon
-        skybox = GameData/Tex/Global/Sky/sky_darknight.png
+        skybox = GameData/Global/Sky/sky_darknight.png
         missions = Digital_Purgatory,Phantom_Hubs,SoulEater_Vaults
     }
 }

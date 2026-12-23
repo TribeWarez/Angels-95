@@ -2353,6 +2353,64 @@ static int test_registry_revision_bumps_on_def_mutation() {
     PASS(); return 0; END_TEST();
 }
 
+// Gameplay-sound zones. Two contracts:
+//  * a sound zone never takes the primary slot from a water/ladder/sky volume it
+//    overlaps (primary drives player physics; a small ambience box inside a pool
+//    used to win "smaller volume" and switch swimming off);
+//  * FindActiveSoundZone returns the SMALLEST active sound zone, so an interior
+//    ambience nested in a map-wide outdoor bed takes over, independent of primary.
+static int test_sound_zone_selection() {
+    TEST("ZoneManager: sound zones never primary; smallest active sound zone wins");
+    auto& zones = ZoneManager::Instance();
+    zones.ClearZones();
+
+    ZoneVolumeNode water;
+    water.bounds = {{-20, -20, -20}, {20, 20, 20}};
+    water.zoneType = ZoneType::ZONE_WATER;
+    water.name = "pool";
+    zones.AddZone(water);
+
+    ZoneVolumeNode outdoor;
+    outdoor.bounds = {{-100, -100, -100}, {100, 100, 100}};
+    outdoor.zoneType = ZoneType::ZONE_GAMEPLAY_SOUND;
+    outdoor.name = "amb_outdoor";
+    outdoor.soundProfile.ambience_loop = "a.wav";
+    zones.AddZone(outdoor);
+
+    ZoneVolumeNode crypt;                 // smaller than the water volume
+    crypt.bounds = {{-2, -2, -2}, {2, 2, 2}};
+    crypt.zoneType = ZoneType::ZONE_GAMEPLAY_SOUND;
+    crypt.name = "amb_crypt";
+    crypt.soundProfile.ambience_loop = "b.wav";
+    zones.AddZone(crypt);
+
+    BoundingBox tiny = {{-0.1f, -0.1f, -0.1f}, {0.1f, 0.1f, 0.1f}};
+    zones.UpdatePlayerRegion({0, 0, 0}, tiny);
+    const PointRegion& r = zones.GetPlayerRegion();
+    CHECK(r.primaryZoneType == ZoneType::ZONE_WATER);
+    const ZoneVolumeNode* s = zones.FindActiveSoundZone(r);
+    CHECK(s != nullptr);
+    CHECK(s->name == "amb_crypt");
+
+    // Outside the pool and the crypt: only the outdoor bed is active, and it is
+    // reported even though it is now the only (hence primary) zone.
+    BoundingBox tiny2 = {{49.9f, 49.9f, 49.9f}, {50.1f, 50.1f, 50.1f}};
+    zones.UpdatePlayerRegion({50, 50, 50}, tiny2);
+    const ZoneVolumeNode* s2 = zones.FindActiveSoundZone(zones.GetPlayerRegion());
+    CHECK(s2 != nullptr);
+    CHECK(s2->name == "amb_outdoor");
+
+    // Outside everything: no sound zone.
+    BoundingBox far = {{499.9f, 499.9f, 499.9f}, {500.1f, 500.1f, 500.1f}};
+    zones.UpdatePlayerRegion({500, 500, 500}, far);
+    CHECK(zones.FindActiveSoundZone(zones.GetPlayerRegion()) == nullptr);
+
+    zones.ClearZones();
+    PASS();
+    END_TEST();
+    return 0;
+}
+
 int main() {
     // Unbuffered: this binary is the one suite that has ever died without a
     // diagnostic (a segfault on Linux CI printed nothing, because stdout is
@@ -2375,6 +2433,7 @@ int main() {
     failures += test_zone_crud();
     failures += test_point_region_primary_matches_type();
     failures += test_point_region_any_zone_type();
+    failures += test_sound_zone_selection();
     failures += test_gravity_basis_y_up_is_the_old_basis();
     failures += test_gravity_basis_tilted();
     failures += test_gravity_integrator_falls_along_up();

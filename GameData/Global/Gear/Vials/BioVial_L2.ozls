@@ -1,0 +1,16 @@
+entity "BioVial_L2" : pickup extends "VialItem" {
+    title = "Bio-Specimen Vial II"
+    description = "5 min: +10% XP"
+    mesh = "GameData/Global/Gear/BioVial_L2.obj"
+    texture = "GameData/Global/Gear/gear_t2.png"
+    icon = "GameData/Global/Gear/BioVial_L2.png"
+    stats {
+        tier = 2
+        value = 2
+        vial_xp = 10
+        vial_move = 0
+        vial_attack = 0
+        item_id = 702
+        respawn_time = 60.0
+    }
+}

@@ -1,0 +1,9 @@
+entity "SetBonus_T3_4pc" : gearset extends "SetBonus" {
+    title = "Tactical Enforcer"
+    stats {
+        tier = 3
+        pieces = 4
+        bonus_loot = 12
+        bonus_attack_speed = 10
+    }
+}

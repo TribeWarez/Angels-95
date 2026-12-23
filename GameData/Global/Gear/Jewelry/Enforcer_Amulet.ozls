@@ -1,0 +1,15 @@
+entity "Enforcer_Amulet" : armor extends "Gear_Enforcer" {
+    title = "Enforcer Amulet"
+    mesh = "GameData/Global/Gear/Enforcer_Amulet.obj"
+    texture = "GameData/Global/Gear/gear_t3.png"
+    icon = "GameData/Global/Gear/Enforcer_Amulet.png"
+    stats {
+        bonus_mana = 30
+        bonus_energy = 30
+        bonus_xp = 12
+        bonus_loot = 6
+        gear_id = 636
+        equip_slot = "jewelry1"
+        respawn_time = 60.0
+    }
+}

@@ -1,0 +1,14 @@
+entity "Hud_CastBar" : hudelement extends "HudElement" {
+    stats {
+        width = 390
+        art_empty = "ui_cast_empty"
+        art_fill = "ui_cast_fill"
+        art_width = 889
+        art_height = 100
+        fill_x = 177
+        fill_y = 50
+        fill_width = 587
+        fill_height = 35
+        color = (120,200,255)
+    }
+}

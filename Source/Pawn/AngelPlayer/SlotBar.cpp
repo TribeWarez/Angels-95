@@ -1,5 +1,10 @@
 #include "SlotBar.hpp"
+#include "../HotbarItems.hpp"
+#include <cmath>
+#include "../../GameplayFlags.hpp"
+#include "../../UI/HudLayout.hpp"
 #include "GameUi.hpp"
+#include "../../Menu/MenuStyle.hpp"
 #include "../../Script/LightningEntityManager.hpp"
 
 namespace {
@@ -36,6 +41,9 @@ void FitCentered(Texture2D icon, Rectangle box, Rectangle& src, Rectangle& dst) 
 // bar) do not re-derive it - see the note in SlotBar.hpp.
 bool SlotBarScreenRect(const SlotBarOptions& opt, Rectangle& out) {
     GameUi& gui = GameUi::Instance();
+    // World loads rebuild the entity list, which leaves the remembered GameUI
+    // index pointing at something else; Init() re-resolves (cheap when valid).
+    gui.Init();
     if (!gui.HasBar()) return false;
 
     Texture2D bar = gui.Texture();
@@ -51,7 +59,8 @@ bool SlotBarScreenRect(const SlotBarOptions& opt, Rectangle& out) {
     } else {
         float pct = (opt.widthPct > 0.0f) ? opt.widthPct : gui.WidthPct();
         if (pct > 1.0f) pct = 1.0f;
-        barW = (float)sw * pct;
+        // The in-world bar follows the player's HUD size settings.
+        barW = (float)sw * fminf(0.58f, pct * g_hudScale * angelhud::ElementScale(angelhud::EL_ACTIONBAR));
     }
     if (barW > (float)sw - 8.0f) barW = (float)sw - 8.0f;
     if (barW < 1.0f) barW = 1.0f;
@@ -61,7 +70,9 @@ bool SlotBarScreenRect(const SlotBarOptions& opt, Rectangle& out) {
 
     const float cx = (opt.centerX >= 0.0f) ? opt.centerX : (float)sw * 0.5f;
     const float by = (opt.bottomY >= 0.0f) ? opt.bottomY
-                                           : (float)sh - gui.BottomMargin();
+                                           : (float)sh - gui.BottomMargin() * g_hudScale
+                                                 * angelhud::ElementScale(angelhud::EL_ACTIONBAR)
+                                                 * fminf(1.6f, fmaxf(0.75f, sh / 900.0f)) / 1.2f;   // room for the cast bar
 
     out = {cx - barW * 0.5f, by - barH, barW, barH};
     return true;
@@ -71,6 +82,9 @@ bool DrawSlotBar(const SlotBarOptions& opt, int& hoverSlot) {
     hoverSlot = -1;
 
     GameUi& gui = GameUi::Instance();
+    // World loads rebuild the entity list, which leaves the remembered GameUI
+    // index pointing at something else; Init() re-resolves (cheap when valid).
+    gui.Init();
     if (!gui.HasBar()) return false;
 
     Texture2D bar = gui.Texture();
@@ -155,7 +169,8 @@ bool DrawSlotBar(const SlotBarOptions& opt, int& hoverSlot) {
         if (isHover) {
             hoverSlot = slot;
             if (opt.clickToSelect && !mouseConsumed && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
-                lem.SelectSlot(slot);
+                // Grabbing a pinned potion to move it must not put the weapon away.
+                if (lem.HotbarAt(slot) >= 0 || !oz::hotbar::ids[slot]) lem.SelectSlot(slot);
                 mouseConsumed = true;
                 if (opt.dragToReorder) lem.HotbarBeginDrag(slot);
             }
@@ -188,6 +203,9 @@ bool DrawSlotBar(const SlotBarOptions& opt, int& hoverSlot) {
             }
         }
 
+        if (inst < 0 && oz::hotbar::draw)
+            oz::hotbar::draw(slot, cellDst.x, cellDst.y, cellDst.width, cellDst.height);
+
         // Slot number
         if (wantNumbers) {
             char num[4] = {(char)('1' + (slot % 10)), '\0', '\0', '\0'};
@@ -216,8 +234,9 @@ bool DrawSlotBar(const SlotBarOptions& opt, int& hoverSlot) {
         int inst = lem.HotbarAt(selected);
         EntityInstance* e = (inst >= 0) ? lem.Get(inst) : nullptr;
         if (e && e->def) {
-            int w = MeasureText(e->def->name.c_str(), 14);
-            DrawText(e->def->name.c_str(), (int)cx - w / 2, (int)barY - 20, 14,
+            const std::string label = angelsui::PrettyName(e->def->name);
+            int w = MeasureText(label.c_str(), 14);
+            DrawText(label.c_str(), (int)cx - w / 2, (int)barY - 20, 14,
                      (Color){225, 225, 235, 235});
         }
     }

@@ -1,0 +1,13 @@
+entity "gather_choirlichen" : gather {
+    stats {
+        item = ChoirLichen
+        world = Sektor_01_SilentPines
+        respawn = 200
+        min = 1
+        max = 2
+        spot1 = "-724 338 41"
+        spot2 = "-757 340 41"
+        spot3 = "-750 312 41"
+        spot4 = "-722 316 41"
+    }
+}

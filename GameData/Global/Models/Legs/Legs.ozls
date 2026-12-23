@@ -1,0 +1,12 @@
+entity "Legs" : armor extends "Gear_Starter" {
+    title = "Legs"
+    mesh = "GameData/Global/Gear/Legs.obj"
+    texture = "GameData/Global/Gear/gear_t1.png"
+    icon = "GameData/Global/Models/LegsIcon.png"
+    stats {
+        gear_id = 615
+        item_id = 403
+        defense = 12
+        equip_slot = "legs"
+    }
+}

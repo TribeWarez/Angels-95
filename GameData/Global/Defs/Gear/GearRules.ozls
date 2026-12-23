@@ -1,0 +1,12 @@
+// Balance caps, in whole percent.
+entity "GearRules" : gearrules {
+    stats {
+        pierce_cap = 70
+        move_cap = 40
+        loot_cap = 50
+        dodge_cap = 60
+        crit_multiplier = 1.5
+        vial_seconds = 300
+        max_pouch = 6
+    }
+}

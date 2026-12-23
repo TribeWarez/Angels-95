@@ -23,9 +23,18 @@ import numpy as np
 # Each site is an oriented rectangle: local x in [-hx, hx], local y in [ylo, yhi]; k quarter-turns put the local -y (entrance) side on
 # world south(0) / east(1) / north(2) / west(3).  The terrain is levelled inside the rectangle and blends back over `blend` units.
 # name: (cx, cy, k, hx, ylo, yhi, blend)
-SITES = {"pool": (-62.0, 44.0, 0, 19.0, -21.0, 33.0, 8.0), "dawn": (-62.0, -56.0, 2, 20.0, -28.0, 26.0, 8.0),
-         "obs": (6.0, -66.0, 2, 16.0, -16.0, 16.0, 8.0), "cloister": (62.0, -66.0, 3, 15.0, -15.0, 15.0, 8.0),
-         "wings": (69.0, 26.0, 2, 14.0, -15.0, 15.0, 6.0)}
+SITES = {"pool": (-128.0, 100.0, 0, 19.0, -21.0, 33.0, 8.0), "dawn": (-130.0, -120.0, 2, 20.0, -28.0, 26.0, 12.0),
+         "obs": (10.0, -140.0, 2, 16.0, -16.0, 16.0, 8.0), "cloister": (122.0, -118.0, 3, 15.0, -15.0, 15.0, 8.0),
+         "wings": (150.0, 30.0, 2, 14.0, -15.0, 15.0, 6.0)}
+TEMPLES = tuple(SITES)   # the five temples; tools/gen_moonlit_sanctuary.py adds hub districts to SITES that get no ruins
+
+# Natural relief added to the terrain (x, y, height, radius): mesas under the temples, a basin round the pool, and outer hills.
+RELIEF = [(-128, 100, -1.2, 40), (-130, -120, 1.0, 44), (10, -140, 3.0, 36), (122, -118, 4.0, 36), (150, 30, 4.0, 38),
+          (-160, 30, 6.0, 24), (100, 140, 8.0, 25), (-50, 150, 6.0, 22), (175, -80, 7.0, 22), (-30, -150, 5.0, 25), (60, 120, 5.0, 20), (-95, -30, 4.0, 18)]
+def relief(x, y):
+    x = np.asarray(x, float); y = np.asarray(y, float); r = 0.0
+    for (cx, cy, h, rad) in RELIEF: r = r + h * np.exp(-(np.hypot(x - cx, y - cy) / rad) ** 2)
+    return r
 
 def to_local(name, x, y):
     cx, cy, k = SITES[name][:3]
@@ -40,12 +49,13 @@ def entry(name, extra=0.0):
     return to_world(name, 0.0, SITES[name][4] - extra)
 
 PATHS = [
-    ("path_pool",  [(-44, -2), (-50, 8), (-56, 16), (-60, 20), entry("pool")]),
-    ("path_dawn",  [(-30, -32), (-40, -30), (-50, -29.5), (-58, -29), entry("dawn")]),
-    ("path_obs",   [(8, -30), (7, -38), (6, -44), entry("obs")]),
-    ("path_cloister", [(7, -40), (20, -43), (32, -52), (40, -61), entry("cloister")]),
-    ("path_wings", [(60, 52), (64, 47), (67, 43), entry("wings")]),
-    ("path_circuit", [to_world("wings", 0.0, 15.0), (72, -2), (74, -16), (72, -30), (66, -42), (62, -48), to_world("cloister", -15.0, 0.0)]),
+    ("path_pool",  [(-44, -2), (-55, 16), (-72, 36), (-92, 54), (-112, 68), (-124, 76), entry("pool")]),
+    ("path_north", [to_world("pool", 19.0, 0.0), (-86, 94), (-64, 82), (-46, 70)]),
+    ("path_dawn",  [(-30, -32), (-52, -44), (-76, -60), (-98, -78), (-118, -88), (-128, -91), entry("dawn")]),
+    ("path_obs",   [(8, -30), (14, -58), (5, -84), (12, -106), (11, -118), entry("obs")]),
+    ("path_cloister", [to_world("obs", -16.0, 0.0), (50, -142), (76, -134), (96, -124), entry("cloister")]),
+    ("path_wings", [(60, 52), (70, 38), (92, 32), (115, 36), (133, 42), (143, 45), entry("wings")]),
+    ("path_circuit", [to_world("wings", 0.0, 15.0), (156, -10), (160, -40), (150, -70), (134, -90), (124, -100), to_world("cloister", -15.0, 0.0)]),
 ]
 CLEAR = []
 for _n, (_cx, _cy, _k, _hx, _lo, _hi, _bl) in SITES.items():
@@ -162,6 +172,8 @@ def register_meshes(M):
     G = vars(M); MB, V, reg = G["MB"], G["V"], G["reg"]; st = {}
     sp = importlib.util.spec_from_file_location("angel_models", os.path.join(os.path.dirname(os.path.abspath(__file__)), "angel_models.py"))
     A = importlib.util.module_from_spec(sp); sp.loader.exec_module(A); A.register_materials(M, "marble", G["TEXDIR"], seed=77)
+    sp2 = importlib.util.spec_from_file_location("angel_player_detail", os.path.join(os.path.dirname(os.path.abspath(__file__)), "angel_player_detail.py"))
+    D = importlib.util.module_from_spec(sp2); sp2.loader.exec_module(D)
     m = MB("halo_ring_h"); _ring(G, m, "tgold", (0, 0, 0), (0, 0, 1), 2.4, 0.11, 28); _ring(G, m, "tgold", (0, 0, 0), (0, 0, 1), 1.9, 0.05, 24); st["halo_ring_h"] = reg("halo_ring_h", m)
     m = MB("halo_ring_v"); _ring(G, m, "tgold", (0, 0, 0), (0, 1, 0), 3.4, 0.14, 32); _ring(G, m, "tgold", (0, 0, 0), (0, 1, 0), 2.7, 0.06, 28)
     for a in range(0, 360, 45):                                                                      # radial spokes: a rose window
@@ -179,6 +191,8 @@ def register_meshes(M):
     for i in range(3): _octa(G, m, "tcrystal", (math.cos(i * 2.09) * 0.18, math.sin(i * 2.09) * 0.18, 1.5 + 0.2 * i), 0.14, 0.7 + 0.2 * i)
     st["brazier_ethereal"] = reg("brazier_ethereal", m)
     rg = np.random.RandomState(3)
+    m = MB("avenue_pillar"); G["frustum_ring"](m, "tmarble", (0, 0), 0.0, 0.5, 0.62, 0.5, 8); G["frustum_ring"](m, "tmarble", (0, 0), 0.5, 3.6, 0.42, 0.34, 8)
+    G["frustum_ring"](m, "tgold", (0, 0), 3.6, 3.85, 0.5, 0.5, 8); _octa(G, m, "lamp", (0, 0, 4.35), 0.22, 0.9); st["avenue_pillar"] = reg("avenue_pillar", m)
     m = MB("column_broken"); G["frustum_ring"](m, "tmarble", (0, 0), 0.0, 3.2, 0.62, 0.55, 10, jit=0.0)
     for i in range(10):                                                                         # jagged break
         a0 = 2 * math.pi * i / 10; a1 = 2 * math.pi * (i + 1) / 10; h = 3.2 + rg.uniform(0.1, 0.9)
@@ -197,7 +211,7 @@ def register_meshes(M):
     st["arch_ruin"] = reg("arch_ruin", m)
     # marble angel statues (the player-model builder with the marble palette)
     for nm, var in (("angel_statue_seraph", "seraph"), ("angel_statue_dissociate", "dissociate"), ("angel_statue_sentinel", "sentinel")):
-        mb = A.build_angel(M, nm, var, seed=11 + len(nm), statue=True, tex_variant="marble")
+        mb = D.build_angel(M, nm, var, A.VARIANTS[var], seed=11 + len(nm), statue=True, tex="marble")
         st[nm] = reg(nm, mb)
     return st
 
@@ -274,7 +288,7 @@ def build(M, rng, paths):
     for i in range(6):
         ly = -6.5 + i * 4.8
         for sx in (-1, 1):
-            s.cyl(sx * 2.3, ly, 1.02, 0.22, 2.0, tile=2.0); s.cyl(sx * 2.3, ly, 3.02, 0.28, 0.3, tex=GOLD, tile=1.0, glow=GL_G)
+            s.cyl(sx * 2.3, ly, 1.02, 0.22, 2.0, tile=2.0); s.cyl(sx * 2.3, ly, 3.02, 0.28, 0.3, tex=GOLD, tile=1.0)
     s.box(0, -11.5, 0.35, 4.4, 2.4, 0.30, tile=2.5)                                               # step up to the causeway (0.65, then 1.02)
     # shrine platform
     s.box(0, 26.5, 0.35, 15.0, 10.0, 0.55, tile=4.0); s.box(0, 27.0, 0.9, 11.0, 7.0, 0.5, tile=3.0)
@@ -315,7 +329,7 @@ def build(M, rng, paths):
             s.box(sx * 15.5, ly, 0.7, 1.8, 1.8, 1.3, tile=2.0)
             s.statue(ang["seraph" if (i + (sx > 0)) % 2 == 0 else "dissociate"], sx * 15.5, ly, 2.0, scale=1.45, toward=(0, ly))
     for (lx, ly) in ((-16.0, -21.0), (16.0, -21.0), (-16.0, 21.0), (16.0, 21.0)):
-        s.cyl(lx, ly, 0.7, 0.4, 3.2, tile=2.0); s.cyl(lx, ly, 3.9, 0.5, 0.4, tex=GOLD, tile=1.0, glow=GL_G)
+        s.cyl(lx, ly, 0.7, 0.4, 3.2, tile=2.0); s.cyl(lx, ly, 3.9, 0.5, 0.4, tex=GOLD, tile=1.0)
     s.mesh("halo_ring_v", 0, 23.5, 7.4, scale=1.5)
     s.mesh("armillary", 0, 21.0, 9.4, scale=1.3)
     for (lx, ly, hz) in ((-5, 13, 5.0), (5, 13, 6.0), (-7, 3, 6.5), (7, 3, 5.6), (0, 8, 8.6)): s.mesh("crystal_float", lx, ly, hz, scale=1.3)
@@ -325,8 +339,7 @@ def build(M, rng, paths):
     s.emit("fly", 0, 2.0, 2.0, "16 7 0.4 70 0.16 0.05 190 210 255 120 150 255 0.0 18 0 0 1 0")
     s.emit("mist", 0, 0.0, 1.0, "7 8 0.4 90 2.0 6.0 150 160 235 70 80 150 -0.02 22 0 0 1 0")
     s.emit("smoke", 0, 21.0, 3.4, "5 6 1.4 10 0.4 1.6 190 200 255 110 120 190 -0.4 1.0 0 0 1 0")
-    s.start(-6.0, -22.0, 90, 0.7); s.start(6.0, -22.0, 90, 0.7)
-    s.pickup("Powerup", 0.0, 21.0, 4.6); s.pickup("Medkit", -13.0, 0.0, 1.7); s.pickup("ManaVial", 13.0, 0.0, 1.7); s.pickup("Ammo", 0.0, -12.0, 2.3)
+    s.start(0, -22.0, 90, 0.7); s.pickup("Powerup", 0.0, 21.0, 4.6); s.pickup("Medkit", -13.0, 0.0, 1.7); s.pickup("ManaVial", 13.0, 0.0, 1.7); s.pickup("Ammo", 0.0, -12.0, 2.3)
 
     # ===================================================================== 3. CELESTIAL OBSERVATORY
     s = Site(G, "obs")
@@ -343,12 +356,12 @@ def build(M, rng, paths):
     s.cyl(0, 0, 1.4, 1.6, 1.2, tile=2.0); s.cyl(0, 0, 2.6, 1.3, 0.12, tex=GOLD, tile=1.0, glow=GL_C)
     s.mesh("armillary", 0, 0, 5.6, scale=1.1)
     for (lx, ly) in ((-13.0, -13.0), (13.0, -13.0), (-13.0, 13.0), (13.0, 13.0)):
-        s.box(lx, ly, 0.4, 2.2, 2.2, 0.9, tile=2.0); s.box(lx, ly, 1.3, 1.3, 1.3, 7.0, tile=2.5); s.box(lx, ly, 8.3, 1.3, 1.3, 0.3, tex=GOLD, tile=1.0, glow=GL_C)
+        s.box(lx, ly, 0.4, 2.2, 2.2, 0.9, tile=2.0); s.box(lx, ly, 1.3, 1.3, 1.3, 7.0, tile=2.5); s.box(lx, ly, 8.3, 1.3, 1.3, 0.3, tex=GOLD, tile=1.0)
         s.box(lx, ly, 2.5, 1.36, 0.5, 4.4, tex=GOLD, tile=2.0, glow=GL_C) if False else None
     s.statue(ang["sentinel"], -11.0, 0.0, 0.4, scale=1.5, toward=(0, 0)); s.statue(ang["sentinel"], 11.0, 0.0, 0.4, scale=1.5, toward=(0, 0))
     s.light(0, 0, 5.5, (150, 220, 255), 0.7, 26); s.light(-13.0, 13.0, 9.6, (110, 220, 255), 0.4, 15); s.light(13.0, -13.0, 9.6, (110, 220, 255), 0.4, 15)
     s.emit("fly", 0, 0, 1.5, "12 6 0.35 80 0.14 0.05 150 230 255 90 160 255 0.0 14 0 0 1 0")
-    s.start(0, -13.0, 90, 0.4); s.pickup("ManaVial", -5.0, 5.0, 2.4); s.pickup("HealthVial", 5.0, 5.0, 2.4); s.pickup("Ammo", 0.0, -6.0, 1.9)
+    s.pickup("ManaVial", -5.0, 5.0, 2.4); s.pickup("HealthVial", 5.0, 5.0, 2.4); s.pickup("Ammo", 0.0, -6.0, 1.9)
 
     # ===================================================================== 4. WEEPING CLOISTER
     s = Site(G, "cloister")
@@ -382,7 +395,7 @@ def build(M, rng, paths):
     for sgn in (-1, 1):
         for i in range(5):
             h = 5.0 + 1.6 * i; bx = sgn * (4.2 + i * 1.5); by = 7.0 + i * 0.5
-            s.box(bx, by, 0.9, 1.1, 1.8, h, tile=3.0); s.box(bx, by, 0.9 + h, 1.1, 1.8, 0.3, tex=GOLD, tile=1.0, glow=GL_L)
+            s.box(bx, by, 0.9, 1.1, 1.8, h, tile=3.0); s.box(bx, by, 0.9 + h, 1.1, 1.8, 0.3, tex=GOLD, tile=1.0)
     s.cyl(0, 7.0, 0.9, 1.0, 9.0, tile=3.0); s.cyl(0, 7.0, 9.9, 1.25, 0.35, tex=GOLD, tile=1.0, glow=GL_G)
     s.mesh("halo_ring_h", 0, 7.0, 11.4, scale=1.1)
     s.beam(0, 7.0, 10.6, 50.0, 3.2)
@@ -398,8 +411,80 @@ def build(M, rng, paths):
     s.light(0, 0, 4.5, (150, 220, 255), 0.7, 26); s.light(0, 7.0, 10.5, (255, 220, 150), 0.5, 22)
     s.emit("fly", 0, 2.0, 2.5, "14 7 0.4 80 0.15 0.05 200 220 255 120 150 255 0.0 16 0 0 1 0")
     s.emit("mist", 0, 0, 1.0, "5 7 0.3 90 1.6 5.0 140 170 235 70 90 150 -0.02 14 0 0 1 0")
-    s.start(0, -13.0, 90, 0.4); s.pickup("HealthVial", -8.0, -3.0, 1.9); s.pickup("ManaVial", 8.0, -3.0, 1.9); s.pickup("Medkit", 0.0, -9.0, 1.9)
+    s.pickup("HealthVial", -8.0, -3.0, 1.9); s.pickup("ManaVial", 8.0, -3.0, 1.9); s.pickup("Medkit", 0.0, -9.0, 1.9)
 
-    for nm_, kind in (("path_circuit", "Ammo"), ("path_dawn", "HealthVial"), ("path_obs", "Ammo"), ("path_pool", "ManaVial")):
-        sp = paths[nm_]; p = sp[len(sp) // 2]
-        ENT.append("pickup %s %.1f %.1f %.2f 30" % (kind, p[0], p[1], G["ground"](p[0], p[1]) + 1.0))
+    kinds = ["Ammo", "HealthVial", "ManaVial", "Medkit"]
+    for i_, (nm_, _pts) in enumerate(PATHS):
+        sp = paths[nm_]
+        for fr in (0.33, 0.66):
+            p = sp[int(len(sp) * fr)]
+            ENT.append("pickup %s %.1f %.1f %.2f 30" % (kinds[(i_ + int(fr * 3)) % 4], p[0], p[1], G["ground"](p[0], p[1]) + 1.0))
+    dress(M, rng, paths)
+
+    # --- Deathmatch weapon pickups -------------------------------------------------------------
+    # Appended AFTER every original pickup so the 43 pre-existing pickup network IDs do not
+    # shift. 1-2 per temple (pool/dawn/obs/cloister/wings) + one in each central contested
+    # space (hill plateau, maze gate, graveyard, manor interior). The starting pistol is
+    # always carried, so no pistol pickup is wasted here.
+    for (site_nm, kind, lx, ly, z) in (
+        ("pool", "smg_01", -9.0, 1.0, 1.20),
+        ("dawn", "rifle_01", -5.0, 8.0, 2.30),
+        ("dawn", "shotgun_01", 5.0, 8.0, 2.30),
+        ("obs", "flux_carbine", -8.0, 8.0, 1.90),
+        ("cloister", "etheral_waver", -9.0, -9.0, 1.30),
+        ("wings", "selenite_blade", 7.0, -7.0, 1.90),
+    ):
+        Site(G, site_nm).pickup(kind, lx, ly, z)
+    hx, hy = G["HC"]
+    ghx, ghy = G["HOUSE"]
+    ma, my = G["MAZE"]
+    for (kind, wx, wy, wz) in (
+        ("rifle_01", hx - 3.0, hy - 7.0, None),                       # hill plateau
+        ("smg_01", ma + 25.0, my + 4.0, None),                        # maze east gate / garden approach
+        ("shotgun_01", 40.0, 94.5, None),                             # graveyard centre aisle
+        ("automag", ghx - 3.5, ghy + 1.0, G["ground"](ghx, ghy) + 1.7),  # manor interior (floor top + 1.0)
+    ):
+        z = (G["ground"](wx, wy) + 1.0) if wz is None else wz
+        ENT.append("pickup %s %.1f %.1f %.2f 30" % (kind, wx, wy, z))
+
+
+# ------------------------------------------------------------------------------------------------ processional avenues and outliers
+def dress(M, rng, paths):
+    """Mesh-only decoration (no collision): marble pillars lining every approach, statues and crystal posts on the long walks,
+    and a ring of ruins round each temple, so the walk between areas is part of the place."""
+    G = vars(M); place = G["place"]; ground = G["ground"]; near_path = G["near_path"]
+    ang = ["angel_statue_seraph", "angel_statue_dissociate", "angel_statue_sentinel"]
+    for nm, sp in paths.items():
+        if nm not in dict(PATHS): continue
+        sp = np.asarray(sp, float); seg = np.hypot(*np.diff(sp, axis=0).T); cum = np.concatenate([[0.0], np.cumsum(seg)]); total = cum[-1]
+        def at(d):
+            i = int(np.clip(np.searchsorted(cum, d) - 1, 0, len(sp) - 2)); t = (d - cum[i]) / max(seg[i], 1e-6)
+            p = sp[i] * (1 - t) + sp[i + 1] * t; a = sp[i + 1] - sp[i]; a = a / np.linalg.norm(a); return p, a
+        ends = [nm != "path_north" and True, nm in ("path_circuit", "path_north")]       # (end of the path is a temple, start is a temple too)
+        for end_near, rng_d in ((True, np.arange(total - 6.0, max(total - 62.0, 0), -8.0)), (ends[1], np.arange(6.0, min(62.0, total), 8.0))):
+            if not end_near: continue
+            for k, d in enumerate(rng_d):
+                p, a = at(d)
+                for sg in (-1, 1):
+                    x, y = p[0] - a[1] * 3.0 * sg, p[1] + a[0] * 3.0 * sg
+                    place("avenue_pillar", x, y, yaw=rng.uniform(0, 360), dz=-0.05)
+                if k % 3 == 2:
+                    sg = 1 if (k // 3) % 2 == 0 else -1; x, y = p[0] - a[1] * 6.0 * sg, p[1] + a[0] * 6.0 * sg
+                    face = math.degrees(math.atan2(p[1] - y, p[0] - x)); place(ang[(k // 3) % 3], x, y, yaw=90.0 - face, scale=1.25, dz=-0.1)
+        d = 70.0                                                                          # crystal posts and small ruins on the long middle
+        while d < total - 70.0:
+            p, a = at(d); sg = 1 if rng.rand() < 0.5 else -1; off = rng.uniform(3.5, 6.0)
+            x, y = p[0] - a[1] * off * sg, p[1] + a[0] * off * sg
+            place(["crystal_cluster", "column_broken", "crystal_cluster", "column_fallen"][int(rng.randint(4))], x, y, yaw=rng.uniform(0, 360), scale=rng.uniform(0.9, 1.3), dz=-0.1)
+            d += rng.uniform(16.0, 26.0)
+    for n, (cx, cy, k, hx, lo, hi, bl) in [(t, SITES[t]) for t in TEMPLES]:               # ruins round each temple
+        rad = max(hx, hi, -lo) + 10.0; placed = 0; tries = 0
+        while placed < 16 and tries < 400:
+            tries += 1; a = rng.uniform(0, 2 * math.pi); r = rng.uniform(rad, rad + 28.0)
+            x, y = cx + r * math.cos(a), cy + r * math.sin(a)
+            if abs(x) > 168 or abs(y) > 168 or in_site(x, y, 6.0) or near_path(x, y, 4.0): continue
+            if any(in_site(x, y, 6.0) for _ in [0]) : continue
+            kind = ["column_broken", "column_fallen", "crystal_cluster", "arch_ruin", ang[int(rng.randint(3))], "terrain_rock_outcrop_b"][int(rng.randint(6))]
+            face = math.degrees(math.atan2(cy - y, cx - x))
+            place(kind, x, y, yaw=(90.0 - face) if kind.startswith("angel") else rng.uniform(0, 360), scale=1.2 if kind.startswith("angel") else rng.uniform(0.8, 1.2), dz=-0.15)
+            placed += 1

@@ -1,0 +1,15 @@
+entity "d_flight_root" : dialogue {
+    stats {
+        text = "The gliders are rigged and the portal stones are warm. Where to?"
+        choice1 = "Fly me to the River Dock. (50c)"
+        do1 = "travel:route_dock"
+        choice2 = "Fly me to the Fallen Watchtower. (50c)"
+        do2 = "travel:route_watchtower"
+        choice3 = "Portal to Shadowfen Outpost. (2s)"
+        do3 = "teleport:route_shadowfen"
+        choice4 = "Portal to Valendor Citadel. (5s)"
+        if4 = "level>=2"
+        do4 = "teleport:route_valendor"
+        choice5 = "Farewell."
+    }
+}

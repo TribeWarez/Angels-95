@@ -1,0 +1,9 @@
+entity "d_quartermaster_root" : dialogue {
+    stats {
+        text = "Vials, rounds, and fair prices. Fair for the frontier."
+        choice1 = "Show me your stores."
+        next1 = d_quartermaster_root
+        do1 = "shop:catalog_quartermaster"
+        choice2 = "Farewell."
+    }
+}

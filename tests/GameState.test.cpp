@@ -1867,6 +1867,40 @@ static int test_plain_coop_default_world() {
     PASS(); return 0; END_TEST();
 }
 
+static int test_default_world_rules_follow_the_pin() {
+    TEST("--world engages the selected world's game rules, not world 0's");
+    GameState gs;
+    gs.init_worlds("GameData", {"Aethelgard_Ruins", "Northwind_Refinery", "Moonlit_Hill"});
+    CHECK_EQ(gs.world_count(), 3);
+    // Initial default is still world 0 (single-player showcase rules).
+    CHECK(!gs.arena_mode());
+    CHECK(gs.gametype_id() == oz::gametype::GameType::SINGLEPLAYER);
+
+    // --world Northwind_Refinery must switch the global match rules to DM
+    // (this is the regression: init_worlds used to pin world 0's rules only).
+    CHECK(gs.set_default_world("Northwind_Refinery"));
+    CHECK_EQ(gs.default_world_index(), 1);
+    CHECK(gs.arena_mode());
+    CHECK(gs.gametype_id() == oz::gametype::GameType::DEATHMATCH);
+    CHECK(gs.friendly_fire());
+    CHECK_EQ(gs.max_players(), 12u);
+    CHECK_EQ(gs.score_limit(), 30);
+
+    // Moonlit_Hill is authored as Deathmatch now: its own rules must apply.
+    CHECK(gs.set_default_world("Moonlit_Hill"));
+    CHECK_EQ(gs.default_world_index(), 2);
+    CHECK(gs.arena_mode());
+    CHECK(gs.gametype_id() == oz::gametype::GameType::DEATHMATCH);
+    CHECK(gs.friendly_fire());
+    CHECK_EQ(gs.max_players(), 12u);
+
+    // Unknown name is rejected without changing the active rules.
+    CHECK(!gs.set_default_world("NoSuchWorld"));
+    CHECK_EQ(gs.default_world_index(), 2);
+    CHECK(gs.gametype_id() == oz::gametype::GameType::DEATHMATCH);
+    PASS(); return 0; END_TEST();
+}
+
 static int test_campaign_gates_frontier_placement() {
     TEST("--campaign gates current_mission_world_index (join placement)");
     GameState gs;
@@ -1942,7 +1976,7 @@ static int test_tdm_team_friendly_fire_and_scoring() {
     fs::create_directories(worldDir);
     {
         std::ofstream out((worldDir / "World.ozone").string());
-        out << "levelinfo 3 8 5 0 10 50 1 GameData/Tex/Global/Sky/sky_noon.png\n";
+        out << "levelinfo 3 8 5 0 10 50 1 GameData/Global/Sky/sky_noon.png\n";
         out << "playerstart 0 0 0 0\n";
         // A pickup keeps seed_world_entities from adding the procedural NPC
         // ring, which could otherwise sit in the projectile's path.
@@ -2055,9 +2089,9 @@ static int test_objective_target_filter() {
 static int test_weapon_magazine_table_matches_defs() {
     TEST("Server magazine table matches every shipped weapon .ozls");
     namespace fs = std::filesystem;
-    if (!fs::exists("GameData/Tex/Global/Gun")) { fprintf(stdout, "SKIP (run from repo root) "); PASS(); return 0; }
+    if (!fs::exists("GameData/Global/Gun")) { fprintf(stdout, "SKIP (run from repo root) "); PASS(); return 0; }
     int checked = 0;
-    for (const auto& e : fs::recursive_directory_iterator("GameData/Tex/Global/Gun")) {
+    for (const auto& e : fs::recursive_directory_iterator("GameData/Global/Gun")) {
         if (!e.is_regular_file() || e.path().extension() != ".ozls") continue;
         std::ifstream f(e.path());
         std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
@@ -2252,7 +2286,7 @@ static int test_hosted_server_dies_with_client() {
 }
 
 static int test_spawn_grace_adopts_first_update() {
-    TEST("a server-side spawn lets the client's first position update through once");
+    TEST("a server-side spawn lets the client's position updates through for its grace window");
     GameState gs;
     gs.init_worlds("GameData", {"Northwind_Refinery"});
     CHECK(gs.get_world(0) != nullptr);
@@ -2271,18 +2305,21 @@ static int test_spawn_grace_adopts_first_update() {
     // Far away: adopted instead of clamping the player out of every relay.
     CHECK(gs.update_player_position(id, 150.0f, 2.0f, 74.0f, 0.0f, 0.0f));
     CHECK_APROX(p->position.x, 150.0f, 0.001f);
-    CHECK(p->position_grace_until == 0.0);          // one shot only
+    CHECK(p->position_grace_until > 0.0);           // the window stays open
 
-    // The next big jump is a real teleport again.
-    CHECK(!gs.update_player_position(id, 400.0f, 2.0f, 200.0f, 0.0f, 0.0f));
-    CHECK_APROX(p->position.x, 150.0f, 0.001f);
+    // Still inside the window: a joining client reports its pre-load camera first
+    // and lands on the server's pad a moment later - that second jump is adopted
+    // too (the old one-shot window dropped it ~30 times as a "teleport").
+    CHECK(gs.update_player_position(id, 400.0f, 2.0f, 200.0f, 0.0f, 0.0f));
+    CHECK_APROX(p->position.x, 400.0f, 0.001f);
 
-    // And with no window the clamp behaves exactly as before.
+    // Window over: the clamp behaves exactly as before.
     p->position_grace_until = 0.0;
-    CHECK(!gs.update_player_position(id, 300.0f, 2.0f, 60.0f, 0.0f, 0.0f));
+    CHECK(!gs.update_player_position(id, 100.0f, 2.0f, 60.0f, 0.0f, 0.0f));
+    CHECK_APROX(p->position.x, 400.0f, 0.001f);
 
     // Small moves are always fine.
-    CHECK(gs.update_player_position(id, 152.0f, 2.0f, 74.0f, 0.0f, 0.0f));
+    CHECK(gs.update_player_position(id, 402.0f, 2.0f, 200.0f, 0.0f, 0.0f));
     PASS(); return 0; END_TEST();
 }
 
@@ -2533,6 +2570,7 @@ int main() {
     failures += test_campaign_flag_defaults_off();
     failures += test_campaign_gates_frontier_placement();
     failures += test_plain_coop_default_world();
+    failures += test_default_world_rules_follow_the_pin();
     failures += test_campaign_gates_objective_seeding();
     failures += test_objective_target_filter();
     failures += test_spawns_collect_every_playerstart();

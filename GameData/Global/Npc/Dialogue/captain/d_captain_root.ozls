@@ -1,0 +1,28 @@
+entity "d_captain_root" : dialogue {
+    stats {
+        text = "Welcome to Oakhaven Post. The gorge below is not safe, but this plateau is."
+        cue = "captain_greet"
+        choice1 = "[!] Anything I can do?"
+        next1 = d_captain_first_report_offer
+        if1 = "quest:q_first_report=available"
+        choice2 = "[!] The gorge sounds busy."
+        next2 = d_captain_gorge_cull_offer
+        if2 = "quest:q_gorge_cull=available"
+        choice3 = "[!] What is circling the shrine?"
+        next3 = d_captain_brute_problem_offer
+        if3 = "quest:q_brute_problem=available"
+        choice4 = "[?] The spiders are thinned."
+        next4 = d_captain_gorge_cull_done
+        if4 = "quest:q_gorge_cull=ready"
+        do4 = "turnin:q_gorge_cull"
+        choice5 = "[?] The Watcher is dead."
+        next5 = d_captain_brute_problem_done
+        if5 = "quest:q_brute_problem=ready"
+        do5 = "turnin:q_brute_problem"
+        choice6 = "[?] A letter from Shadowfen."
+        next6 = d_captain_fen_letter_done
+        if6 = "quest:q_fen_letter=ready"
+        do6 = "turnin:q_fen_letter"
+        choice7 = "Farewell."
+    }
+}
