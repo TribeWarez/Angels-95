@@ -10,7 +10,7 @@ param()
 $ErrorActionPreference = 'Stop'
 
 $extRoot = if ($env:VSCODE_EXTENSIONS_DIR) { $env:VSCODE_EXTENSIONS_DIR } else { Join-Path $env:USERPROFILE '.vscode\extensions' }
-$prefixes = @('tribewarez.angels95-ozone', 'tribewarez.angels95-ozls')
+$prefixes = @('tribewarez.angels95')
 
 if (-not (Test-Path $extRoot)) {
     Write-Host "No extensions directory at $extRoot"

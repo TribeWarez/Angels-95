@@ -8,6 +8,7 @@
  */
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const Module = require('module');
 
@@ -22,12 +23,22 @@ class Range {
     else { this.start = new Position(a, b); this.end = new Position(c, d); }
   }
 }
-class Selection extends Range {}
+class Selection extends Range {
+  constructor(anchor, active) {
+    super(anchor, active);
+    this.anchor = anchor;
+    this.active = active || anchor;
+  }
+}
+class Location {
+  constructor(uri, range) { this.uri = uri; this.range = range; }
+}
 class DocumentSymbol {
-  constructor(name, detail, kind, range, selectionRange, children) {
+  // Real VS Code DocumentSymbol takes 5 constructor args; `children` is a property.
+  constructor(name, detail, kind, range, selectionRange) {
     this.name = name; this.detail = detail; this.kind = kind;
     this.range = range; this.selectionRange = selectionRange;
-    if (children) this.children = children;
+    this.children = [];
   }
 }
 class Diagnostic {
@@ -60,6 +71,7 @@ const stub = {
   Position,
   Range,
   Selection,
+  Location,
   DocumentSymbol,
   Diagnostic,
   CodeLens,
@@ -77,11 +89,14 @@ const stub = {
   },
   DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },
   TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 },
+  StatusBarAlignment: { Left: 1, Right: 2 },
+  ViewColumn: { Active: -1, Beside: -2, One: 1, Two: 2 },
   Uri: {
     file: (p) => ({ scheme: 'file', fsPath: p, toString: () => 'file:///' + p.replace(/\\/g, '/') }),
     parse: (s) => ({ scheme: 'file', fsPath: s, toString: () => String(s) })
   },
   workspace: {
+    workspaceFolders: [],
     asRelativePath: (p) => String(p && p.fsPath ? p.fsPath : p),
     findFiles: async () => [],
     fs: { readFile: async () => new Uint8Array() },
@@ -91,6 +106,8 @@ const stub = {
     textDocuments: [],
     openTextDocument: async () => { throw new Error('not available in the smoke test'); },
     createFileSystemWatcher: () => ({ onDidCreate: () => ({ dispose() {} }), onDidDelete: () => ({ dispose() {} }), onDidChange: () => ({ dispose() {} }), dispose() {} }),
+    onDidChangeWorkspaceFolders: () => ({ dispose() {} }),
+    registerTextDocumentContentProvider: () => ({ dispose() {} }),
     onDidOpenTextDocument: () => ({ dispose() {} }),
     onDidChangeTextDocument: () => ({ dispose() {} }),
     onDidCloseTextDocument: () => ({ dispose() {} }),
@@ -100,15 +117,31 @@ const stub = {
     activeTextEditor: undefined,
     createTreeView: () => ({ dispose() {} }),
     onDidChangeActiveTextEditor: () => ({ dispose() {} }),
-    showTextDocument: async () => ({})
+    showTextDocument: async () => ({}),
+    createOutputChannel: () => ({ append() {}, appendLine() {}, clear() {}, show() {}, dispose() {} }),
+    createStatusBarItem: () => ({ text: '', tooltip: '', command: '', show() {}, hide() {}, dispose() {} }),
+    createWebviewPanel: () => ({
+      title: '',
+      webview: { html: '', onDidReceiveMessage: () => ({ dispose() {} }) },
+      onDidDispose: () => ({ dispose() {} }),
+      reveal() {},
+      dispose() {}
+    }),
+    showInformationMessage: async () => undefined,
+    showWarningMessage: async () => undefined,
+    showErrorMessage: async () => undefined
   },
   languages: {
     createDiagnosticCollection: () => ({ set() {}, delete() {}, dispose() {} }),
     registerDocumentSymbolProvider: () => ({ dispose() {} }),
     registerHoverProvider: () => ({ dispose() {} }),
-    registerCodeLensProvider: () => ({ dispose() {} })
+    registerCodeLensProvider: () => ({ dispose() {} }),
+    registerDefinitionProvider: () => ({ dispose() {} })
   },
-  commands: { registerCommand: () => ({ dispose() {} }) }
+  commands: {
+    registerCommand: () => ({ dispose() {} }),
+    executeCommand: async () => undefined
+  }
 };
 
 const originalLoad = Module._load;
@@ -193,10 +226,10 @@ function checkRanges(symbols, label) {
 
 function testGrammars() {
   const grammarFiles = [
-    '../angels95-ozone/syntaxes/ozone.tmLanguage.json',
-    '../angels95-ozls/syntaxes/ozls.tmLanguage.json',
-    '../angels95-ozls/syntaxes/ozpawn.tmLanguage.json',
-    '../angels95-ozls/syntaxes/ozmat.tmLanguage.json'
+    '../angels95/syntaxes/ozone.tmLanguage.json',
+    '../angels95/syntaxes/ozls.tmLanguage.json',
+    '../angels95/syntaxes/ozpawn.tmLanguage.json',
+    '../angels95/syntaxes/ozmat.tmLanguage.json'
   ];
 
   let compiled = 0;
@@ -241,6 +274,13 @@ function testGrammars() {
         'action bodies must include opcodes');
       check(!!grammar.repository['actions-block'] && !!grammar.repository['hook-block'],
         'actions/hook regions must exist');
+      check(!!grammar.repository['entity-extends'], 'entity-extends grammar rule must exist');
+      const headerRegex = grammar.repository['entity-header-valid'].match;
+      for (const t of ['item', 'gearset', 'gearrules', 'equipslot', 'hudelement', 'gearfit']) {
+        check(headerRegex.includes(t), `ozls grammar should accept entity type '${t}'`);
+      }
+      check(/title\|description\|abstract/.test(grammar.repository['top-keys'].match),
+        'ozls grammar should highlight title/description/abstract top-level keys');
     }
 
     if (grammar.scopeName === 'source.ozmat') {
@@ -259,8 +299,9 @@ function testGrammars() {
 
 function testSnippets() {
   const files = [
-    ['../angels95-ozls/snippets/ozls.json', ['ozls-weapon', 'ozls-skill', 'ozls-armor', 'ozls-trigger', 'ozls-event', 'ozls-gameui']],
-    ['../angels95-ozls/snippets/ozmat.json', ['ozmat', 'ozmat-material', 'ozmat-node', 'ozmat-output', 'ozmat-bake', 'ozmat-baked']]
+    ['../angels95/snippets/ozls.json', ['ozls-weapon', 'ozls-skill', 'ozls-armor', 'ozls-trigger', 'ozls-event', 'ozls-gameui',
+      'ozls-extends', 'ozls-item', 'ozls-gear-piece', 'ozls-gearset', 'ozls-gearrules', 'ozls-equipslot', 'ozls-hudelement', 'stat-gear']],
+    ['../angels95/snippets/ozmat.json', ['ozmat', 'ozmat-material', 'ozmat-node', 'ozmat-output', 'ozmat-bake', 'ozmat-baked']]
   ];
   for (const [rel, required] of files) {
     const json = JSON.parse(fs.readFileSync(path.join(__dirname, rel), 'utf8'));
@@ -282,10 +323,10 @@ function testSnippets() {
 /* -------------------------------------------------------------------- tree */
 
 async function testTree() {
-  const { StructureProvider } = require('../angels95-ozls/src/tree.js');
+  const { StructureProvider } = require('../angels95/src/tree.js');
   const provider = new StructureProvider();
 
-  const text = read('GameData/Tex/Global/Gun/Pistol_01/Pistol_01.ozls');
+  const text = read('GameData/Global/Gun/Pistol_01/Pistol_01.ozls');
   const document = fakeDocument(text, 'ozls', 'Pistol_01.ozls');
   stub.window.activeTextEditor = { document };
 
@@ -336,8 +377,8 @@ async function testTree() {
 /* ------------------------------------------------------------------- ozone */
 
 function testOzone() {
-  const ozone = require('../angels95-ozone/src/extension.js');
-  const { parseDocument } = require('../angels95-ozone/src/parser.js');
+  const ozone = require('../angels95/src/ozone.js');
+  const { parseDocument } = require('../angels95/src/ozone-parser.js');
 
   const text = read('GameData/Worlds/TestMap/World.ozone');
   const doc = fakeDocument(text, 'ozone', 'TestMap/World.ozone');
@@ -363,6 +404,11 @@ function testOzone() {
   const groupedNames = flatten(groupedSymbols).map((s) => s.name);
   check(groupedNames.some((n) => n.startsWith('Brushes: box')), 'grouped outline should group box brushes');
   check(groupedNames.some((n) => n === 'Level Info'), 'grouped outline should contain Level Info');
+  const boxGroup = groupedSymbols.find((s) => s.name.startsWith('Brushes: box'));
+  check(boxGroup && Array.isArray(boxGroup.children) && boxGroup.children.length === 230,
+    'grouped OZONE outline category must expose expandable children');
+  check(boxGroup && boxGroup.children.every((c) => c instanceof DocumentSymbol),
+    'OZONE outline group children should be DocumentSymbols');
   stub.outlineGrouped = false;
 
   const diags = ozone._test.validate(doc);
@@ -408,10 +454,10 @@ function testOzone() {
 /* -------------------------------------------------------------------- ozls */
 
 function testOzls() {
-  const ozls = require('../angels95-ozls/src/extension.js');
-  const assist = require('../angels95-ozls/src/assist.js');
+  const ozls = require('../angels95/src/extension.js');
+  const assist = require('../angels95/src/assist.js');
 
-  const text = read('GameData/Tex/Global/Gun/Pistol_01/Pistol_01.ozls');
+  const text = read('GameData/Global/Gun/Pistol_01/Pistol_01.ozls');
   const doc = fakeDocument(text, 'ozls', 'Pistol_01.ozls');
   const model = ozls._test.getModel(doc);
 
@@ -435,6 +481,8 @@ function testOzls() {
   const damageHover = assist.provideHover(doc, new Position(damageLine, lines[damageLine].indexOf('damage') + 2));
   check(damageHover && /Damage per hit/.test(damageHover.contents.value),
     'hovering a stat key should explain it');
+  check(damageHover && /Open Angels95 documentation/.test(damageHover.contents.value),
+    'hovering a component should offer a documentation link');
 
   const hookLine = model.actions.hooks[0].line;
   const hookHover = assist.provideHover(doc, new Position(hookLine, lines[hookLine].indexOf('on_fire') + 2));
@@ -471,14 +519,18 @@ function testOzls() {
   check(unknownModel.problems.some((p) => /Unknown top-level key 'model_height'/.test(p.message)),
     'model_height outside stats should be reported');
 
-  // A stat value with a space is truncated by the parser.
-  const spaced = 'entity "X" : weapon {\n    stats {\n        fire_sound = "my gun.wav"\n    }\n}\n';
+  // Unquoted stat values with a space truncate; quoted values keep spaces.
+  const spaced = 'entity "X" : weapon {\n    stats {\n        fire_sound = my gun.wav\n    }\n}\n';
   const spacedModel = ozls._test.getModel(fakeDocument(spaced, 'ozls', 'spaced.ozls'));
   check(spacedModel.problems.some((p) => /containing a space/.test(p.message)),
-    'a spaced stat value should be reported');
+    'an unquoted spaced stat value should be reported');
+  const quotedSpaced = 'entity "X" : weapon {\n    stats {\n        fire_sound = "my gun.wav"\n    }\n}\n';
+  const quotedSpacedModel = ozls._test.getModel(fakeDocument(quotedSpaced, 'ozls', 'quoted.ozls'));
+  check(quotedSpacedModel.problems.length === 0,
+    'a quoted stat value with spaces should be accepted');
 
   // New .ozls definitions: stat docs, stat prefixes, on_emit hook.
-  const data = require('../angels95-ozls/src/data.js');
+  const data = require('../angels95/src/data.js');
   check(/view-model/.test(data.STAT_DOCS.viewmodel_fov || '') &&
         /depth/.test(data.STAT_DOCS.viewmodel_depth || '') &&
         !!data.STAT_DOCS.slot_rects && !!data.STAT_DOCS.defense &&
@@ -510,6 +562,80 @@ function testOzls() {
     : null;
   check(emitHover && /event/i.test(emitHover.contents.value), 'on_emit hover should explain the hook');
 
+  // New data-driven definitions in GameData/Global/Defs.
+  const defsDir = path.join(ROOT, 'GameData/Global/Defs');
+  const defFiles = fs.readdirSync(defsDir, { recursive: true }).filter((f) => f.endsWith('.ozls'));
+  check(defFiles.length >= 50, `expected the Defs folder to hold the gear/HUD defs, saw ${defFiles.length}`);
+  let defProblems = 0;
+  for (const f of defFiles) {
+    const m = ozls._test.getModel(fakeDocument(read('GameData/Global/Defs/' + f), 'ozls', f));
+    if (m.problems.length) {
+      defProblems += m.problems.length;
+      console.error(`Defs/${f}: ${m.problems.map((p) => p.message).join('; ')}`);
+    }
+  }
+  check(defProblems === 0, `GameData/Global/Defs should parse clean, got ${defProblems} problem(s)`);
+
+  const gearPieceText = read('GameData/Global/Defs/Gear/GearPiece.ozls');
+  const gearPieceDoc = fakeDocument(gearPieceText, 'ozls', 'GearPiece.ozls');
+  const gearPieceModel = ozls._test.getModel(gearPieceDoc);
+  check(gearPieceModel.entity && gearPieceModel.entity.type === 'armor' &&
+        gearPieceModel.entity.validType, 'GearPiece should keep the armor type');
+  check(gearPieceModel.entity && gearPieceModel.entity.parent === 'InventoryItem',
+    'extends "InventoryItem" should parse as parent');
+  check(gearPieceModel.properties.some((p) => p.key === 'abstract' && p.value === 'true'),
+    'abstract = true top-level key should parse');
+  check(gearPieceDoc.getText().includes('extends "InventoryItem"'), 'fixture check');
+
+  const hudText = read('GameData/Global/Defs/HUD/Hud_Theme.ozls');
+  const hudDoc = fakeDocument(hudText, 'ozls', 'Hud_Theme.ozls');
+  const hudModel = ozls._test.getModel(hudDoc);
+  check(hudModel.entity && hudModel.entity.type === 'hudelement' && hudModel.entity.validType,
+    'hudelement should be a known entity type');
+  check(hudModel.entity && hudModel.entity.parent === 'HudElement', 'Hud_Theme should extend HudElement');
+  check(hudModel.stats && hudModel.stats.entries.some((e) => e.key === 'panel_bg' && e.valueKind === 'vec3'),
+    'HUD theme vec3 colours should parse as vec3 stats');
+
+  const slotText = read('GameData/Global/Defs/EquipSlots/Slot_Armor.ozls');
+  const slotModel = ozls._test.getModel(fakeDocument(slotText, 'ozls', 'Slot_Armor.ozls'));
+  check(slotModel.entity && slotModel.entity.type === 'equipslot' &&
+        slotModel.entity.parent === 'EquipSlot', 'equipslot/extends should parse');
+  check(slotModel.properties.some((p) => p.key === 'title' && p.value === '"Body"'),
+    'top-level title should parse');
+
+  const itemText = read('GameData/Global/Defs/Items/Item_ArmorBundle.ozls');
+  const itemModel = ozls._test.getModel(fakeDocument(itemText, 'ozls', 'Item_ArmorBundle.ozls'));
+  check(itemModel.entity && itemModel.entity.type === 'item' && itemModel.entity.validType &&
+        itemModel.entity.parent === 'InventoryItem', 'item/extends should parse');
+  check(itemModel.properties.some((p) => p.key === 'description' && /Restores 1 armor point/.test(p.value)),
+    'top-level description should keep spaces when quoted');
+
+  const gearHoverText = read('GameData/Global/Defs/Gear/GearPiece.ozls');
+  const gearHoverDoc = fakeDocument(gearHoverText, 'ozls', 'GearPiece.ozls');
+  const gearHoverLines = gearHoverText.split(/\r?\n/);
+  const extendsLine = gearHoverLines.findIndex((l) => l.includes('extends'));
+  const extendsHover = assist.provideHover(gearHoverDoc,
+    new Position(extendsLine, gearHoverLines[extendsLine].indexOf('extends') + 2));
+  check(extendsHover && /inheritance clause/i.test(extendsHover.contents.value),
+    'hovering extends should explain inheritance');
+  const absLine = gearHoverLines.findIndex((l) => /^\s*abstract\s*=/.test(l));
+  const absHover = assist.provideHover(gearHoverDoc, new Position(absLine, 5));
+  check(absHover && /base-only/i.test(absHover.contents.value),
+    'hovering abstract should explain abstract defs');
+
+  const gearStatsText = read('GameData/Global/Gear/Body/Enforcer_Cuirass.ozls');
+  const gearStatsDoc = fakeDocument(gearStatsText, 'ozls', 'Enforcer_Cuirass.ozls');
+  const gearStatsLines = gearStatsText.split(/\r?\n/);
+  const bonusLine = gearStatsLines.findIndex((l) => /^\s*bonus_armor\s*=/.test(l));
+  const bonusHover = assist.provideHover(gearStatsDoc, new Position(bonusLine, 10));
+  check(bonusHover && /flat armor/i.test(bonusHover.contents.value),
+    'hovering a gear bonus stat should explain it');
+
+  const badExtends = 'entity "Bad" : armor extends Base {\n}\n';
+  const badExtendsModel = ozls._test.getModel(fakeDocument(badExtends, 'ozls', 'Bad.ozls'));
+  check(badExtendsModel.problems.some((p) => /extends.*quoted/i.test(p.message)),
+    'an unquoted extends parent should be reported');
+
   // Pawn defs
   const pawn = read('GameData/Pawn/PawnDefs/Walker.cfg');
   const pawnDoc = fakeDocument(pawn, 'ozpawn', 'Walker.cfg');
@@ -535,9 +661,9 @@ function testOzls() {
 /* ------------------------------------------------------------------- ozmat */
 
 function testOzmat() {
-  const ozmat = require('../angels95-ozls/src/extension.js');
-  const assist = require('../angels95-ozls/src/assist.js');
-  const parser = require('../angels95-ozls/src/parser.js');
+  const ozmat = require('../angels95/src/extension.js');
+  const assist = require('../angels95/src/assist.js');
+  const parser = require('../angels95/src/parser.js');
 
   const text = read('GameData/Materials/RustyMetal.ozmat');
   const doc = fakeDocument(text, 'ozmat', 'GameData/Materials/RustyMetal.ozmat');
@@ -641,30 +767,337 @@ function testOzmat() {
   console.log(`ozmat: ${checks - failures}/${checks} checks passed so far`);
 }
 
-(function () {
+function testNavigationDocs() {
+  const Nav = require('../angels95/src/navigation.js');
+  const MD = require('../angels95/src/markdown.js');
+  const Docs = require('../angels95/src/docs.js');
+  const parser = require('../angels95/src/parser.js');
+  const extPath = path.join(ROOT, 'tools/vscode/angels95');
+
+  const text = [
+    'entity "Gear_Child" : armor extends "GearPiece" {',
+    '    title = "Child"',
+    '    abstract = true',
+    '    stats {',
+    '        drop_def = EnergyCrystal',
+    '        starting_weapon = pistol_01',
+    '        world = Sektor_01_SilentPines',
+    '        bonus_armor = 25',
+    '    }',
+    '    actions {',
+    '        on_collect {',
+    '            spawn_pawn "Walker" 0 0 0',
+    '            change_world "Dust_Ravine"',
+    '            goto done',
+    '            done:',
+    '            say "ok"',
+    '        }',
+    '    }',
+    '}'
+  ].join('\n');
+  const lines = text.split(/\r?\n/);
+  const model = parser.parseOzls(text);
+  const at = (line, needle, plus) => {
+    const col = lines[line].indexOf(needle) + (plus === undefined ? 1 : plus);
+    return Nav.classifyWord(model, line, lines[line], col);
+  };
+
+  const headerEntity = at(0, 'entity');
+  check(headerEntity && headerEntity.id === 'keyword:entity', 'entity keyword should classify to keyword:entity');
+  const headerType = at(0, 'armor');
+  check(headerType && headerType.id === 'type:armor', 'entity type should classify to type:armor');
+  const headerParent = at(0, 'GearPiece');
+  check(headerParent && headerParent.id === 'def:GearPiece' && headerParent.ref &&
+        headerParent.ref.kind === 'def' && headerParent.ref.name === 'GearPiece',
+    'extends parent should classify as a def reference');
+  const titleKey = at(1, 'title');
+  check(titleKey && titleKey.id === 'top:title', 'top-level title should classify to top:title');
+  const absKey = at(2, 'abstract');
+  check(absKey && absKey.id === 'top:abstract', 'abstract should classify to top:abstract');
+  const dropKey = at(4, 'drop_def');
+  check(dropKey && dropKey.id === 'stat:drop_def', 'stat key should classify to stat:drop_def');
+  const dropVal = at(4, 'EnergyCrystal');
+  check(dropVal && dropVal.id === 'def:EnergyCrystal' && dropVal.ref && dropVal.ref.kind === 'def',
+    'drop_def value should be a def reference');
+  const worldVal = at(6, 'Sektor_01_SilentPines');
+  check(worldVal && worldVal.id === 'world:Sektor_01_SilentPines' && worldVal.ref &&
+        worldVal.ref.kind === 'world', 'world stat value should be a world reference');
+  const bonusKey = at(7, 'bonus_armor');
+  check(bonusKey && bonusKey.id === 'stat:bonus_armor', 'gear stat key should classify to stat:bonus_armor');
+  const hookName = at(10, 'on_collect');
+  check(hookName && hookName.id === 'hook:on_collect', 'action block name should classify to hook:on_collect');
+  const opcode = at(11, 'spawn_pawn');
+  check(opcode && opcode.id === 'opcode:spawn_pawn', 'opcode should classify to opcode:spawn_pawn');
+  const spawnDef = at(11, 'Walker');
+  check(spawnDef && spawnDef.id === 'def:Walker' && spawnDef.ref && spawnDef.ref.kind === 'def',
+    'spawn_pawn argument should be a def reference');
+  const worldAction = at(12, 'Dust_Ravine');
+  check(worldAction && worldAction.id === 'world:Dust_Ravine' && worldAction.ref &&
+        worldAction.ref.kind === 'world', 'change_world argument should be a world reference');
+  const jumpLabel = at(13, 'done');
+  check(jumpLabel && jumpLabel.ref && jumpLabel.ref.kind === 'label' && jumpLabel.ref.name === 'done',
+    'goto argument should be a label reference');
+  const sayOp = at(15, 'say');
+  check(sayOp && sayOp.id === 'opcode:say', 'say should classify to opcode:say');
+
+  const defMd = require('../angels95/src/extension.js')._test.defMarkdown(model, 'Gear_Child.ozls');
+  check(/Gear_Child/.test(defMd) && /extends/.test(defMd) && /GearPiece/.test(defMd) &&
+        /Stat/.test(Docs.componentMarkdown('stat:bonus_armor', { extensionPath: extPath })),
+    'def markdown should include name/type/parent/stats');
+
+  const html = MD.renderMarkdown('# Title\n\n- one\n- two\n\n| A | B |\n|---|---|\n| x | y |\n\n```\ncode <x>\n```\n\n**bold** and `inline`');
+  check(/<h1>Title<\/h1>/.test(html) && /<ul><li>one<\/li><li>two<\/li><\/ul>/.test(html) &&
+        /<table><thead><tr><th>A<\/th><th>B<\/th><\/tr><\/thead>/.test(html) &&
+        /<pre><code>code &lt;x&gt;<\/code><\/pre>/.test(html) &&
+        /<strong>bold<\/strong>/.test(html) && /<code>inline<\/code>/.test(html),
+    'markdown renderer should handle headings, lists, tables, code and inline styles');
+
+  const catalog = Docs.buildCatalog([{ name: 'Gear_Child', type: 'armor', rel: 'GameData/Test/Gear_Child.ozls' }]);
+  for (const id of ['overview', 'wiki:lightning', 'wiki:hierarchy', 'type:armor', 'stat:bonus_armor',
+    'hook:on_fire', 'opcode:spawn_pawn', 'top:title', 'keyword:extends', 'def:Gear_Child']) {
+    check(catalog.some((c) => c.id === id), `docs catalog should contain ${id}`);
+  }
+  const typeDoc = Docs.componentMarkdown('type:armor', { extensionPath: extPath });
+  check(/Equippable armor/.test(typeDoc) && /Generic reference/.test(typeDoc),
+    'type docs should include the specific doc and the generic Wiki excerpt');
+  const statDoc = Docs.componentMarkdown('stat:bonus_armor', { extensionPath: extPath });
+  check(/flat armor/i.test(statDoc), 'stat docs should include the schema description');
+  const opDoc = Docs.componentMarkdown('opcode:spawn_pawn', { extensionPath: extPath });
+  check(/spawn_pawn/.test(opDoc) && /Generic reference/.test(opDoc),
+    'opcode docs should include description and generic Wiki reference');
+  const overview = Docs.componentMarkdown('overview', { extensionPath: extPath });
+  check(/LightningScript Reference/.test(overview),
+    'overview docs should include the copied Wiki LightningScript reference');
+  const page = Docs.renderPage({
+    activeId: 'stat:bonus_armor',
+    catalog,
+    markdown: statDoc,
+    title: 'bonus_armor'
+  });
+  check(/<input id="search"/.test(page) && /data-id="type:armor"/.test(page) &&
+        /Angels95 Docs/.test(page) && /<h1>/.test(page) && /Content-Security-Policy/.test(page),
+    'documentation HTML should render sidebar, search and content');
+
+  console.log(`navigation/docs: ${checks - failures}/${checks} checks passed so far`);
+}
+
+async function testBuildHelpers() {
+  const B = require('../angels95/src/build.js');
+  const pkg = JSON.parse(read('tools/vscode/angels95/package.json'));
+
+  check(B.findBuildRoot([{ uri: { fsPath: ROOT } }]) === ROOT,
+    'findBuildRoot should locate the workspace build.cmd');
+  check(B.findBuildRoot([{ uri: { fsPath: path.join(ROOT, 'tools') } }]) === null,
+    'findBuildRoot should ignore folders without build.cmd');
+
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'angels95-build-'));
+  try {
+    fs.writeFileSync(path.join(temp, 'build.cmd'), '@echo off\r\nexit /b 0\r\n');
+    check(B.findBuildRoot([{ fsPath: path.join(temp, 'missing') }, temp]) === temp,
+      'findBuildRoot should accept a matching folder later in the list');
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+
+  check(JSON.stringify(B.splitArgs('fast debug "skip data" \'x y\'')) ===
+        JSON.stringify(['fast', 'debug', 'skip data', 'x y']),
+    'splitArgs should preserve quoted arguments');
+  check(B.windowsBuildCommand('C:/Program Files/Angels 95/build.cmd', ['fast']) ===
+        '"C:/Program Files/Angels 95/build.cmd" fast',
+    'windowsBuildCommand should quote script and argument paths');
+  check(B.gameExecutablePath('G:/repo', 'win32') === path.join('G:/repo', 'System', 'Angels95.exe'),
+    'Windows game executable should be System/Angels95.exe');
+  check(B.gameExecutablePath('G:/repo', 'linux') === path.join('G:/repo', 'System', 'Angels95'),
+    'Linux game executable should be System/Angels95');
+
+  const cmds = (pkg.contributes.commands || []).map((c) => c.command);
+  check(pkg.name === 'angels95', 'unified extension should be named angels95');
+  check((pkg.contributes.languages || []).some((l) => l.id === 'ozone') &&
+        (pkg.contributes.languages || []).some((l) => l.id === 'ozls') &&
+        (pkg.contributes.languages || []).some((l) => l.id === 'ozpawn') &&
+        (pkg.contributes.languages || []).some((l) => l.id === 'ozmat'),
+    'unified extension should contribute ozone, ozls, ozpawn and ozmat languages');
+  check((pkg.contributes.grammars || []).length === 4 &&
+        (pkg.contributes.snippets || []).length === 4,
+    'unified extension should contribute all four grammars and snippet sets');
+  check(!!pkg.contributes.configuration.properties['angels95Ozone.outline.grouped'],
+    'OZONE grouped-outline setting should be contributed');
+  check(fs.existsSync(path.join(ROOT, 'tools/vscode/angels95/README.md')) &&
+        fs.existsSync(path.join(ROOT, 'tools/vscode/angels95/media/screenshots/ozone-outline.png')),
+    'extension README and screenshot assets should be packaged');
+  check(cmds.includes('angels95.build') && cmds.includes('angels95.startGame') &&
+        cmds.includes('angels95.runGame'),
+    'package.json should contribute the build, startGame and runGame commands');
+  check(cmds.includes('angels95.jumpToDefinition') &&
+        cmds.includes('angels95.jumpToDocumentation') &&
+        cmds.includes('angels95.openDoc'),
+    'package.json should contribute the definition and documentation commands');
+  check((pkg.contributes.menus['editor/context'] || []).some((m) => m.command === 'angels95.jumpToDefinition') &&
+        (pkg.contributes.menus['editor/context'] || []).some((m) => m.command === 'angels95.jumpToDocumentation'),
+    'editor context menu should expose Jump to Definition and Jump to Documentation for .ozls');
+  check((pkg.contributes.menus['editor/title'] || []).some((m) => m.command === 'angels95.jumpToDocumentation'),
+    'editor title should expose the documentation button for .ozls');
+  const titleMenus = (pkg.contributes.menus && pkg.contributes.menus['editor/title']) || [];
+  const buildMenu = titleMenus.find((m) => m.command === 'angels95.build');
+  const gameMenu = titleMenus.find((m) => m.command === 'angels95.startGame');
+  check(!!buildMenu && /angels95Workspace/.test(buildMenu.when) && /!angels95Building/.test(buildMenu.when),
+    'Build floating button should show for an Angels95 workspace when not building');
+  check(!!gameMenu && /angels95BuildSucceeded/.test(gameMenu.when) &&
+        /!angels95Building/.test(gameMenu.when),
+    'Start Game floating button should show after a successful build');
+  check((pkg.activationEvents || []).includes('workspaceContains:build.cmd') &&
+        (pkg.activationEvents || []).includes('onView:angels95BuildRun'),
+    'extension should activate when the workspace contains build.cmd or the Build & Run view opens');
+  check(!!pkg.contributes.configuration.properties['angels95.build.args'] &&
+        !!pkg.contributes.configuration.properties['angels95.game.args'],
+    'build/game argument settings should be contributed');
+  const panelContainers = (pkg.contributes.viewsContainers &&
+    pkg.contributes.viewsContainers.panel) || [];
+  check(panelContainers.some((c) => c.id === 'angels95Panel'),
+    'a dockable Angels95 panel container should be contributed');
+  check(((pkg.contributes.views && pkg.contributes.views.angels95Panel) || [])
+        .some((v) => v.id === 'angels95BuildRun'),
+    'panel container should expose the Build & Run view');
+  check(fs.existsSync(path.join(ROOT, 'tools/vscode/angels95/media/angels95.svg')),
+    'panel container icon asset should exist');
+
+  // Activation smoke test with the stubbed vscode module.
+  const ext = require('../angels95/src/extension.js');
+  const subscriptions = [];
+  const actTemp = fs.mkdtempSync(path.join(os.tmpdir(), 'angels95-ws-'));
+  fs.writeFileSync(path.join(actTemp, 'build.cmd'), '@echo off\r\n');
+  fs.mkdirSync(path.join(actTemp, 'System'), { recursive: true });
+  fs.writeFileSync(path.join(actTemp, 'System',
+    process.platform === 'win32' ? 'Angels95.exe' : 'Angels95'), '');
+  stub.workspace.workspaceFolders = [{ uri: { fsPath: actTemp } }];
+  const contextKeys = {};
+  const origExec = stub.commands.executeCommand;
+  stub.commands.executeCommand = async (cmd, key, value) => {
+    if (cmd === 'setContext') contextKeys[key] = value;
+  };
+  try {
+    ext.activate({ subscriptions });
+    check(contextKeys.angels95Workspace === true, 'activation should detect the build.cmd workspace');
+    check(contextKeys.angels95BuildSucceeded === true,
+      'activation should show Start Game when System/Angels95.exe already exists');
+    check(subscriptions.length > 0, 'activation should register disposables');
+    const treeProvider = ext._test.getBuildRunProvider();
+    const items = treeProvider.getChildren();
+    check(items.length >= 4 && items.some((i) => i.label === 'Build') &&
+          items.some((i) => i.label === 'Start Game'),
+      'Build & Run pane should expose clickable Build and Start Game rows');
+    const buildItem = items.find((i) => i.label === 'Build');
+    check(buildItem && buildItem.command && buildItem.command.command === 'angels95.build',
+      'Build pane row should invoke angels95.build');
+
+    // --- Jump to Definition / Documentation against a stubbed workspace ---
+    const gearPieceText = read('GameData/Global/Defs/Gear/GearPiece.ozls');
+    const gearPieceUri = stub.Uri.file('GameData/Global/Defs/Gear/GearPiece.ozls');
+    const origFind = stub.workspace.findFiles;
+    const origRead = stub.workspace.fs.readFile;
+    stub.workspace.findFiles = async (pattern) => {
+      if (String(pattern).includes('*.ozls') && !String(pattern).includes('GearPiece.ozls')) {
+        return [gearPieceUri];
+      }
+      return [];
+    };
+    stub.workspace.fs.readFile = async (uri) => {
+      if (uri && uri.fsPath === gearPieceUri.fsPath) return Buffer.from(gearPieceText);
+      return new Uint8Array();
+    };
+    const defText = 'entity "Gear_Enforcer" : armor extends "GearPiece" {\n    stats {\n        bonus_armor = 1\n    }\n}\n';
+    const defLines = defText.split(/\r?\n/);
+    const defDoc = fakeDocument(defText, 'ozls', 'Gear_Enforcer.ozls');
+
+    const parentLoc = await ext._test.provideDefinition(defDoc,
+      new Position(0, defLines[0].indexOf('GearPiece') + 2));
+    const gearEntityLine = gearPieceText.split(/\r?\n/).findIndex((l) => /^\s*entity\s+/.test(l));
+    check(parentLoc && parentLoc.uri && parentLoc.uri.fsPath === gearPieceUri.fsPath &&
+          parentLoc.range.start.line === gearEntityLine,
+      'Go to Definition on an extends parent should resolve its .ozls def');
+
+    const extendsLoc = await ext._test.provideDefinition(defDoc,
+      new Position(0, defLines[0].indexOf('extends') + 2));
+    check(extendsLoc && extendsLoc.uri && extendsLoc.uri.fsPath === gearPieceUri.fsPath,
+      'Go to Definition on the extends keyword should resolve the parent def');
+
+    const typeLoc = await ext._test.provideDefinition(defDoc,
+      new Position(0, defLines[0].indexOf('armor') + 2));
+    check(typeLoc && typeLoc.uri && String(typeLoc.uri.toString()).includes('angels95-def') &&
+          String(typeLoc.uri.toString()).includes(encodeURIComponent('type:armor')),
+      'Go to Definition on an entity type should return its virtual definition page');
+
+    const statLoc = await ext._test.provideDefinition(defDoc,
+      new Position(2, defLines[2].indexOf('bonus_armor') + 2));
+    check(statLoc && statLoc.uri && String(statLoc.uri.toString()).includes('angels95-def'),
+      'Go to Definition on a property/stat key should return its virtual definition page');
+
+    check(ext._test.normalizeDocArg(encodeURIComponent(JSON.stringify(['type:armor']))) === 'type:armor' &&
+          ext._test.normalizeDocArg(JSON.stringify(['stat:damage'])) === 'stat:damage',
+      'hover command-link arguments encoded as a JSON array should decode to the component id');
+
+    // Docs command should open the exact key under the cursor, not overview.
+    const savedCreatePanel = stub.window.createWebviewPanel;
+    const panels = [];
+    stub.window.createWebviewPanel = () => {
+      const p = {
+        title: '',
+        webview: { html: '', onDidReceiveMessage: () => ({ dispose() {} }) },
+        onDidDispose: () => ({ dispose() {} }),
+        reveal() {},
+        dispose() {}
+      };
+      panels.push(p);
+      return p;
+    };
+    const statPos = new Position(2, defLines[2].indexOf('bonus_armor') + 2);
+    stub.window.activeTextEditor = {
+      document: defDoc,
+      selection: new Selection(statPos, statPos)
+    };
+    await ext._test.jumpToDocumentationCommand();
+    const statPanel = panels[panels.length - 1];
+    check(statPanel && /doc-link active" data-id="stat:bonus_armor"/.test(statPanel.webview.html) &&
+          /<code>bonus_armor<\/code>/.test(statPanel.webview.html),
+      'Jump to Documentation should open the exact stat key entry');
+    await ext._test.jumpToDocumentationCommand(encodeURIComponent(JSON.stringify(['type:armor'])));
+    const typePanel = panels[panels.length - 1];
+    check(typePanel && /doc-link active" data-id="type:armor"/.test(typePanel.webview.html) &&
+          /Entity type: <code>armor<\/code>/.test(typePanel.webview.html),
+      'Jump to Documentation from a hover link should open the requested type entry');
+
+    stub.window.activeTextEditor = undefined;
+    stub.window.createWebviewPanel = savedCreatePanel;
+    stub.workspace.findFiles = origFind;
+    stub.workspace.fs.readFile = origRead;
+  } finally {
+    stub.commands.executeCommand = origExec;
+    stub.workspace.workspaceFolders = [];
+    ext.deactivate();
+    fs.rmSync(actTemp, { recursive: true, force: true });
+  }
+
+  console.log(`build helpers: ${checks - failures}/${checks} checks passed so far`);
+}
+
+(async () => {
   try {
     testGrammars();
     testSnippets();
+    testNavigationDocs();
+    await testBuildHelpers();
     testOzone();
     testOzls();
     testOzmat();
+    await testTree();
   } catch (err) {
     failures++;
     console.error(err && err.stack ? err.stack : err);
   }
 
-  (async () => {
-    try {
-      await testTree();
-    } catch (err) {
-      failures++;
-      console.error(err && err.stack ? err.stack : err);
-    }
-
-    if (failures) {
-      console.error(`\n${failures} check(s) failed.`);
-      process.exit(1);
-    }
-    console.log('\nOK');
-  })();
+  if (failures) {
+    console.error(`\n${failures} check(s) failed.`);
+    process.exit(1);
+  }
+  console.log('\nOK');
 })();

@@ -89,12 +89,35 @@ function parseOzls(text) {
 
     // --- entity header -------------------------------------------------
     if (startDepth === 0 && /^\s*entity\b/.test(code)) {
-      const hm = /^\s*entity\s+"([^"]*)"\s*:\s*([A-Za-z0-9_.]+)\s*\{?/.exec(code);
+      const hm = /^\s*entity\s+"([^"]*)"\s*:\s*([A-Za-z0-9_.]+)(?:\s+(extends)(?:\s+("[^"]*"|[^\s{]+))?)?\s*\{?/.exec(code);
       if (!model.entity) {
         if (hm) {
+          let parent = '';
+          let hasExtends = !!hm[3];
+          let extendsValid = !hasExtends;
+          if (hasExtends) {
+            const rawParent = hm[4];
+            if (rawParent === undefined || rawParent === '') {
+              problem(model.problems, i, 'error',
+                "`extends` needs a quoted def name: `extends \"BaseDef\"`.");
+            } else if (!(rawParent.startsWith('"') && rawParent.endsWith('"'))) {
+              problem(model.problems, i, 'error',
+                "`extends` needs a quoted def name. LightningScriptParser reads the parent with ReadString, so an unquoted name leaves `parent` empty.");
+            } else {
+              parent = rawParent.slice(1, -1);
+              if (!parent) {
+                problem(model.problems, i, 'error', '`extends` needs a non-empty quoted def name.');
+              } else {
+                extendsValid = true;
+              }
+            }
+          }
           model.entity = {
             name: hm[1],
             type: hm[2],
+            parent,
+            hasExtends,
+            extendsValid,
             line: i,
             lineCount: 1,
             validType: ENTITY_TYPES.has(hm[2])
@@ -109,7 +132,10 @@ function parseOzls(text) {
         } else {
           problem(model.problems, i, 'error',
             'Malformed entity header. Expected: entity "Name" : type { — the name must be double-quoted.');
-          model.entity = { name: '?', type: 'UNKNOWN', line: i, lineCount: 1, validType: false };
+          model.entity = {
+            name: '?', type: 'UNKNOWN', parent: '', hasExtends: false, extendsValid: true,
+            line: i, lineCount: 1, validType: false
+          };
         }
         state = 'entity';
       } else if (!secondEntity) {
@@ -181,19 +207,30 @@ function parseOzls(text) {
       const kv = /^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(code);
       if (kv) {
         const key = kv[1];
+        const value = kv[2];
         if (!TOP_KEYS.has(key)) {
           problem(model.problems, i, 'warning',
             `Unknown top-level key '${key}'. The .ozls body parser warns and DROPS it — put custom fields inside stats { }.`);
         }
-        model.properties.push({ key, value: kv[2], line: i });
+        if ((key === 'title' || key === 'description') && value &&
+            !/^".*"$/.test(value) && /\s/.test(value)) {
+          problem(model.problems, i, 'warning',
+            `Top-level '${key}' has unquoted spaces. LightningScriptParser reads one token with ReadToken, so only '${value.split(/\s+/)[0]}' is stored; quote the value to keep spaces.`);
+        }
+        model.properties.push({ key, value, line: i });
         depth = endDepth;
         continue;
       }
 
       if (code && !/^\{/.test(code)) {
         const token = code.split(/\s+/)[0];
-        problem(model.problems, i, 'warning',
-          `Unexpected token '${token}' at entity-body level. Only top-level keys and stats/actions/variants blocks are valid here.`);
+        if (token === 'extends') {
+          problem(model.problems, i, 'error',
+            '`extends "BaseDef"` belongs in the entity header before `{` (e.g. `entity "Child" : type extends "Base" {`).');
+        } else {
+          problem(model.problems, i, 'warning',
+            `Unexpected token '${token}' at entity-body level. Only top-level keys and stats/actions/variants blocks are valid here.`);
+        }
       }
       depth = endDepth;
       continue;
@@ -223,13 +260,10 @@ function parseOzls(text) {
         problem(model.problems, i, 'error',
           `Malformed vec3 for '${key}'. The parser skips THIS value (leaves it unset) and keeps parsing. Use (r, g, b) or (r,g,b).`);
       }
-      if (valueKind === 'string' && /\s/.test(value)) {
+      const quotedValue = /^"[^"\n]*"$/.test(value);
+      if (valueKind === 'string' && !quotedValue && /\s/.test(value)) {
         problem(model.problems, i, 'warning',
-          `Stat '${key}' has a value containing a space. The parser stops at the first whitespace, so only '${value.split(/\s+/)[0]}' is stored.`);
-      }
-      if (valueKind === 'string' && /^".*\s.*"$/.test(value)) {
-        problem(model.problems, i, 'warning',
-          `Quoted stat value for '${key}' contains a space. Quotes are stored VERBATIM in stats, and the value is truncated at the first space.`);
+          `Stat '${key}' has an unquoted value containing a space. LightningScriptParser stops at the first whitespace, so only '${value.split(/\s+/)[0]}' is stored; quote the value to keep spaces.`);
       }
       model.stats.entries.push({ key, value, line: i, valueKind });
       depth = endDepth;

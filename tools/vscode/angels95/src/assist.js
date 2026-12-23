@@ -3,6 +3,7 @@
 const vscode = require('vscode');
 const { getModel } = require('./cache');
 const D = require('./data');
+const Nav = require('./navigation');
 
 const WORD_RE = /[$@A-Za-z_][$\w.]*/;
 const OZMAT_WORD_RE = /[A-Za-z_][A-Za-z0-9_.-]*/;
@@ -10,7 +11,9 @@ const OZMAT_WORD_RE = /[A-Za-z_][A-Za-z0-9_.-]*/;
 function hoverResult(blocks, range) {
   const text = blocks.filter(Boolean).join('\n\n');
   if (!text) return null;
-  return new vscode.Hover(new vscode.MarkdownString(text), range);
+  const md = new vscode.MarkdownString(text);
+  md.isTrusted = true;
+  return new vscode.Hover(md, range);
 }
 
 function wordAt(document, position, pattern) {
@@ -72,6 +75,11 @@ function ozlsHover(document, position, hit) {
       blocks.push(`**${model.entity.name}** — def name. OZONE \`npc\`/\`pickup\`/\`zone name=\`/weapon names resolve against this.`);
     } else if (word === model.entity.type) {
       blocks.push(`**${model.entity.type}** — ${D.ENTITY_TYPE_DOCS[model.entity.type] || 'Unknown type; the def is dropped.'}`);
+    } else if (word === 'extends' || (model.entity.parent && word === model.entity.parent)) {
+      blocks.push(D.EXTENDS_DOC);
+      if (model.entity.parent) {
+        blocks.push(`This def extends **\`${model.entity.parent}\`**; unauthored fields inherit from it.`);
+      }
     }
   }
 
@@ -157,6 +165,20 @@ function ozlsHover(document, position, hit) {
     else if (D.TOP_KEY_DOCS[word]) blocks.push(`**${word}** — ${D.TOP_KEY_DOCS[word]}`);
     else if (D.ENTITY_TYPE_DOCS[word]) blocks.push(`**${word}** — ${D.ENTITY_TYPE_DOCS[word]}`);
     else if (word.startsWith('$')) blocks.push(variableDoc(word));
+  }
+
+  const comp = Nav.classifyWord(model, position.line, line, position.character);
+  if (comp) {
+    Nav.setLastHover({
+      id: comp.id,
+      fallbackId: comp.fallbackId || null,
+      word: comp.word,
+      uri: document.uri && document.uri.toString ? document.uri.toString() : '',
+      line: position.line
+    });
+    // VS Code spreads the decoded JSON array as command arguments.
+    const arg = encodeURIComponent(JSON.stringify([comp.id]));
+    blocks.push(`[Open Angels95 documentation](command:angels95.openDoc?${arg})`);
   }
 
   return blocks.length ? hoverResult(blocks, hit.range) : null;

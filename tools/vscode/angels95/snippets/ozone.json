@@ -116,7 +116,7 @@
   "Skeletal mesh": {
     "prefix": "Mesh.Skeletal",
     "body": [
-      "Mesh.Skeletal ${1:GameData/Tex/Global/Gun/Rifle_01/Fbx_Files/Rifle_01.glb} ${2:0} ${3:0} ${4:0} ${5:90} scale=${6:3} anim=${7:Idle}"
+      "Mesh.Skeletal ${1:GameData/Global/Gun/Rifle_01/Fbx_Files/Rifle_01.glb} ${2:0} ${3:0} ${4:0} ${5:90} scale=${6:3} anim=${7:Idle}"
     ],
     "description": "Mesh.Skeletal <meshPath> <x> <y> <z> <yaw> [scale=] [tex=] [anim=] [animfile=] [speed=] [wind]"
   },
@@ -144,7 +144,7 @@
   "Level info": {
     "prefix": "levelinfo",
     "body": [
-      "levelinfo ${1:0} ${2:8} ${3:5} ${4:0} ${5:10} ${6:50} ${7:0} ${8:GameData/Tex/Global/Sky/sky_day.png}"
+      "levelinfo ${1:0} ${2:8} ${3:5} ${4:0} ${5:10} ${6:50} ${7:0} ${8:GameData/Global/Sky/sky_day.png}"
     ],
     "description": "levelinfo <gameType> <maxPlayers> <respawnTime> <timeLimitEnabled> <timeLimitMinutes> <scoreLimit> <friendlyFire> <skyboxPath> [sideSkyboxPath] [gametype=]"
   },
@@ -165,7 +165,7 @@
   "Skybox": {
     "prefix": "skybox",
     "body": [
-      "skybox ${1:GameData/Tex/Global/Sky/cloud01.png} ${2:0} ${3:0} ${4:0} ${5:512}"
+      "skybox ${1:GameData/Global/Sky/cloud01.png} ${2:0} ${3:0} ${4:0} ${5:512}"
     ],
     "description": "skybox <texPath> <cx> <cy> <cz> <size> — render-only; never enters CSG"
   },
@@ -179,7 +179,7 @@
   "Surface flags and texture": {
     "prefix": "surface",
     "body": [
-      "flags=${1:16} texPath=${2:GameData/Tex/Global/EFX/liquid_water.png} texScaleU=${3:4} texScaleV=${4:4}"
+      "flags=${1:16} texPath=${2:GameData/Global/EFX/liquid_water.png} texScaleU=${3:4} texScaleV=${4:4}"
     ],
     "description": "Brush surface kwargs: flags=, texPath=, texSlot=, material=, uvScale*, pan*, alpha=, cutoff=, glow="
   }

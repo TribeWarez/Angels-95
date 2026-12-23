@@ -1,0 +1,326 @@
+{
+  "name": "angels95",
+  "displayName": "Angels95 / AngelTech Support",
+  "description": "Unified Angels95 / OmegaTech tooling: OZONE world highlighting, Outline, hover and diagnostics; OZLS LightningScript, pawn .cfg and OZMAT material graph highlighting, Outlines and hovers; and floating Build (build.cmd) and Start Game actions with a dockable Build & Run pane.",
+  "version": "2.1.2",
+  "publisher": "TribeWarez",
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#071807",
+    "theme": "dark"
+  },
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Other"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "keywords": [
+    "ozone",
+    "ozls",
+    "ozmat",
+    "ozpawn",
+    "lightningscript",
+    "angels95",
+    "omegatech",
+    "world",
+    "pawn",
+    "entity",
+    "material",
+    "outline",
+    "build",
+    "run"
+  ],
+  "activationEvents": [
+    "onLanguage:ozone",
+    "onLanguage:ozls",
+    "onLanguage:ozpawn",
+    "onLanguage:ozmat",
+    "onView:angels95OzdStructure",
+    "onView:angels95BuildRun",
+    "workspaceContains:build.cmd",
+    "onCommand:angels95.build",
+    "onCommand:angels95.startGame",
+    "onCommand:angels95.runGame",
+    "onCommand:angels95.jumpToDefinition",
+    "onCommand:angels95.jumpToDocumentation",
+    "onCommand:angels95.openDoc"
+  ],
+  "main": "./src/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "ozone",
+        "aliases": [
+          "OZONE World",
+          "ozone"
+        ],
+        "extensions": [
+          ".ozone"
+        ],
+        "configuration": "./ozone-language-configuration.json"
+      },
+      {
+        "id": "ozls",
+        "aliases": [
+          "LightningScript",
+          "ozls"
+        ],
+        "extensions": [
+          ".ozls"
+        ],
+        "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "ozpawn",
+        "aliases": [
+          "Angel Pawn Def",
+          "Pawn CFG"
+        ],
+        "filenamePatterns": [
+          "**/PawnDefs/*.cfg",
+          "**/Pawn/Player/characters.cfg"
+        ],
+        "configuration": "./pawn-language-configuration.json"
+      },
+      {
+        "id": "ozmat",
+        "aliases": [
+          "Material Graph",
+          "OZMAT",
+          "ozmat"
+        ],
+        "extensions": [
+          ".ozmat"
+        ],
+        "configuration": "./ozmat-language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "ozone",
+        "scopeName": "source.ozone",
+        "path": "./syntaxes/ozone.tmLanguage.json"
+      },
+      {
+        "language": "ozls",
+        "scopeName": "source.ozls",
+        "path": "./syntaxes/ozls.tmLanguage.json"
+      },
+      {
+        "language": "ozpawn",
+        "scopeName": "source.ozpawn",
+        "path": "./syntaxes/ozpawn.tmLanguage.json"
+      },
+      {
+        "language": "ozmat",
+        "scopeName": "source.ozmat",
+        "path": "./syntaxes/ozmat.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "ozone",
+        "path": "./snippets/ozone.json"
+      },
+      {
+        "language": "ozls",
+        "path": "./snippets/ozls.json"
+      },
+      {
+        "language": "ozpawn",
+        "path": "./snippets/ozpawn.json"
+      },
+      {
+        "language": "ozmat",
+        "path": "./snippets/ozmat.json"
+      }
+    ],
+    "viewsContainers": {
+      "panel": [
+        {
+          "id": "angels95Panel",
+          "title": "Angels95",
+          "icon": "media/angels95.svg"
+        }
+      ]
+    },
+    "views": {
+      "explorer": [
+        {
+          "id": "angels95OzdStructure",
+          "name": "Angels95 Defs & Materials",
+          "when": "editorLangId == ozls || editorLangId == ozpawn || editorLangId == ozmat"
+        }
+      ],
+      "angels95Panel": [
+        {
+          "id": "angels95BuildRun",
+          "name": "Build & Run",
+          "when": "angels95Workspace"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "angels95Ozd.refresh",
+        "title": "Refresh Angels95 Tree",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "angels95Ozd.reveal",
+        "title": "Reveal in Angels95 Tree"
+      },
+      {
+        "command": "angels95Ozd.openWorkspaceDef",
+        "title": "Open Def"
+      },
+      {
+        "command": "angels95.build",
+        "title": "Angels95: Build (build.cmd)",
+        "icon": "$(tools)"
+      },
+      {
+        "command": "angels95.startGame",
+        "title": "Angels95: Start Game",
+        "icon": "$(play)"
+      },
+      {
+        "command": "angels95.runGame",
+        "title": "Angels95: Run Game (System/Angels95.exe)",
+        "icon": "$(play)"
+      },
+      {
+        "command": "angels95.showBuildOutput",
+        "title": "Angels95: Show Build Output",
+        "icon": "$(output)"
+      },
+      {
+        "command": "angels95.jumpToDefinition",
+        "title": "Angels95: Jump to Definition",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "angels95.jumpToDocumentation",
+        "title": "Angels95: Jump to Documentation",
+        "icon": "$(book)"
+      },
+      {
+        "command": "angels95.openDoc",
+        "title": "Angels95: Open Documentation Component"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "angels95.build",
+          "when": "angels95Workspace && !angels95Building",
+          "group": "navigation@90"
+        },
+        {
+          "command": "angels95.startGame",
+          "when": "angels95Workspace && angels95BuildSucceeded && !angels95Building",
+          "group": "navigation@91"
+        },
+        {
+          "command": "angels95.jumpToDocumentation",
+          "when": "editorLangId == ozls",
+          "group": "navigation@92"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "angels95.jumpToDefinition",
+          "when": "editorLangId == ozls",
+          "group": "navigation@1"
+        },
+        {
+          "command": "angels95.jumpToDocumentation",
+          "when": "editorLangId == ozls",
+          "group": "navigation@2"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "angels95Ozd.refresh",
+          "when": "view == angels95OzdStructure",
+          "group": "navigation@1"
+        },
+        {
+          "command": "angels95.build",
+          "when": "view == angels95BuildRun && angels95Workspace && !angels95Building",
+          "group": "navigation@1"
+        },
+        {
+          "command": "angels95.startGame",
+          "when": "view == angels95BuildRun && angels95Workspace && angels95BuildSucceeded && !angels95Building",
+          "group": "navigation@2"
+        },
+        {
+          "command": "angels95.showBuildOutput",
+          "when": "view == angels95BuildRun",
+          "group": "navigation@3"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "angels95Ozd.reveal",
+          "when": "false"
+        },
+        {
+          "command": "angels95Ozd.openWorkspaceDef",
+          "when": "false"
+        },
+        {
+          "command": "angels95.build",
+          "when": "angels95Workspace && !angels95Building"
+        },
+        {
+          "command": "angels95.startGame",
+          "when": "angels95Workspace && angels95BuildSucceeded && !angels95Building"
+        },
+        {
+          "command": "angels95.runGame",
+          "when": "angels95Workspace && !angels95Building"
+        },
+        {
+          "command": "angels95.jumpToDefinition",
+          "when": "editorLangId == ozls"
+        },
+        {
+          "command": "angels95.jumpToDocumentation",
+          "when": "editorLangId == ozls"
+        },
+        {
+          "command": "angels95.openDoc",
+          "when": "false"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Angels95",
+      "properties": {
+        "angels95Ozone.outline.grouped": {
+          "type": "boolean",
+          "default": true,
+          "description": "Group the OZONE Outline by brush primitive and entity kind (for example 'Brushes: box 61', 'light (12)'). Each category is expandable. Turn off to list every brush and entity flat."
+        },
+        "angels95.build.args": {
+          "type": "string",
+          "default": "",
+          "description": "Extra arguments passed to build.cmd when using the floating Build button (e.g. \"fast\" or \"fast debug skipdata\")."
+        },
+        "angels95.game.args": {
+          "type": "string",
+          "default": "",
+          "description": "Extra arguments passed to System/Angels95.exe when using Start Game (e.g. \"--world Moonlit_Hill\")."
+        }
+      }
+    }
+  }
+}

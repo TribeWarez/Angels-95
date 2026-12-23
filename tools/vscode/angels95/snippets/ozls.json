@@ -2,7 +2,7 @@
   "LightningScript entity": {
     "prefix": "entity",
     "body": [
-      "entity \"${1:Name}\" : ${2|weapon,armor,consumable,upgrade,pickup,projectile,skyzone,pawn,Mesh.Static,Mesh.Skeletal,ParticleEmitter,WindZone,skill,GameUI,light,gametype,spell,game,campaign,sector,mission,objective,trigger,event|} {",
+      "entity \"${1:Name}\" : ${2|weapon,armor,consumable,upgrade,pickup,projectile,skyzone,pawn,Mesh.Static,Mesh.Skeletal,ParticleEmitter,WindZone,skill,GameUI,light,gametype,spell,game,campaign,sector,mission,objective,trigger,event,item,gearset,gearrules,equipslot,hudelement,gearfit|} {",
       "\t$0",
       "}"
     ],
@@ -55,7 +55,7 @@
       "\tfog_color = (${2:179}, ${3:179}, ${4:204})",
       "\tfog_density = ${5:0.005}",
       "\tambient_light = (${6:0.1}, ${7:0.1}, ${8:0.1})",
-      "\tskybox = \"${9:GameData/Tex/Global/Sky/sky_day.png}\"",
+      "\tskybox = \"${9:GameData/Global/Sky/sky_day.png}\"",
       "\tmusic = ${10:GameData/Audio/Music/track}",
       "\tactions {",
       "\t\ton_enter {",
@@ -89,7 +89,7 @@
     "prefix": "ozls-pickup",
     "body": [
       "entity \"${1:HealthVial}\" : pickup {",
-      "\tmesh = ${2:GameData/Tex/Global/Items/MedMeshes/Med_01.glb}",
+      "\tmesh = ${2:GameData/Global/Items/MedMeshes/Med_01.glb}",
       "\tstats {",
       "\t\titem_id = ${3:1}",
       "\t\tpickup_category = ${4:health}",
@@ -111,7 +111,7 @@
     "prefix": "ozls-consumable",
     "body": [
       "entity \"${1:Medkit}\" : consumable {",
-      "\ticon = \"${2:GameData/Tex/Global/Items/MedkitIcon.png}\"",
+      "\ticon = \"${2:GameData/Global/Items/MedkitIcon.png}\"",
       "\tstats {",
       "\t\tvalue = ${3:50}",
       "\t\tpickup_category = ${4:consumable}",
@@ -130,9 +130,9 @@
     "prefix": "ozls-armor",
     "body": [
       "entity \"${1:Armory1}\" : armor {",
-      "\tmesh = \"${2:GameData/Tex/Global/Models/Armory1.obj}\"",
-      "\ttexture = \"${3:GameData/Tex/Global/Models/Armory1Texture.png}\"",
-      "\ticon = \"${4:GameData/Tex/Global/Models/Armory1Icon.png}\"",
+      "\tmesh = \"${2:GameData/Global/Models/Armory1.obj}\"",
+      "\ttexture = \"${3:GameData/Global/Models/Armory1Texture.png}\"",
+      "\ticon = \"${4:GameData/Global/Models/Armory1Icon.png}\"",
       "\tstats {",
       "\t\titem_id = ${5:201}",
       "\t\tdefense = ${6:15}",
@@ -142,11 +142,118 @@
     ],
     "description": "Armor/equipment def with defense and equip_slot"
   },
+  "Entity with inheritance": {
+    "prefix": "ozls-extends",
+    "body": [
+      "entity \"${1:Child}\" : ${2:armor} extends \"${3:BaseDef}\" {",
+      "\t$0",
+      "}"
+    ],
+    "description": "Def header with an extends \"BaseDef\" inheritance clause"
+  },
+  "Inventory item": {
+    "prefix": "ozls-item",
+    "body": [
+      "entity \"${1:Item_Name}\" : item extends \"${2:InventoryItem}\" {",
+      "\ttitle = \"${3:Display Name}\"",
+      "\tdescription = \"${4:Tooltip text}\"",
+      "\ticon = \"${5:GameData/Global/Items/icon.png}\"",
+      "\tstats {",
+      "\t\titem_id = ${6:100}",
+      "\t\titem_category = ${7|material,weapon,armor,jewelry,helmet,boots,legs,accessory,bio_vial,health_vial,mana_vial,energy_crystal,key,coin,powerup|}",
+      "\t\tvalue = ${8:1}",
+      "\t\tmax_stack = ${9:1}",
+      "\t}",
+      "}"
+    ],
+    "description": "Backpack item def extending InventoryItem"
+  },
+  "Gear piece": {
+    "prefix": "ozls-gear-piece",
+    "body": [
+      "entity \"${1:Gear_Name}\" : armor extends \"${2:GearPiece}\" {",
+      "\ttitle = \"${3:Gear Name}\"",
+      "\tmesh = \"${4:GameData/Global/Gear/model.obj}\"",
+      "\ttexture = \"${5:GameData/Global/Gear/gear_t2.png}\"",
+      "\ticon = \"${6:GameData/Global/Gear/icon.png}\"",
+      "\tstats {",
+      "\t\tgear_id = ${7:600}",
+      "\t\tequip_slot = \"${8|armor,jewelry1,jewelry2,helmet,boots,legs,accessory1,accessory2|}\"",
+      "\t\tbonus_armor = ${9:25}",
+      "\t\tbonus_max_hp = ${10:0}",
+      "\t\tbonus_pierce = ${11:0}",
+      "\t\trespawn_time = ${12:60.0}",
+      "\t}",
+      "}"
+    ],
+    "description": "Wearable gear piece extending GearPiece with gear_id/equip_slot/bonus_*"
+  },
+  "Gear set bonus": {
+    "prefix": "ozls-gearset",
+    "body": [
+      "entity \"${1:SetBonus_T2_2pc}\" : gearset extends \"SetBonus\" {",
+      "\ttitle = \"${2:Set Name}\"",
+      "\tstats {",
+      "\t\ttier = ${3:2}",
+      "\t\tpieces = ${4:2}",
+      "\t\tbonus_max_hp = ${5:60}",
+      "\t\tbonus_armor_pct = ${6:5}",
+      "\t}",
+      "}"
+    ],
+    "description": "Gear set threshold (tier + pieces + bonus_* / effect)"
+  },
+  "Gear rules": {
+    "prefix": "ozls-gearrules",
+    "body": [
+      "entity \"GearRules\" : gearrules {",
+      "\tstats {",
+      "\t\tpierce_cap = ${1:70}",
+      "\t\tmove_cap = ${2:40}",
+      "\t\tloot_cap = ${3:50}",
+      "\t\tdodge_cap = ${4:60}",
+      "\t\tcrit_multiplier = ${5:1.5}",
+      "\t\tvial_seconds = ${6:300}",
+      "\t\tmax_pouch = ${7:6}",
+      "\t}",
+      "}"
+    ],
+    "description": "Global gear balance caps (GearRules)"
+  },
+  "Equip slot": {
+    "prefix": "ozls-equipslot",
+    "body": [
+      "entity \"${1:Slot_Armor}\" : equipslot extends \"EquipSlot\" {",
+      "\ttitle = \"${2:Body}\"",
+      "\tstats {",
+      "\t\tindex = ${3:0}",
+      "\t\trow = ${4:1}",
+      "\t}",
+      "}"
+    ],
+    "description": "Equipment slot label/row (index 0..7 engine slot)"
+  },
+  "HUD element": {
+    "prefix": "ozls-hudelement",
+    "body": [
+      "entity \"${1:Hud_Element}\" : hudelement extends \"HudElement\" {",
+      "\ttitle = \"${2:Element}\"",
+      "\tstats {",
+      "\t\torder = ${3:0}",
+      "\t\tvisible = ${4:1}",
+      "\t\twidth = ${5:100}",
+      "\t\theight = ${6:100}",
+      "\t\tart = \"${7:ui_element}\"",
+      "\t}",
+      "}"
+    ],
+    "description": "Data-driven HUD element extending HudElement"
+  },
   "Spell definition": {
     "prefix": "ozls-spell",
     "body": [
       "entity \"${1:Fireball}\" : spell {",
-      "\ticon = ${2:GameData/Tex/Global/Items/SpellIcons/fireball.png}",
+      "\ticon = ${2:GameData/Global/Items/SpellIcons/fireball.png}",
       "\tstats {",
       "\t\tmana_cost = ${3:10}",
       "\t\tcooldown = ${4:0.8}",
@@ -255,7 +362,7 @@
       "\t\tnumerology = ${2:1}",
       "\t\ttheme = ${3:terran_prime}",
       "\t\trole = ${4:frontier}",
-      "\t\tskybox = ${5:GameData/Tex/Global/Sky/sky_day.png}",
+      "\t\tskybox = ${5:GameData/Global/Sky/sky_day.png}",
       "\t\tmissions = ${6:Sektor_01_SilentPines,Sektor_02_MegacityGrid}",
       "\t}",
       "}"
@@ -375,7 +482,7 @@
   "Viewmodel stats": {
     "prefix": "stat-viewmodel",
     "body": [
-      "viewmodel_mesh = ${1:GameData/Tex/Global/Gun/Model.glb}",
+      "viewmodel_mesh = ${1:GameData/Global/Gun/Model.glb}",
       "viewmodel_texture = ${2:}",
       "viewmodel_offset = (${3:0.30}, ${4:-0.24}, ${5:0.72})",
       "viewmodel_rot = (0, ${6:110}, 0)",
@@ -399,7 +506,7 @@
       "projectile_count = ${3:1}",
       "projectile_submesh = ${4:2}",
       "projectile_scale = ${5:9.0}",
-      "projectile_mesh = ${6:GameData/Tex/Global/Gun/Projectiles/FbxFile/Projectiles.glb}",
+      "projectile_mesh = ${6:GameData/Global/Gun/Projectiles/FbxFile/Projectiles.glb}",
       "projectile_texture = ${7:}",
       "projectile_color = (${8:1.0}, ${9:0.85}, ${10:0.35})",
       "projectile_yaw = ${11:0}"
@@ -421,6 +528,30 @@
       "move_speed_bonus = ${10:0}"
     ],
     "description": "Skill-tree layout/cost/bonus stats"
+  },
+  "Gear bonus stats": {
+    "prefix": "stat-gear",
+    "body": [
+      "gear_id = ${1:600}",
+      "equip_slot = \"${2|armor,jewelry1,jewelry2,helmet,boots,legs,accessory1,accessory2|}\"",
+      "bonus_armor = ${3:25}",
+      "bonus_armor_pct = ${4:0}",
+      "bonus_max_hp = ${5:0}",
+      "bonus_mana = ${6:0}",
+      "bonus_energy = ${7:0}",
+      "bonus_xp = ${8:0}",
+      "bonus_loot = ${9:0}",
+      "bonus_pierce = ${10:0}",
+      "bonus_crit_chance = ${11:0}",
+      "bonus_crit_dmg = ${12:0}",
+      "bonus_attack_speed = ${13:0}",
+      "bonus_move_speed = ${14:0}",
+      "bonus_dodge = ${15:0}",
+      "bonus_cooldown = ${16:0}",
+      "bonus_knockback = ${17:0}",
+      "bonus_pouch = ${18:0}"
+    ],
+    "description": "Gear piece/set bonus stat block"
   },
   "HUD stats": {
     "prefix": "stat-hud",

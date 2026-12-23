@@ -112,10 +112,11 @@ function ozlsRoot(document, model) {
     children.push(group('Problems', 'warning', problemNodes(model.problems, uri)));
   }
 
-  return node(`"${model.entity.name}" : ${model.entity.type}`, {
+  const parentText = model.entity.parent ? ` extends ${model.entity.parent}` : '';
+  return node(`"${model.entity.name}" : ${model.entity.type}${parentText}`, {
     description: vscode.workspace.asRelativePath(uri),
     icon: 'symbol-class',
-    tooltip: `${model.entity.name} (${model.entity.type})`,
+    tooltip: `${model.entity.name} (${model.entity.type}${parentText})`,
     collapsible: vscode.TreeItemCollapsibleState.Expanded,
     children,
     command: revealCommand(uri, model.entity.line)

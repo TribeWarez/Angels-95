@@ -1,6 +1,6 @@
 'use strict';
 
-const { PRIMITIVES, ENTITIES } = require('./data');
+const { PRIMITIVES, ENTITIES } = require('./ozone-data');
 
 const CSG_OPS = new Set(['add', 'sub', 'intersect', 'deresc']);
 const BRUSH_KINDS = new Set(Object.keys(PRIMITIVES));

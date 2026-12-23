@@ -1,12 +1,9 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Junction-links the two Angels95 VS Code extensions into the user's
+    Junction-links the unified Angels95 VS Code extension into the user's
     extensions directory. No npm or vsce needed; edits in the repo take effect
     after "Developer: Reload Window".
-
-.PARAMETER Only
-    Install just one extension.
 
 .PARAMETER Force
     Replace a real directory that already occupies the target name. Only use
@@ -14,9 +11,6 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('all', 'ozone', 'ozls')]
-    [string]$Only = 'all',
-
     [switch]$Force
 )
 
@@ -30,8 +24,7 @@ if (-not (Test-Path $extRoot)) {
 }
 
 $extensions = @(
-    @{ Key = 'ozone'; Source = (Join-Path $here 'angels95-ozone') },
-    @{ Key = 'ozls';  Source = (Join-Path $here 'angels95-ozls') }
+    @{ Key = 'angels95'; Source = (Join-Path $here 'angels95') }
 )
 
 function Get-ExtensionId {
@@ -47,8 +40,6 @@ function Test-ReparsePoint {
 }
 
 foreach ($ext in $extensions) {
-    if ($Only -ne 'all' -and $Only -ne $ext.Key) { continue }
-
     if (-not (Test-Path (Join-Path $ext.Source 'package.json'))) {
         throw "Extension source not found: $($ext.Source)"
     }

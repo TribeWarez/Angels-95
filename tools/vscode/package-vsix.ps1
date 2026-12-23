@@ -28,8 +28,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem | Out-Null
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $OutDir) { $OutDir = Join-Path $here 'dist' }
 $sources = @(
-    (Join-Path $here 'angels95-ozone'),
-    (Join-Path $here 'angels95-ozls')
+    (Join-Path $here 'angels95')
 )
 
 if (-not (Test-Path $OutDir)) {
@@ -78,7 +77,7 @@ function New-Vsix {
     <Identity Language="en-US" Id="$($pkg.name)" Version="$($pkg.version)" Publisher="$($pkg.publisher)" />
     <DisplayName>$display</DisplayName>
     <Description xml:space="preserve">$desc</Description>
-    <Tags>angels95,omegatech,ozone,ozls,ozmat,lightningscript,material,syntax</Tags>
+    <Tags>angels95,omegatech,ozone,ozls,ozmat,lightningscript,material,syntax,build,run</Tags>
     <Categories>Programming Languages</Categories>
     <GalleryFlags>Public</GalleryFlags>
     <Properties>
@@ -93,6 +92,8 @@ function New-Vsix {
   <Dependencies />
   <Assets>
     <Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true" />
+    <Asset Type="Microsoft.VisualStudio.Services.Content.Details" Path="extension/README.md" Addressable="true" />
+    <Asset Type="Microsoft.VisualStudio.Services.Icons.Default" Path="extension/media/icon.png" Addressable="true" />
   </Assets>
 </PackageManifest>
 "@
@@ -105,6 +106,8 @@ function New-Vsix {
   <Default Extension="js" ContentType="application/javascript" />
   <Default Extension="md" ContentType="text/markdown" />
   <Default Extension="txt" ContentType="text/plain" />
+  <Default Extension="png" ContentType="image/png" />
+  <Default Extension="svg" ContentType="image/svg+xml" />
   <Default Extension="vsixmanifest" ContentType="text/xml" />
 </Types>
 "@

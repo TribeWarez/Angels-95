@@ -1,8 +1,8 @@
 'use strict';
 
 const vscode = require('vscode');
-const { PRIMITIVES, ENTITIES, ZONE_TYPES, LIGHT_TYPES, KWARGS, FLAG_BITS } = require('./data');
-const P = require('./parser');
+const { PRIMITIVES, ENTITIES, ZONE_TYPES, LIGHT_TYPES, KWARGS, FLAG_BITS } = require('./ozone-data');
+const P = require('./ozone-parser');
 
 const LANGUAGE = 'ozone';
 
@@ -73,14 +73,18 @@ function spanRange(parsed, span) {
 function groupSymbol(name, kind, members) {
   const first = members[0].parsed;
   const last = members[members.length - 1].parsed;
-  return new vscode.DocumentSymbol(
+  const sym = new vscode.DocumentSymbol(
     name,
     `${members.length}`,
     kind,
     new vscode.Range(first.line, 0, last.line, last.raw.length),
-    lineRange(first),
-    members.map((m) => m.symbol)
+    lineRange(first)
   );
+  // DocumentSymbol's constructor takes 5 arguments — `children` is a property.
+  // Passing the array as a 6th constructor argument silently drops it in real
+  // VS Code, leaving every grouped category unexpandable.
+  sym.children = members.map((m) => m.symbol);
+  return sym;
 }
 
 function brushSymbol(parsed) {

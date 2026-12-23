@@ -16,6 +16,9 @@
       "include": "#entity-header-unknown"
     },
     {
+      "include": "#entity-extends"
+    },
+    {
       "include": "#stats-block"
     },
     {
@@ -34,6 +37,9 @@
       "include": "#numbers"
     },
     {
+      "include": "#booleans"
+    },
+    {
       "include": "#operators"
     },
     {
@@ -47,7 +53,7 @@
       "name": "comment.line.lightningscript"
     },
     "entity-header-valid": {
-      "match": "(\\bentity\\b)(\\s+)(\")([^\"]*)(\")(\\s*)(:)(\\s*)(weapon|armor|consumable|upgrade|pickup|projectile|skyzone|pawn|Mesh\\.Static|Mesh\\.Skeletal|ParticleEmitter|WindZone|skill|GameUI|light|gametype|spell|game|campaign|sector|mission|objective|trigger|event)\\b",
+      "match": "(\\bentity\\b)(\\s+)(\")([^\"]*)(\")(\\s*)(:)(\\s*)(weapon|armor|consumable|upgrade|pickup|projectile|skyzone|pawn|Mesh\\.Static|Mesh\\.Skeletal|ParticleEmitter|WindZone|skill|GameUI|light|gametype|spell|game|campaign|sector|mission|objective|trigger|event|item|gearset|gearrules|equipslot|hudelement|gearfit)\\b",
       "captures": {
         "1": {
           "name": "keyword.declaration.entity.ozls"
@@ -93,6 +99,24 @@
         }
       }
     },
+    "entity-extends": {
+      "comment": "Inheritance clause: entity \"Child\" : type extends \"Base\" {. The parent must be a quoted string.",
+      "match": "(\\bextends\\b)(?:\\s+(\")([^\"]*)(\"))?",
+      "captures": {
+        "1": {
+          "name": "keyword.declaration.extends.ozls"
+        },
+        "2": {
+          "name": "punctuation.definition.string.begin.ozls"
+        },
+        "3": {
+          "name": "entity.name.class.parent-def.ozls"
+        },
+        "4": {
+          "name": "punctuation.definition.string.end.ozls"
+        }
+      }
+    },
     "stats-block": {
       "begin": "\\b(stats)\\b(\\s*)(\\{)",
       "beginCaptures": {
@@ -124,6 +148,9 @@
         },
         {
           "include": "#numbers"
+        },
+        {
+          "include": "#booleans"
         },
         {
           "include": "#operators"
@@ -451,7 +478,7 @@
     },
     "top-keys": {
       "comment": "Only these keys exist at entity-body level. Anything else warns and is dropped — put it inside stats { }.",
-      "match": "\\b(mesh|texture|icon|skybox|music|mesh_type|anim_idle|anim_patrol|anim_chase|anim_return|anim_death|anim_speed|movement_speed|fog_color|ambient_light|fog_density|mesh_override|texture_override)\\b",
+      "match": "\\b(title|description|abstract|mesh|texture|icon|skybox|music|mesh_type|anim_idle|anim_patrol|anim_chase|anim_return|anim_death|anim_speed|movement_speed|fog_color|ambient_light|fog_density|mesh_override|texture_override)\\b",
       "captures": {
         "1": {
           "name": "entity.other.attribute-name.top-level.ozls"
@@ -494,6 +521,10 @@
     "numbers": {
       "match": "(?<![\\w.$])-?\\d+(?:\\.\\d+)?",
       "name": "constant.numeric.ozls"
+    },
+    "booleans": {
+      "match": "\\b(?:true|false)\\b",
+      "name": "constant.language.boolean.ozls"
     },
     "operators": {
       "match": "(==|!=|>=|<=|&&|\\|\\||[+\\-*/]=?|=|>|<)",

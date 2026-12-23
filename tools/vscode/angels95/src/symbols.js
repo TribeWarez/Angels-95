@@ -83,7 +83,7 @@ function buildOzlsSymbols(model, document) {
       model.problems[model.problems.length - 1].line));
   }
 
-  const detail = `${ent.type}${ent.validType ? '' : ' (unknown type)'}`;
+  const detail = `${ent.type}${ent.parent ? ` extends "${ent.parent}"` : ''}${ent.validType ? '' : ' (unknown type)'}`;
   const root = symbol(`"${ent.name}"`, detail, vscode.SymbolKind.Class, ent.line, children, lastLine);
   return [root];
 }
