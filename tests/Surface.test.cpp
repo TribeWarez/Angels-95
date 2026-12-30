@@ -2200,17 +2200,49 @@ static void test_blended_faces_have_their_own_pass() {
     check(src.find("return a.dist2 > b.dist2;") != std::string::npos,
           "blended faces are sorted back-to-front (nearer panes blend last)");
 
-    size_t calls = 0, p = 0;
-    while ((p = src.find("DrawBlendedFaces(camera, visible)", p)) != std::string::npos) {
-        ++calls;
-        ++p;
+    // Blended faces write no depth, so they have to come after the PROPS too, not
+    // only after the opaque brushes: a tree behind a portal veil used to be painted
+    // over it. Neither world pass may draw them itself any more.
+    check(src.find("DrawBlendedFaces(camera, visible)") == std::string::npos,
+          "neither world pass draws blended faces before the props");
+    const std::string core = ReadFile("Source/Core.hpp");
+    const std::string ed   = ReadFile("AngelEd/Source/Main.cpp");
+    auto ordered = [](const std::string& s, size_t from) {
+        const size_t props = s.find(".DrawEntities(", from);
+        const size_t blend = s.find(".DrawBlendedGeometry(", from);
+        const size_t late  = s.find(".DrawTransparentEntities(", from);
+        return props != std::string::npos && blend != std::string::npos &&
+               late != std::string::npos && props < blend && blend < late;
+    };
+    if (!core.empty())
+        check(ordered(core, 0), "client: props, then blended faces, then particles");
+    if (!ed.empty()) {
+        check(ordered(ed, 0), "editor main view: props, then blended faces, then particles");
+        const size_t second = ed.find(".DrawEntities(", ed.find(".DrawEntities(") + 1);
+        check(second != std::string::npos && ordered(ed, second),
+              "editor split panes: props, then blended faces, then particles");
     }
-    check(calls >= 2,
-          "both DrawWorldGeometry (client) and Draw (editor) run the transparent pass");
+}
+
+// The scene target's alpha is a blending leftover, not coverage, so neither blit
+// of it may blend; and a cut-out texel that survives the discard is solid.
+static void test_cutouts_and_scene_blit_are_opaque() {
+    const std::string mainSrc = ReadFile("Source/Main.cpp");
+    const std::string lit = ReadFile("GameData/Shaders/Lights/LitFog.fs");
+    if (mainSrc.empty() || lit.empty()) {
+        printf("  SKIP  opaque scene blit (sources not found)\n");
+        return;
+    }
+    size_t guards = 0, p = 0;
+    while ((p = mainSrc.find("oz::ScopedOpaqueBlit", p)) != std::string::npos) { ++guards; ++p; }
+    check(guards == 2, "the live frame and the paused frame are both blitted opaque");
+    check(lit.find("uAlphaCutoff > 0.0 ? 1.0 : baseColor.a") != std::string::npos,
+          "LitFog.fs writes full alpha for a cut-out texel");
 }
 
 int main() {
     printf("Surface tests:\n");
+    test_cutouts_and_scene_blit_are_opaque();
     test_legacy_bits_stable();
     test_legacy_flag_derivation();
     test_shader_bit_parity();

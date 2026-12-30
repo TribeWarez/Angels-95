@@ -2,7 +2,9 @@ entity "ManaVial" : pickup extends "InventoryItem" {
     title = "Mana Vial"
     description = "Restores 25 Mana"
     icon = "GameData/Global/Items/ManaVial.png"
+    mesh = "GameData/Global/Items/Models/ManaVial.glb"
     stats {
+        mesh_scale = 0.8
         sound = "mana"
         item_category = mana_vial
         max_stack = 10

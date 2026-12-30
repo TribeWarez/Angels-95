@@ -2,6 +2,7 @@ entity "ChoirLichen" : item extends "InventoryItem" {
     title = "Choir Lichen"
     description = "Pale mottled lichen from the shaded ruins of Choir Hall."
     icon = "GameData/Global/Items/Herbs/ChoirLichen.png"
+    mesh = "GameData/Global/Items/Models/ChoirLichen.glb"
     stats {
         item_id = 832
         item_category = material

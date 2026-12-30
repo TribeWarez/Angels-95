@@ -30,8 +30,9 @@ def init(m, sp, a98):
         "t98glow": ("spz98_techglow_128.png", (1, 1, 1, 1), "OPAQUE", False),
         "t98door": ("spz98_blastdoor_256.png", (1, 1, 1, 1), "OPAQUE", False),
         "k98moss": ("spz98_rockmoss_256.png", (1, 1, 1, 1), "OPAQUE", False),
+        "n98rune": ("spz98_rune_256.png", (1, 1, 1, 1), "MASK", False),
     })
-    if hasattr(M, "GLOW"): M.GLOW.update({"t98glow": 0.8})                  # rune strips and tech panels light up
+    if hasattr(M, "GLOW"): M.GLOW.update({"t98glow": 0.8, "n98rune": 1.1})  # runes and tech panels light up
 
 # =================================================================================================================
 # TEXTURES
@@ -162,11 +163,28 @@ def tex_blastdoor98(n=256, seed=1114):
     rust = M.smoothstep(0.6, 0.8, M.fbm_at(X, Y, 10, 10, 3, seed + 1))[..., None]
     return _u8(a * (1 - rust * 0.6) + np.array([110, 60, 32]) / 255.0 * rust * 0.6)
 
-TEXTURES = {"spz98_ashlar_256.png": tex_ashlar98, "spz98_iron_256.png": tex_iron98, "spz98_slate_128.png": tex_slate98,
+def tex_rune98(n=256):
+    """2 x 2 atlas of carved, glowing runes on a transparent ground (cut-out: the stone shows round each stroke)."""
+    S = 4; rim = (24, 104, 102)
+    runes = ((((64, 14), (64, 114)), ((64, 30), (98, 54), (64, 76)), ((30, 98), (64, 76))),
+             (((38, 14), (38, 114)), ((90, 14), (90, 114)), ((38, 40), (90, 84)), ((90, 40), (38, 84))),
+             (((64, 14), (100, 56), (64, 98), (28, 56), (64, 14)), ((64, 98), (64, 114)), ((50, 56), (78, 56))),
+             (((64, 14), (64, 114)), ((64, 14), (32, 44)), ((64, 14), (96, 44)), ((64, 62), (36, 88)), ((64, 62), (92, 88))))
+    img = Image.new("RGBA", (n * S, n * S), rim + (0,)); d = ImageDraw.Draw(img)
+    for w, col in ((17, rim), (10, (70, 214, 200)), (4, (205, 255, 246))):
+        for k, strokes in enumerate(runes):
+            ox, oy = (k % 2) * 128, (k // 2) * 128
+            for s in strokes:
+                pts = [((x + ox) * S, (y + oy) * S) for x, y in s]
+                d.line(pts, fill=col + (255,), width=w * S)
+                for x, y in pts: d.ellipse([x - w * S / 2, y - w * S / 2, x + w * S / 2, y + w * S / 2], fill=col + (255,))
+    return np.array(img.resize((n, n), Image.LANCZOS))
+
+TEXTURES = {"spz98_rune_256.png": tex_rune98, "spz98_ashlar_256.png": tex_ashlar98, "spz98_iron_256.png": tex_iron98, "spz98_slate_128.png": tex_slate98,
             "spz98_lancet_128.png": tex_lancet98, "spz98_concrete_256.png": tex_concrete98,
             "spz98_metal_128.png": tex_metal98, "spz98_techglow_128.png": tex_techglow98,
             "spz98_blastdoor_256.png": tex_blastdoor98}
-GAMMA = {"spz98_lancet_128.png": 1.0, "spz98_techglow_128.png": 1.0}      # glowing: keep them bright
+GAMMA = {"spz98_rune_256.png": 1.0, "spz98_lancet_128.png": 1.0, "spz98_techglow_128.png": 1.0}      # glowing: keep them bright
 
 def make_textures():
     for fn, f in TEXTURES.items():
@@ -436,6 +454,19 @@ def build_stone_arch98(name, seed, span=8.0, h=6.5, w=1.2, depth=1.4, broken=Fal
     A.project_uv(mb, ["k98stone", "k98moss"], 0.22)
     return mb
 
+def rune_plate(mb, x0, y0, z0, x1, y1, z1, k):
+    """One glyph of the rune atlas (cell k) on the +-y faces of a thin plate; its rims sample the transparent corner."""
+    cube(mb, "n98rune", x0, y0, z0, x1, y1, z1)
+    P, N, U = mb.sub["n98rune"]
+    cu, cv = (k % 2) * 0.5, (k // 2) * 0.5
+    for t in range(len(P) - 36, len(P), 3):
+        n = np.cross(P[t + 1] - P[t], P[t + 2] - P[t])
+        for j in range(t, t + 3):
+            if abs(n[1]) > max(abs(n[0]), abs(n[2])):
+                s = (P[j][0] - x0) / (x1 - x0)
+                U[j] = (cu + 0.5 * (s if n[1] < 0 else 1.0 - s), cv + 0.5 * (z1 - P[j][2]) / (z1 - z0))
+            else: U[j] = (0.002, 0.002)
+
 def build_trilithon_portal98(name, seed, width=7.0, h=9.0):
     """The Pandora portal gate: two leaning standing stones with glowing rune strips and a heavy lintel; the swirl
     surface itself is a translucent brush placed in the opening.  Opening: local x across, faces local +-y."""
@@ -446,12 +477,12 @@ def build_trilithon_portal98(name, seed, width=7.0, h=9.0):
         for k in range(4):                                             # rune strips on both faces
             z = 1.5 + k * 1.8
             for fy in (-1.06, 1.0):
-                cube(mb, "t98glow", sx0 + 0.35, fy, z, sx1 - 0.35, fy + 0.06, z + 0.9)
+                rune_plate(mb, sx0 + 0.35, fy, z, sx1 - 0.35, fy + 0.06, z + 0.9, k)
         cube(mb, "k98moss", sx0 - 0.05, -1.05, h - 0.1, sx1 + 0.05, 1.05, h + 0.12)
     cube(mb, "k98stone", -width / 2 - 2.2, -1.2, h, width / 2 + 2.2, 1.2, h + 1.8)
     cube(mb, "k98moss", -width / 2 - 2.25, -1.25, h + 1.78, width / 2 + 2.25, 1.25, h + 1.95)
     for k in range(5):                                                 # fallen rubble at the foot
         x = rng.uniform(-width, width); y = rng.choice([-1, 1]) * rng.uniform(1.5, 3.5)
         mossy_block(mb, x - 0.6, y - 0.5, -0.4, x + 0.6, y + 0.5, rng.uniform(0.3, 0.9), rng, yaw=rng.uniform(0, 90), pivot=(x, y))
-    A.project_uv(mb, ["k98stone", "k98moss", "t98glow"], 0.22)
+    A.project_uv(mb, ["k98stone", "k98moss"], 0.22)
     return mb

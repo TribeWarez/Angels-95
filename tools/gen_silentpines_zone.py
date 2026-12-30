@@ -660,7 +660,7 @@ def grove_gate():
     for y in (-210.0, -232.0, -252.0):
         px = path_x(road, y); z = ground(px, y)
         L["env"].append("ParticleEmitter fly %.1f %.1f %.1f 6 6 0.25 30 0.22 0.1 150 255 210 210 255 170 -0.01 8 0 0 1 0" % (px, y, z + 2.5))
-        L["env"].append("ParticleEmitter mist %.1f %.1f %.1f 8 5.0 0.7 22 0.6 3.0 170 240 220 120 214 200 -0.05 5 0 0 1 0" % (px, y, z + 0.2))
+        L["env"].append("ParticleEmitter mist %.1f %.1f %.1f 3 5.0 0.7 22 0.6 3.0 116 172 152 84 150 134 -0.05 5 0 0 1 0" % (px, y, z + 0.2))
         L["env"].append("ParticleEmitter mist %.1f %.1f %.1f 3 7.0 0.4 40 1.4 3.6 24 66 60 8 28 28 0.0 6 0 0 1 0 glow=1" % (px, y, z + 1.2))
     for y, c in ((-220.0, (110, 255, 200)), (-246.0, (90, 230, 255))):
         px = path_x(road, y); light(px, y, ground(px, y) + 3.0, c, 0.75, 18, corona=True)
@@ -885,10 +885,10 @@ def pandora_grove():
         meshes["spz_island_%d" % i] = A98.build_island98("spz_island_%d" % i, sd, r)
     M.MESHES.update(meshes)
     # distance LOD: trees become painted crossed cards, small plants drop out
-    for k, (w, h) in {"spz_ancient_a": (36, 37), "spz_ancient_b": (36, 37), "spz_gtree_a": (15, 16), "spz_gtree_b": (16, 17)}.items():
+    for k, (w, h) in {"spz_ancient_a": (46, 46.3), "spz_ancient_b": (46, 46.3), "spz_gtree_a": (19.2, 20), "spz_gtree_b": (20.5, 21.3)}.items():
         M.LOD_MESHES[k] = A98.build_impostor98(k + "_lod", "i98gtree", w, h)
     for k, sc in (("spz_oak_a", 1.0), ("spz_oak_b", 1.25), ("spz_oak_c", 0.8)):
-        M.LOD_MESHES[k] = A98.build_impostor98(k + "_lod", "i98oak", 8.5 * sc, 11.5 * sc)
+        M.LOD_MESHES[k] = A98.build_impostor98(k + "_lod", "i98oak", 12.1 * sc, 13.0 * sc)
     M.LOD_DIST["spz_b_gtree"] = 70.0
     M.BATCH = (
         ("spz_b_gtree", tuple(k for k in meshes if k.startswith(("spz_ancient", "spz_gtree", "spz_oak", "spz_island"))), 120.0, 0.0),
@@ -945,15 +945,13 @@ def pandora_grove():
             if float(np.min(np.hypot(path[:, 0] - x, path[:, 1] - y))) < 2.6: continue
             if any(math.hypot(x - ux, y - uy) < ur * 0.6 for ux, uy, ur in used): continue
             gplace(mesh, x, y, rng.uniform(0, 360), rng.uniform(*sc)); k += 1
-    # painted shadow pools under the trees: the canopy's shade, baked the 1998 way
-    pools = [(x, y, rr * 1.7) for x, y, rr in used]
-    M.write_glb("spz_grove_shade", A98.build_shade_pools("spz_grove_shade", pools, ground, (gx, gy, 0.0)))
-    L["mesh"].append("Mesh.Static %s %.2f %.2f %.2f 0.0 scale=1.00 maxdist=260" % (M.mpath("spz_grove_shade"), gx, gy, 0.0))
+    # No painted shadow pools under the trees: the baked lightmap shades the ground.  The old cut-out leaf discs
+    # (spz_grove_shade) doubled that shade, read as flat bushes and flickered against the terrain 7 cm below them.
     M.batch_plants()
     L["mesh"].extend(M.WORLD_LINES["mesh"]); M.WORLD_LINES["mesh"].clear()
     # mist pooled in the bowl, fireflies
     for dx, dy in ((-20, 20), (18, 10), (-6, -22), (24, -18), (-30, -8), (2, 34), (-36, 22), (30, 30)):
-        L["env"].append("ParticleEmitter mist %.1f %.1f %.1f 10 6.0 0.7 26 0.6 3.0 176 244 228 120 214 204 -0.05 6 0 0 1 0" % (gx + dx, gy + dy, z + 0.2))
+        L["env"].append("ParticleEmitter mist %.1f %.1f %.1f 4 6.0 0.7 26 0.6 3.0 120 176 158 84 150 136 -0.05 6 0 0 1 0" % (gx + dx, gy + dy, z + 0.2))
         L["env"].append("ParticleEmitter mist %.1f %.1f %.1f 4 7.0 0.4 40 1.6 4.0 26 70 62 8 30 30 0.0 8 0 0 1 0 glow=1" % (gx + dx, gy + dy, z + 1.2))
     for dx, dy, hz in ((-10, 30, 3.0), (12, 2, 2.5), (-24, -16, 3.5), (20, 28, 4.0)):
         L["env"].append("ParticleEmitter fly %.1f %.1f %.1f 4 7 0.25 40 0.22 0.1 170 255 230 255 246 180 -0.01 9 0 0 1 0" % (gx + dx, gy + dy, z + hz))

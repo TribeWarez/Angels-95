@@ -2,7 +2,9 @@ entity "HealthVial" : pickup extends "InventoryItem" {
     title = "Health Vial"
     description = "Restores 25 HP"
     icon = "GameData/Global/Items/HealthVial.png"
+    mesh = "GameData/Global/Items/Models/HealthVial.glb"
     stats {
+        mesh_scale = 0.8
         sound = "health"
         item_category = health_vial
         max_stack = 10

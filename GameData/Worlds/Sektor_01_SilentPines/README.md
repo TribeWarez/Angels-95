@@ -145,7 +145,6 @@ The zone is aiming for a 1998 PC shooter look (Unreal / Half-Life): painted text
   - `tests/Surface.test.cpp` is updated and checks the corner distance. It passes 377/377.
 - **Models:**
   - '98 pines, broadleaf trees, the grove's ancient trees (vines, crowns of crossed cards round an opaque core), floating islands with roots, ground plants as cards, glowing toadstools.
-  - Painted shadow pools under the grove trees.
   - Cliffs re-skinned with smooth normals and box-projected rock.
   - A light cliff variant (`spz_cliffl_*`) for stacked tiers and far walls.
 - **Choir Hall:** now one textured model built from its brushes. `S98.brushes_to_model` turns them into collision-only proxies (`flags=16`).
@@ -207,7 +206,7 @@ The zone is aiming for a 1998 PC shooter look (Unreal / Half-Life): painted text
   - Seven god-ray sheets: translucent, unlit, and not solid (`SURF_NO_BSP_CUTS`).
   - Spores, mist and two soft lights.
 - **Pandora portal** (`PORTAL`, at the far end of the glade):
-  - A mossy trilithon with glowing rune strips and a swirling, non-solid portal surface.
+  - A mossy trilithon with glowing cut-out runes (`spz98_rune_256`, one glyph per plate) and a flowing, non-solid portal surface.
   - `trigger Trigger_PandoraPortal` marks the spot. Add `portal PandorianForest ...` once that world exists.
 - **Gorge:**
   - The outer masonry walls are now ruined-tech models (`gorge_walls()`): concrete panels with broken tops, buttresses with light strips, a rail, cables and rubble. The hand-written wall brushes are flagged collision-only, and `--remove` restores them.

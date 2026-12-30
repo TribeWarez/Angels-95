@@ -2,6 +2,7 @@ entity "SunTouchedGlory" : item extends "InventoryItem" {
     title = "Sun-Touched Glory"
     description = "Golden-amber blossom of open slopes."
     icon = "GameData/Global/Items/Herbs/SunTouchedGlory.png"
+    mesh = "GameData/Global/Items/Models/SunTouchedGlory.glb"
     stats {
         item_id = 822
         item_category = material

@@ -661,6 +661,8 @@ public:
     // Draw entities (billboards for player starts, pickups, zones, emitters).
     // windShader is the Wind.vs variant used for wind-affected foliage meshes.
     void DrawEntities(Camera3D& camera, Shader litShader = {0}, Shader windShader = {0});
+    // Portal sigils and particles. Call after OzoneLoader::DrawBlendedGeometry.
+    void DrawTransparentEntities(Camera3D& camera, Shader litShader = {0});
     void ClearWeaponPickupCache();
 
     // Placed static/skeletal map-object meshes (GameEngine.Mesh.*)

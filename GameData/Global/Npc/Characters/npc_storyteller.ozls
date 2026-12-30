@@ -8,8 +8,8 @@ entity "npc_storyteller" : character extends "NpcBase" {
         yaw = 180
         dialogue = d_storyteller_root
         greeting = "Warm yourself."
-        model = GameData/Global/Models/Npc/herbalist_sage.glb
-        height = 2.8
+        model = GameData/Global/Models/Npc/ysolt.glb
+        height = 2.70
         tint = (230, 190, 230)
     }
 }

@@ -8,6 +8,9 @@ entity "npc_flightmaster" : character extends "NpcBase" {
         yaw = 90
         dialogue = d_flight_root
         greeting = "Where to?"
+        model = GameData/Global/Models/Npc/corvin.glb
+        height = 3.34
+        head_height = 3.01
         routes = "route_dock,route_watchtower,route_shadowfen,route_valendor"
         patrol1 = (-84.0, -8.0, 18.0)
         patrol2 = (-84.0, -2.0, 18.0)

@@ -329,7 +329,12 @@ void main()
     // Two-sided brush draws (alpha-blended cards, a masked brush) do not cull,
     // so a back face must use the flipped normal or it is lit as if it faced
     // away from every light. Matches LitFog.fs.
-    if (!gl_FrontFacing) N = -N;
+    // Only a normal that belongs to the FACE is flipped. Foliage cards often carry
+    // a bent normal instead (straight up, or away from the crown centre); that one
+    // is the same from both sides, and flipping it lit half of every crossed-card
+    // tree from below - a dark split down the middle of each distant tree.
+    vec3 faceN = cross(dFdx(fragWorldPos), dFdy(fragWorldPos));
+    if (!gl_FrontFacing && abs(dot(N, faceN)) > 0.8 * length(faceN)) N = -N;
     vec3 normal = applyNormalMap(N, uv);
     SampleLightmap(fragPosition);
     if (HasFlag(SF_NO_SMOOTH)) normal = normal;   // reserved: flat shading hook

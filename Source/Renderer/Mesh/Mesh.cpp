@@ -90,7 +90,7 @@ namespace {
 // alpha-MASK cut-out (and its cutoff) and whether it is double-sided. Read from
 // the JSON chunk of a .glb (or a .gltf text file) with a small string-aware
 // scanner, so leaf and vine cards author as one-plane quads like the FBX path.
-struct GltfMatFlags { float cutoff = 0.0f; bool doubleSided = false; std::string tex; float glow = 0.0f; };
+struct GltfMatFlags { float cutoff = 0.0f; bool doubleSided = false; bool blend = false; std::string tex; float glow = 0.0f; };
 struct GltfFileFlags {
     std::vector<GltfMatFlags> mats;
     // `"oz_filter":"trilinear"` in the file's extras: the asset was painted for
@@ -140,6 +140,7 @@ GltfFileFlags ReadGltfFlags(const std::string& path) {
                         if (c2 != std::string::npos) f.cutoff = (float)atof(o.c_str() + c2 + 1);
                     }
                 }
+                f.blend = o.find("\"BLEND\"") != std::string::npos;
                 // shared texture: "extras":{"oz_tex":"oztex/name.png"} (world-relative)
                 const size_t tk = o.find("\"oz_tex\"");
                 if (tk != std::string::npos) {
@@ -165,6 +166,27 @@ GltfFileFlags ReadGltfFlags(const std::string& path) {
         }
     }
     return res;
+}
+
+// Exporters mark foliage cards alphaMode BLEND even when the texture is a plain
+// stencil. Props are drawn unsorted with depth writes on, so a blended card hides
+// whatever is behind its EMPTY texels and overlapping leaves fight. Such a texture
+// is a cut-out: some texels empty, and hardly any in between. Real glass and smoke
+// (a smooth alpha, or a translucent base colour) keep blending.
+bool IsStencilTexture(const Texture2D& tex) {
+    if (tex.id <= 1) return false;               // none, or raylib's default white texel
+    Image img = LoadImageFromTexture(tex);
+    if (!img.data) return false;
+    Color* px = LoadImageColors(img);
+    const int n = img.width * img.height;
+    int empty = 0, between = 0;
+    for (int i = 0; px && i < n; i++) {
+        if (px[i].a < 32) empty++;
+        else if (px[i].a < 224) between++;
+    }
+    if (px) UnloadImageColors(px);
+    UnloadImage(img);
+    return empty * 100 > n && between * 10 < n;  // > 1 % empty, < 10 % soft
 }
 } // namespace
 
@@ -236,7 +258,7 @@ bool Mesh::Load(const std::string& meshPath, const std::string& texPath,
     }
 
     const bool isGltf = (ext == ".glb" || ext == ".gltf");
-    const GltfFileFlags gltfFlags = isGltf ? ReadGltfFlags(m_diskPath) : GltfFileFlags{};
+    GltfFileFlags gltfFlags = isGltf ? ReadGltfFlags(m_diskPath) : GltfFileFlags{};
     // Shared textures: the GLB names a world-relative file per material instead of
     // embedding it. Resolved against the world (baseDir), then next to the model's
     // folder (…/Models/x.glb -> …/oztex/…) for tools that load a GLB on its own.
@@ -286,7 +308,20 @@ bool Mesh::Load(const std::string& meshPath, const std::string& texPath,
     // the per-slot draw path, so every existing opaque GLB draws as before; a
     // `tex=` override keeps the single-material path it was authored for.
     if (texResolved.empty() && isGltf) {
-        const std::vector<GltfMatFlags>& flags = gltfFlags.mats;
+        std::vector<GltfMatFlags>& flags = gltfFlags.mats;
+        for (int i = 1; i < m_model.materialCount && i - 1 < (int)flags.size(); i++) {
+            GltfMatFlags& mf = flags[(size_t)(i - 1)];
+            if (!mf.blend || mf.cutoff > 0.0f) continue;
+            MaterialMap& map = m_model.materials[i].maps[MATERIAL_MAP_DIFFUSE];
+            if (map.color.a < 250 || !IsStencilTexture(map.texture)) continue;
+            mf.cutoff = 0.5f;
+            // Mipmaps stop a dense leaf atlas from sparkling at a distance.
+            if (map.texture.mipmaps <= 1 && !IsSharedTexture(map.texture.id)) {
+                GenTextureMipmaps(&map.texture);
+                m_baseDiffuse[(size_t)i] = map.texture;
+                SetTextureFilter(map.texture, gltfFlags.smooth ? TEXTURE_FILTER_TRILINEAR : TEXTURE_FILTER_POINT);
+            }
+        }
         bool any = false;
         for (const auto& f : flags) any = any || f.cutoff > 0.0f || f.doubleSided || f.glow > 0.0f;
         if (any) {

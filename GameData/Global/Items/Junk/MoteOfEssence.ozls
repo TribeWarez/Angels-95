@@ -2,7 +2,9 @@ entity "MoteOfEssence" : item extends "InventoryItem" {
     title = "Mote of Essence"
     description = "Swirling essence left by spirits and old nodes."
     icon = "GameData/Global/Items/Junk/MoteOfEssence.png"
+    mesh = "GameData/Global/Items/Models/MoteOfEssence.glb"
     stats {
+        mesh_spin = 40
         item_id = 804
         item_category = material
         max_stack = 20

@@ -2,7 +2,9 @@ entity "Coin" : pickup extends "InventoryItem" {
     title = "Coin"
     description = "Currency"
     icon = "GameData/Global/Items/Coin.png"
+    mesh = "GameData/Global/Items/Models/Coin.glb"
     stats {
+        mesh_scale = 0.8
         sound = "coin"
         item_category = coin
         max_stack = 99

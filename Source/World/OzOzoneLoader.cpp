@@ -2155,8 +2155,12 @@ void OzoneLoader::Draw(Camera3D& camera, bool cullBackfaces) {
             }
         }
     }
-    // Transparent faces last, so the editor shows the same water the game does.
-    DrawBlendedFaces(camera, visible);
+    // Transparent faces are NOT drawn here: the caller runs DrawBlendedGeometry
+    // after its props and pawns, exactly like the client.
+}
+
+void OzoneLoader::DrawBlendedGeometry(Camera3D& camera) {
+    DrawBlendedFaces(camera, m_visibleScratch);
 }
 
 // ---------------------------------------------------------------------------
@@ -2273,9 +2277,9 @@ void OzoneLoader::DrawWorldGeometry(Camera3D& camera) {
             }
         }
     }
-    // Glass and water LAST, so opaque geometry (drawn with depth writes) cannot
-    // erase them. They write no depth themselves - see DrawBlendedFaces.
-    DrawBlendedFaces(camera, visible);
+    // Glass, water and portal veils are NOT drawn here. They write no depth, so a
+    // static mesh drawn later would paint over a veil standing in front of it. The
+    // caller runs DrawBlendedGeometry once every opaque thing is in the depth buffer.
 }
 
 // ---------------------------------------------------------------------------
@@ -3475,6 +3479,7 @@ void OzoneLoader::Unload() {
             UnloadModel(r.model);
     }
     m_renderables.clear();
+    m_visibleScratch.clear();   // indices into m_renderables, read again by DrawBlendedGeometry
     m_collisionVolumes.clear();
     m_entities.Clear();
     m_zoneCounters.clear();

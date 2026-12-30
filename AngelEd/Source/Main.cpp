@@ -1453,18 +1453,6 @@ int main(int argc, char **argv){
             }
         }
 
-        // Additive glow halo, after the opaque world so it lands on top of the
-        // composited frame - the same place the client draws it (Core.hpp, right
-        // after DrawWorldGeometry). Without this call the editor showed the
-        // emissive term from Surface.fs but never the halo, and since the halo is
-        // the ONLY thing the glow COLOUR affects, surfGlow was not authorable:
-        // you could set the colour and see no difference at all.
-        // No-op unless a surface actually carries SURF_GLOW.
-        if (oz::diag::PerfOn("glow")) {
-            OZ_PROFILE_SCOPE("ed.glowPass");
-            OzoneLoader::Instance().DrawGlowGeometry(OTEditor.MainCamera);
-        }
-
         // Pawn system (use lit shader for billboards when in lit/unlit mode)
         {
             OZ_PROFILE_SCOPE("ed.entities");
@@ -1473,6 +1461,19 @@ int main(int argc, char **argv){
             else if (OTEditor.ViewMode == LightingMode::UNLIT) bbShader = OTEditor.UnlitShader;
             PawnSystem::Instance().DrawAll(OTEditor.MainCamera, bbShader);
             PawnSystem::Instance().DrawEntities(OTEditor.MainCamera, bbShader);
+
+            // Transparent half, in the client's order (Core.hpp): blended faces
+            // write no depth, so they wait for the props.
+            OzoneLoader::Instance().DrawBlendedGeometry(OTEditor.MainCamera);
+            // Additive glow halo. Without this call the editor showed the
+            // emissive term from Surface.fs but never the halo, and since the halo
+            // is the ONLY thing the glow COLOUR affects, surfGlow was not
+            // authorable. No-op unless a surface actually carries SURF_GLOW.
+            if (oz::diag::PerfOn("glow")) {
+                OZ_PROFILE_SCOPE("ed.glowPass");
+                OzoneLoader::Instance().DrawGlowGeometry(OTEditor.MainCamera);
+            }
+            PawnSystem::Instance().DrawTransparentEntities(OTEditor.MainCamera, bbShader);
         }
 
         // Vertex-edit overlay (Phase C): highlight selected vertices.
@@ -2252,13 +2253,16 @@ AngelTechEditor.DrawModel = false;
             OzoneLoader::Instance().SetCullAspect(r.h > 0.0f ? r.w / r.h : 0.0f);
             OzoneLoader::Instance().Draw(cam,
                                          OTEditor.ViewMode != LightingMode::WIREFRAME);
+            Shader bbShader = {0};
+            if (OTEditor.ViewMode == LightingMode::LIT) bbShader = OTEditor.LitFogShader;
+            else if (OTEditor.ViewMode == LightingMode::UNLIT) bbShader = OTEditor.UnlitShader;
             if (!g_editorPanels.perfPaneFast) {
-                Shader bbShader = {0};
-                if (OTEditor.ViewMode == LightingMode::LIT) bbShader = OTEditor.LitFogShader;
-                else if (OTEditor.ViewMode == LightingMode::UNLIT) bbShader = OTEditor.UnlitShader;
                 PawnSystem::Instance().DrawAll(cam, bbShader);
                 PawnSystem::Instance().DrawEntities(cam, bbShader);
             }
+            OzoneLoader::Instance().DrawBlendedGeometry(cam);
+            if (!g_editorPanels.perfPaneFast)
+                PawnSystem::Instance().DrawTransparentEntities(cam, bbShader);
             EndMode3D();
             if (fb) EndTextureMode(); else EndScissorMode();
         }

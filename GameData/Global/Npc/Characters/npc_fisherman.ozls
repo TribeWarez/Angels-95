@@ -8,8 +8,9 @@ entity "npc_fisherman" : character extends "NpcBase" {
         yaw = 270
         dialogue = d_fisherman_root
         greeting = "Shh."
-        model = GameData/Global/Models/Npc/merchant.glb
-        height = 2.85
+        model = GameData/Global/Models/Npc/dunn.glb
+        height = 3.87
+        head_height = 2.99
         routes = route_oakhaven
         tint = (200, 215, 200)
     }

@@ -151,8 +151,14 @@ static inline void LoadClientSettings() {
     g_debugEnabled = Debug;   // mirror into the cross-TU flag (see DebugFlags.hpp)
 }
 
+// False until main() has loaded the file, and for good in automated runs (--shot,
+// menu shots, --bench): those force their own window size, vsync, fog, ... and
+// used to write them over the player's settings on exit.
+static bool g_clientSettingsWritable = false;
+
 // Write all settings back to System/Angels95.ini.
 static inline void SaveClientSettings() {
+    if (!g_clientSettingsWritable) return;
     IniConfig cfg;
     // Load FIRST: this file also carries sections the client only READS
     // ([MasterServers], and whatever a later feature adds). Starting from an

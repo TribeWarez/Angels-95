@@ -2,7 +2,9 @@ entity "Key" : pickup extends "InventoryItem" {
     title = "Key"
     description = "Opens locked doors and chests"
     icon = "GameData/Global/Items/Key.png"
+    mesh = "GameData/Global/Items/Models/Key.glb"
     stats {
+        mesh_scale = 0.8
         sound = "key"
         item_category = key
         max_stack = 20

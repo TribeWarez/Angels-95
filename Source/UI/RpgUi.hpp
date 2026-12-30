@@ -107,7 +107,7 @@ inline void DrawOverheads(const Camera3D& cam) {
     const Vector3 fwd = Vector3Normalize(Vector3Subtract(cam.target, cam.position));
     const float s = S();
     for (auto& n : g.npcs.all) {
-        const Vector3 head = {n->pos.x, n->pos.y + n->def.height + 0.55f, n->pos.z};
+        const Vector3 head = {n->pos.x, n->pos.y + n->def.headHeight + 0.55f, n->pos.z};
         const Vector3 to = Vector3Subtract(head, cam.position);
         const float dist = Vector3Length(to);
         if (dist > 90.0f || Vector3DotProduct(to, fwd) <= 0.0f) continue;

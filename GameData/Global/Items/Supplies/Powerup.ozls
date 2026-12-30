@@ -2,7 +2,9 @@ entity "Powerup" : pickup extends "InventoryItem" {
     title = "Powerup"
     description = "Mysterious power"
     icon = "GameData/Global/Items/Powerup.png"
+    mesh = "GameData/Global/Items/Models/Powerup.glb"
     stats {
+        mesh_scale = 0.8
         sound = "powerup"
         item_category = powerup
         max_stack = 5

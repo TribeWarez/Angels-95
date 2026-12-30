@@ -161,7 +161,15 @@ public:
             if (n->CanTalk(feet) && (!best || n->Flat(feet) < best->Flat(feet))) best = n.get();
         return best;
     }
-    void Draw(Shader lit) { for (auto& n : all) n->Draw(lit); }
+    // The figures are 20-30k triangles each: skip the ones behind the camera or far away.
+    void Draw(const Camera3D& cam, Shader lit) {
+        const Vector3 fwd = Vector3Normalize(Vector3Subtract(cam.target, cam.position));
+        for (auto& n : all) {
+            const Vector3 to = Vector3Subtract(n->pos, cam.position);
+            if (Vector3Length(to) > 260.0f || Vector3DotProduct(to, fwd) < -6.0f) continue;
+            n->Draw(lit);
+        }
+    }
 
 private:
     std::string m_world;

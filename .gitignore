@@ -140,5 +140,6 @@ tools/vscode/dist/
 
 # Session scratch (never part of a release): Claude working copies, backups and
 # transfer archives, and the folder of files waiting to be deleted by hand.
-/Claude outputs/
+# Unanchored: a scratch folder can also land beside a world (Worlds/<W>/Claude outputs/).
+Claude outputs/
 /_to_delete/

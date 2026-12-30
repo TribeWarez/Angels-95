@@ -2,6 +2,7 @@ entity "Scarweed" : item extends "InventoryItem" {
     title = "Scarweed"
     description = "Glowing emerald thornweed from The Scar and the Silent Gorge."
     icon = "GameData/Global/Items/Herbs/Scarweed.png"
+    mesh = "GameData/Global/Items/Models/Scarweed.glb"
     stats {
         item_id = 821
         item_category = material

@@ -2,6 +2,7 @@ entity "GroveCaps" : item extends "InventoryItem" {
     title = "Grove Caps"
     description = "Teal glowcaps from under the Pandora Grove canopy."
     icon = "GameData/Global/Items/Herbs/GroveCaps.png"
+    mesh = "GameData/Global/Items/Models/GroveCaps.glb"
     stats {
         item_id = 831
         item_category = material

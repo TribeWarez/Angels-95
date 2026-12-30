@@ -1,6 +1,8 @@
 entity "ManaTonic" : consumable {
     icon = "GameData/Global/Items/ManaVial.png"
+    mesh = "GameData/Global/Items/Models/ManaTonic.glb"
     stats {
+        mesh_scale = 0.8
         value = 25
         respawn_time = 30.0
         pickup_category = "consumable"

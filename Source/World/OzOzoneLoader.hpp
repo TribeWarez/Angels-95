@@ -444,6 +444,13 @@ void ResetRenderableSurfaceDefault(int idx);
     // Draw all non-FAKEBACKDROP renderables (main world pass)
     void DrawWorldGeometry(Camera3D& camera);
 
+    // The transparent half of Draw() / DrawWorldGeometry(): every blended face of
+    // the renderables that pass found visible, back to front. Call it AFTER all
+    // opaque props and pawns and BEFORE particles. Blended faces write no depth, so
+    // anything opaque drawn later paints straight over them - that is how trees and
+    // rocks behind the Pandora portal showed up in front of its veil.
+    void DrawBlendedGeometry(Camera3D& camera);
+
     // Build this frame's frustum ONCE, from `camera` and the current cull
     // aspect. The client calls it at the top of DrawWorld, BEFORE the sky-portal
     // view is rendered (that pass has to run before BeginTextureMode, i.e.
@@ -642,9 +649,9 @@ private:
                         const std::string& worldDir);
 
     // Second pass: every blended (translucent / alpha-blended) face of the
-    // renderables named by `visible`, sorted back-to-front. Drawn after the
-    // opaque pass by BOTH Draw() (editor) and DrawWorldGeometry() (client), so
-    // the two cannot disagree about what a pane of water looks like.
+    // renderables named by `visible`, sorted back-to-front. Reached only through
+    // DrawBlendedGeometry(), which the client and the editor both call, so the two
+    // cannot disagree about what a pane of water looks like.
     void DrawBlendedFaces(Camera3D& camera, const std::vector<int>& visible);
 
     static Shader s_litFogShader;

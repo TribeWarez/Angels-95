@@ -1035,6 +1035,8 @@ int main(int argc, char** argv){
     // Load persisted user settings BEFORE window creation so window size,
     // VSync and MSAA are applied by InitWindow.
     LoadClientSettings();
+    g_clientSettingsWritable =
+        !g_shot.active && g_menuShotPage < 0 && !oz::diag::Bench().active;
 
     // --period/--no-period are explicit CLI overrides; the INI load above would
     // otherwise replace the value parsed from argv.
@@ -1874,6 +1876,7 @@ ShowSpellbook = false;
             // null texture over the pause menu.
             Texture2D resolvedFrame = oz::PostFX::Instance().ResolvedTexture();
             Texture2D frozen = (resolvedFrame.id > 0) ? resolvedFrame : Target.texture;
+            oz::ScopedOpaqueBlit opaque;   // see PostFX.hpp
             DrawTexturePro(frozen,
                            (Rectangle){0, 0, (float)frozen.width, (float)-frozen.height},
                            (Rectangle){0, 0, (float)GetScreenWidth(),
@@ -2193,6 +2196,7 @@ ShowSpellbook = false;
 
         // Apply post-processing shaders during final blit
         {
+            oz::ScopedOpaqueBlit opaque;   // the scene's alpha is not coverage - see PostFX.hpp
             bool shaderActive = false;
             if (PixelShader && AngelTechData.PixelShader.id > 0) {
                 BeginShaderMode(AngelTechData.PixelShader);

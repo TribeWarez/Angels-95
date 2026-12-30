@@ -2,6 +2,7 @@ entity "LumenLotus" : item extends "InventoryItem" {
     title = "Lumen Lotus"
     description = "Rare water lotus from the Moonlit reflection pool."
     icon = "GameData/Global/Items/Herbs/LumenLotus.png"
+    mesh = "GameData/Global/Items/Models/LumenLotus.glb"
     stats {
         item_id = 833
         item_category = material

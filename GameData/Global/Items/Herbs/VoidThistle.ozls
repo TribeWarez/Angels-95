@@ -2,6 +2,7 @@ entity "VoidThistle" : item extends "InventoryItem" {
     title = "Void Thistle"
     description = "Spiky violet flower that roots in broken places."
     icon = "GameData/Global/Items/Herbs/VoidThistle.png"
+    mesh = "GameData/Global/Items/Models/VoidThistle.glb"
     stats {
         item_id = 823
         item_category = material

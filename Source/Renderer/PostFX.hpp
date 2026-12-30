@@ -33,6 +33,23 @@
 
 namespace oz {
 
+// Draw the scene target to the screen without blending.
+//
+// The scene's COLOUR is finished, but its ALPHA is a leftover: raylib's alpha
+// blend writes srcA*srcA + dstA*(1-srcA), so every veil, particle and soft edge
+// leaves alpha below 1 behind. The period profile blits that target straight to
+// the window, and blending it over the black clear darkened exactly those pixels:
+// grey smudges for fireflies, black rims on leaves, a dull portal. (Grade.fs
+// writes alpha 1, so the graded path never showed it.) The batch is flushed on
+// both sides because the blend switch is immediate and the 2D batch is not.
+class ScopedOpaqueBlit {
+public:
+    ScopedOpaqueBlit()  { rlDrawRenderBatchActive(); rlDisableColorBlend(); }
+    ~ScopedOpaqueBlit() { rlDrawRenderBatchActive(); rlEnableColorBlend(); }
+    ScopedOpaqueBlit(const ScopedOpaqueBlit&) = delete;
+    ScopedOpaqueBlit& operator=(const ScopedOpaqueBlit&) = delete;
+};
+
 struct PostGrade {
     float exposure        = 1.00f;
     float contrast        = 1.06f;

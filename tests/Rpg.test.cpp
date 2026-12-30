@@ -6,6 +6,7 @@
 #include "../Source/Server/RpgServer.hpp"
 #include "../Source/Game/Rpg/RpgLogic.hpp"
 #include <cstdio>
+#include <fstream>
 #include <set>
 
 static int failed = 0, total = 0;
@@ -198,12 +199,27 @@ int main() {
         std::remove("rpg_ledgers_test.sav");
     }
 
+    // --- Everyone in Silent Pines has a body of their own ----------------------
+    {
+        std::vector<std::string> models;
+        for (const auto& [id, n] : c.characters) {
+            if (n.world != "Sektor_01_SilentPines") continue;
+            CHECK(std::ifstream(n.model, std::ios::binary).good());
+            CHECK(n.headHeight > 2.0f && n.headHeight <= n.height);
+            CHECK(std::find(models.begin(), models.end(), n.model) == models.end());
+            models.push_back(n.model);
+        }
+        CHECK(models.size() == 7);
+    }
     // --- Gathering and area-limited drops --------------------------------------
     {
         CHECK(c.gathers.size() >= 10);
         for (const auto& [id, g] : c.gathers) {
             CHECK(Item(g.item).known && !g.spots.empty() && id.size() + 3 < 40);
             CHECK(Item(g.item).sellPrice > 0);
+            // A harvestable is a model in the world, not its inventory icon.
+            const EntityDef* look = LightningEntityRegistry::Instance().Find(g.item);
+            CHECK(look && !look->mesh.empty() && std::ifstream(look->mesh, std::ios::binary).good());
         }
         const Gather* g = c.FindGather("gather_lumenlotus");
         CHECK(g != nullptr);

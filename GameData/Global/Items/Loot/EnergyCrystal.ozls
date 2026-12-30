@@ -2,7 +2,9 @@ entity "EnergyCrystal" : pickup extends "EnergyCrystalItem" {
     title = "Energy Crystal (111)"
     description = "Grants 111 Psychic Energy"
     icon = "GameData/Global/Items/EnergyCrystal.png"
+    mesh = "GameData/Global/Items/Models/EnergyCrystal.glb"
     stats {
+        mesh_scale = 0.8
         sound = "energy"
         item_id = 3
         preview_color = (0.5, 0.0, 0.5)

@@ -8,7 +8,8 @@ entity "npc_blacksmith" : character extends "NpcBase" {
         yaw = 90
         dialogue = d_blacksmith_root
         greeting = "Mind the sparks."
-        model = GameData/Global/Models/Npc/blacksmith.glb
+        model = GameData/Global/Models/Npc/bram.glb
+        height = 2.96
         catalog = catalog_blacksmith
         tint = (255, 255, 255)
     }

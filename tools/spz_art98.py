@@ -845,6 +845,7 @@ def tex_pine_impostor98(w=128, h=256, seed=1201):
             c = (int(28 + 50 * lit), int(60 + 70 * lit), int(36 + 34 * lit), 255)
             d.polygon([(x - 6 * S, yb), (x + 6 * S, yb), (cx + (x - cx) * 0.12, y1)], fill=c)
     a = np.array(img.resize((w, h), Image.LANCZOS)); a[..., 3] = np.where(a[..., 3] > 110, 255, 0).astype(np.uint8)
+    a[..., :3] = (a[..., :3] * 0.633).astype(np.uint8)                   # as dark as the near firs (card normals point up)
     return a
 
 def tex_crown_impostor98(n=256, seed=1202, pal=((16, 36, 16), (40, 80, 28), (78, 128, 42), (140, 186, 74))):
@@ -891,8 +892,7 @@ def build_formation_lod98(name, seed, length=18.0, height=6.0, mat="r98moss", pi
 
 TEXTURES.update({
     "spz98_pineimp_256.png": tex_pine_impostor98,
-    "spz98_oakimp_256.png": lambda: tex_crown_impostor98(),
-    "spz98_gtreeimp_256.png": lambda: tex_crown_impostor98(seed=1203, pal=((8, 32, 26), (22, 74, 50), (52, 130, 74), (112, 196, 120))),
+    # spz98_oakimp_256 / spz98_gtreeimp_256 are baked from the real tree meshes: tools/bake_tree_impostors.ps1
 })
 
 def tex_bark_veins98(seed=1301):
@@ -945,14 +945,22 @@ def tex_godray98(w=64, h=256, seed=1303):
     return np.dstack([_u8(rgb), (a * 255).astype(np.uint8)])
 
 def tex_portal98(n=256, seed=1304):
-    """Portal surface: a cyan-emerald swirl with bright motes (scrolled by the brush's pan flags)."""
-    X, Y = M.grid(n, n)
-    ang = np.arctan2(Y - 0.5, X - 0.5); r = np.hypot(X - 0.5, Y - 0.5)
-    sw = 0.5 + 0.5 * np.sin(ang * 3 + r * 22 + 3 * M.fbm_at(X, Y, 4, 4, 2, seed))
-    t = 0.25 + 0.5 * sw + 0.25 * (M.fbm_at(X, Y, 16, 16, 2, seed + 1) - 0.5)
-    rgb = M.colorize(t, [(0, (6, 40, 50)), (0.45, (20, 150, 140)), (0.8, (90, 240, 200)), (1, (220, 255, 240))])
-    motes = (M.fbm_at(X, Y, 40, 40, 1, seed + 2) > 0.8)[..., None]
-    rgb = np.where(motes, np.array([0.95, 1.0, 0.95]), rgb)
+    """Portal surface: flowing cyan-emerald light veins with soft motes (scrolled by the brush's pan flags).
+    Built from whole periods only, so it tiles: the old swirl showed a seam as it scrolled, and its motes were
+    thresholded noise that read as torn scraps of paper."""
+    v, u = np.mgrid[0:n, 0:n]; u = (u + 0.5) / n; v = (v + 0.5) / n; T = 2 * math.pi
+    wu = u + 0.09 * np.sin(T * (v + 0.15)) + 0.04 * np.sin(T * (2 * v - u))
+    wv = v + 0.09 * np.sin(T * (u + 0.4)) + 0.04 * np.sin(T * (2 * u + v))
+    a = 1 - np.abs(np.sin(T * (wu + wv))); c = 1 - np.abs(np.sin(T * (2 * wu - wv)))
+    t = np.clip(0.16 + 0.34 * (0.5 + 0.5 * np.sin(T * (wu - wv))) + 0.30 * a ** 3 + 0.24 * c ** 4, 0, 1)
+    rgb = M.colorize(t, [(0, (4, 34, 48)), (0.45, (16, 128, 128)), (0.8, (84, 232, 204)), (1, (214, 255, 240))])
+    mote = np.zeros((n, n))
+    for k in range(34):
+        fx, fy, r = (k * 0.61803399 + 0.13) % 1, (k * 0.75487767 + 0.37) % 1, 0.006 + 0.009 * ((k * 0.5698403) % 1)
+        dx, dy = np.abs(u - fx), np.abs(v - fy)
+        mote += np.exp(-(np.minimum(dx, 1 - dx) ** 2 + np.minimum(dy, 1 - dy) ** 2) / (r * r))
+    m = np.clip(mote, 0, 1)[..., None]
+    rgb = rgb * (1 - m) + np.array([235, 255, 246]) / 255.0 * m
     return np.dstack([_u8(rgb), np.full((n, n), 235, np.uint8)])
 
 TEXTURES.update({

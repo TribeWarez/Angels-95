@@ -2504,14 +2504,6 @@ if (inSkyZone)
                                                Target.texture.width, Target.texture.height);
     }
 
-    // Additive re-draw of every SURF_GLOW face, after the opaque world so the
-    // halo lands on top of the composited image. No-op unless a surface actually
-    // carries the flag, so this costs two vector scans on a normal frame.
-    if (oz::diag::PerfOn("glow")) {
-        OZ_PROFILE_SCOPE("world.glowPass");
-        OzoneLoader::Instance().DrawGlowGeometry(AngelTechData.MainCamera);
-    }
-
     // OZONE brush collision: collide-and-slide from the frame-start position
     // (OldX/Y/Z, captured in Main.cpp before this frame's walk + vertical
     // integration) to where that motion put the camera. Runs BEFORE the ground
@@ -2624,11 +2616,8 @@ if (inSkyZone)
                 CombatFX::Instance().ClearMuzzleAnchor();
         }
         PawnSystem::Instance().DrawProjectiles(AngelTechData.MainCamera, AngelTechData.Lights);
-        CombatFX::Instance().Draw3D(AngelTechData.MainCamera);
         DrawRemotePlayers3D(AngelTechData.Lights);
-        oz::rpg::Client().npcs.Draw(AngelTechData.Lights);
-        oz::rpg::Client().herbs.Draw(AngelTechData.MainCamera, oz::rpg::Client().picked, GetTime());
-        DrawRemoteProjectiles(AngelTechData.MainCamera);
+        oz::rpg::Client().npcs.Draw(AngelTechData.MainCamera, AngelTechData.Lights);
     }
 
     // Debug light gizmos are ADDITIVE. This used to read
@@ -2731,7 +2720,32 @@ if (inSkyZone)
         if (oz::diag::PerfOn("props")) {
             OZ_PROFILE_SCOPE("world.entities");
             PawnSystem::Instance().DrawEntities(AngelTechData.MainCamera, AngelTechData.Lights, AngelTechData.WindShader);
+            oz::rpg::Client().herbs.DrawMeshes(AngelTechData.MainCamera, oz::rpg::Client().picked, GetTime(), AngelTechData.Lights);
         }
+
+        // TRANSPARENT HALF OF THE FRAME. Nothing below writes depth, so all of it
+        // has to wait until every opaque brush, pawn and prop is in the depth
+        // buffer. Veils, water and glass used to be drawn with the brushes, before
+        // the props: a tree BEHIND a portal then passed the depth test and was
+        // painted over the veil. Order: blended world faces, the additive glow
+        // halo, effects, then portal sigils and particles.
+        {
+            OZ_PROFILE_SCOPE("world.blended");
+            OzoneLoader::Instance().DrawBlendedGeometry(AngelTechData.MainCamera);
+        }
+        // Additive re-draw of every SURF_GLOW face. No-op unless a surface
+        // actually carries the flag.
+        if (oz::diag::PerfOn("glow")) {
+            OZ_PROFILE_SCOPE("world.glowPass");
+            OzoneLoader::Instance().DrawGlowGeometry(AngelTechData.MainCamera);
+        }
+        if (oz::diag::PerfOn("fx")) {
+            CombatFX::Instance().Draw3D(AngelTechData.MainCamera);
+            oz::rpg::Client().herbs.Draw(AngelTechData.MainCamera, oz::rpg::Client().picked, GetTime());
+            DrawRemoteProjectiles(AngelTechData.MainCamera);
+        }
+        if (oz::diag::PerfOn("props"))
+            PawnSystem::Instance().DrawTransparentEntities(AngelTechData.MainCamera, AngelTechData.Lights);
         if (oz::diag::PerfOn("fx"))
             PawnSystem::Instance().DrawBulletTracers(AngelTechData.MainCamera.position);
 

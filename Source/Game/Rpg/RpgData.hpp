@@ -82,7 +82,7 @@ struct Character {
     std::vector<std::string> routes, quests;   // quests this NPC hands out
     Role role = Role::Talk;
     Pos pos;
-    float yaw = 0, height = 3.0f, talkRadius = 5.0f, lookRadius = 14.0f, greetRadius = 10.0f;
+    float yaw = 0, height = 3.0f, headHeight = 3.0f, talkRadius = 5.0f, lookRadius = 14.0f, greetRadius = 10.0f;
     std::vector<Pos> patrol;
     float patrolSpeed = 1.4f, patrolWait = 4.0f;
     int tint[3] = {255, 255, 255};
@@ -245,6 +245,7 @@ inline Content LoadContent(const LightningEntityRegistry& reg) {
         n.model = Str(*d, "model");
         n.texture = Str(*d, "texture");
         n.height = Num(*d, "height", 3.0f);
+        n.headHeight = Num(*d, "head_height", n.height);   // below height when a prop sticks up
         n.dialogue = Str(*d, "dialogue");
         n.greeting = Str(*d, "greeting");
         n.greetSound = Str(*d, "greet_sound");

@@ -239,7 +239,10 @@ static int test_client_ping_rtt() {
     // reports 0 for a measurement that DID happen. The old check waited for
     // ping_ms > 0 and failed as "no RTT measured" on any fast machine (it was
     // Linux CI that reported it).
-    client.set_ping_interval(0.01);
+    // It must stay well above one loop step: Windows' default timer turns the
+    // 200 us sleep into ~15.6 ms, and at a 10 ms interval every update() then
+    // replaced the pending ping before its PONG could be paired with it.
+    client.set_ping_interval(0.1);
     int iters = 0;
     for (; iters < 20000 && client.get_rtt_s() <= 0.0; ++iters) {
         server.update();

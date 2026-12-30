@@ -330,37 +330,37 @@ zone crt 116 -8 0 134 8 9 1 name=silentpines_crt gravity=18 jump=9 terminal=60 w
 zone ladder 118 -16 0 122 -12 26 1 name=silentpines_choir_ladder gravity=18 jump=9 terminal=60 water_gravity=8 water_drag=0.95 swim_up=5 ladder_speed=6 fly_mult=1.5
 portal Sektor_02_MegacityGrid 75 38 0 79 42 6 0 -34 0 bidir
 trigger Trigger_S01_Bridge -3 -9 0 -1 9 8 once
-Mesh.Static GameData/Worlds/World_endless_snow/Models/forest/forest_pine_1.glb -100 -10 18 0 scale=1.5 tex=GameData/Global/EFX/tree_pine_needles.png wind=1
-Mesh.Static GameData/Worlds/World_endless_snow/Models/forest/forest_pine_2.glb -85 20 18 40 scale=1.4 tex=GameData/Global/EFX/tree_pine_needles.png wind=1
-Mesh.Static GameData/Worlds/World_endless_snow/Models/forest/forest_pine_1.glb -78 -30 18 80 scale=1.3 tex=GameData/Global/EFX/tree_pine_needles.png wind=1
-Mesh.Static GameData/Worlds/World_endless_snow/Models/forest/forest_pine_1.glb -40 -40 0 20 scale=1.5 tex=GameData/Global/EFX/tree_pine_needles.png wind=1
-Mesh.Static GameData/Worlds/World_endless_snow/Models/forest/forest_pine_2.glb -20 40 0 110 scale=1.4 tex=GameData/Global/EFX/tree_pine_needles.png wind=1
-Mesh.Static GameData/Worlds/World_endless_snow/Models/forest/forest_pine_1.glb 0 -50 0 200 scale=1.6 tex=GameData/Global/EFX/tree_pine_needles.png wind=1
-Mesh.Static GameData/Worlds/World_endless_snow/Models/forest/forest_pine_2.glb 20 45 0 60 scale=1.3 tex=GameData/Global/EFX/tree_pine_needles.png wind=1
-Mesh.Static GameData/Worlds/World_endless_snow/Models/forest/forest_pine_1.glb 35 -20 0 140 scale=1.5 tex=GameData/Global/EFX/tree_pine_needles.png wind=1
-Mesh.Static GameData/Worlds/World_endless_snow/Models/forest/forest_pine_2.glb 55 50 0 10 scale=1.4 tex=GameData/Global/EFX/tree_pine_needles.png wind=1
-Mesh.Static GameData/Worlds/World_endless_snow/Models/forest/forest_pine_1.glb 70 -60 0 250 scale=1.5 tex=GameData/Global/EFX/tree_pine_needles.png wind=1
-Mesh.Static GameData/Worlds/World_endless_snow/Models/forest/forest_pine_2.glb 78 20 0 330 scale=1.3 tex=GameData/Global/EFX/tree_pine_needles.png wind=1
-Mesh.Static GameData/Worlds/World_endless_snow/Models/forest/forest_pine_1.glb 30 55 0 90 scale=1.45 tex=GameData/Global/EFX/tree_pine_needles.png wind=1
-Mesh.Static GameData/Worlds/World_endless_snow/Models/forest/forest_pine_2.glb 60 25 0.6 160 scale=1.2 tex=GameData/Global/EFX/tree_pine_needles.png wind=1
-Mesh.Static GameData/Worlds/World_endless_snow/Models/forest/forest_pine_1.glb -55 55 0 210 scale=1.35 tex=GameData/Global/EFX/tree_pine_needles.png wind=1
-Mesh.Static GameData/Environment/Plant/Bushes/bush_tall_summer.glb 40.9 -22.6 0 0 scale=1.15 wind=1
-Mesh.Static GameData/Environment/Plant/Bushes/bush_tall_summer.glb 42.9 -22.6 0 0 scale=1.15 wind=1
-Mesh.Static GameData/Environment/Plant/Bushes/bush_tall_summer.glb 44.9 -22.6 0 0 scale=1.15 wind=1
-Mesh.Static GameData/Environment/Plant/Bushes/bush_tall_autumn.glb 76.8 32.2 0 90 scale=1.15 wind=1
-Mesh.Static GameData/Environment/Plant/Bushes/bush_tall_autumn.glb 76.8 34.2 0 90 scale=1.15 wind=1
-Mesh.Static GameData/Environment/Plant/Bushes/bush_tall_autumn.glb 76.8 36.2 0 90 scale=1.15 wind=1
-Mesh.Static GameData/Environment/Plant/Bushes/bush_tall_autumn.glb 76.8 38.2 0 90 scale=1.15 wind=1
-Mesh.Static GameData/Environment/Plant/Bushes/bush_full_overgrown_summer.glb -85 -20 18 20 scale=1.9 wind=1
-Mesh.Static GameData/Environment/Plant/Bushes/bush_full_overgrown_summer.glb -50 10 0 30 scale=1.9 wind=1
-Mesh.Static GameData/Environment/Plant/Bushes/bush_full_overgrown_autumn.glb -35 25 0 120 scale=2 wind=1
-Mesh.Static GameData/Environment/Plant/Bushes/bush_full_overgrown_summer.glb -10 30 0 210 scale=1.7 wind=1
-Mesh.Static GameData/Environment/Plant/Bushes/bush_full_overgrown_autumn.glb 0 -30 0 300 scale=2.1 wind=1
-Mesh.Static GameData/Environment/Plant/Bushes/bush_full_overgrown_summer.glb 30 15 0 45 scale=1.8 wind=1
-Mesh.Static GameData/Environment/Plant/Bushes/bush_full_overgrown_autumn.glb 62 12 0 180 scale=2 wind=1
-Mesh.Static GameData/Environment/Plant/Bushes/bush_full_overgrown_summer.glb 75 -45 0 260 scale=1.9 wind=1
-Mesh.Static GameData/Environment/Plant/Bushes/bush_full_overgrown_autumn.glb 36 40 0 100 scale=1.8 wind=1
-Mesh.Static GameData/Environment/Plant/Bushes/bush_full_overgrown_summer.glb 55 30 0 240 scale=2 wind=1
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_pine_small.glb -100 -10 18 0 scale=1.5
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_pine_small.glb -85 20 18 40 scale=1.4
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_pine_small.glb -78 -30 18 80 scale=1.3
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_pine_small.glb -40 -40 0 20 scale=1.5
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_pine_small.glb -20 40 0 110 scale=1.4
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_pine_small.glb 0 -50 0 200 scale=1.6
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_pine_small.glb 20 45 0 60 scale=1.3
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_pine_small.glb 35 -20 0 140 scale=1.5
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_pine_small.glb 55 50 0 10 scale=1.4
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_pine_small.glb 70 -60 0 250 scale=1.5
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_pine_small.glb 78 20 0 330 scale=1.3
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_pine_small.glb 30 55 0 90 scale=1.45
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_pine_small.glb 60 25 0.6 160 scale=1.2
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_pine_small.glb -55 55 0 210 scale=1.35
+Mesh.Static GameData/Environment/Plant/Bushes/bush_tall_summer.glb 40.9 -22.6 0 0 scale=1.15
+Mesh.Static GameData/Environment/Plant/Bushes/bush_tall_summer.glb 42.9 -22.6 0 0 scale=1.15
+Mesh.Static GameData/Environment/Plant/Bushes/bush_tall_summer.glb 44.9 -22.6 0 0 scale=1.15
+Mesh.Static GameData/Environment/Plant/Bushes/bush_tall_autumn.glb 76.8 32.2 0 90 scale=1.15
+Mesh.Static GameData/Environment/Plant/Bushes/bush_tall_autumn.glb 76.8 34.2 0 90 scale=1.15
+Mesh.Static GameData/Environment/Plant/Bushes/bush_tall_autumn.glb 76.8 36.2 0 90 scale=1.15
+Mesh.Static GameData/Environment/Plant/Bushes/bush_tall_autumn.glb 76.8 38.2 0 90 scale=1.15
+Mesh.Static GameData/Environment/Plant/Bushes/bush_full_overgrown_summer.glb -85 -20 18 20 scale=1.9
+Mesh.Static GameData/Environment/Plant/Bushes/bush_full_overgrown_summer.glb -50 10 0 30 scale=1.9
+Mesh.Static GameData/Environment/Plant/Bushes/bush_full_overgrown_autumn.glb -35 25 0 120 scale=2
+Mesh.Static GameData/Environment/Plant/Bushes/bush_full_overgrown_summer.glb -10 30 0 210 scale=1.7
+Mesh.Static GameData/Environment/Plant/Bushes/bush_full_overgrown_autumn.glb 0 -30 0 300 scale=2.1
+Mesh.Static GameData/Environment/Plant/Bushes/bush_full_overgrown_summer.glb 30 15 0 45 scale=1.8
+Mesh.Static GameData/Environment/Plant/Bushes/bush_full_overgrown_autumn.glb 62 12 0 180 scale=2
+Mesh.Static GameData/Environment/Plant/Bushes/bush_full_overgrown_summer.glb 75 -45 0 260 scale=1.9
+Mesh.Static GameData/Environment/Plant/Bushes/bush_full_overgrown_autumn.glb 36 40 0 100 scale=1.8
+Mesh.Static GameData/Environment/Plant/Bushes/bush_full_overgrown_summer.glb 55 30 0 240 scale=2
 Mesh.Static GameData/Environment/Plant/Bushes/roots.glb -38 -38 -0.3 0 scale=2.2
 Mesh.Static GameData/Environment/Plant/Bushes/roots.glb 22 43 -0.3 90 scale=2
 Mesh.Static GameData/Worlds/World_endless_snow/Models/rocks/SM_RP_Rock_2m_0.glb -58 -18 0 15 scale=1.1
@@ -5258,7 +5258,6 @@ Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/spz_pylon.glb 94.00 300
 Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/spz_cascade_0.glb 116.00 206.00 32.71 0.0 scale=1.00
 Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/spz_cascade_1.glb 112.00 293.00 31.49 0.0 scale=1.00
 Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/spz_choirhall.glb -740.00 330.00 0.00 0.0 scale=1.00
-Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/spz_grove_shade.glb -790.00 -320.00 0.00 0.0 scale=1.00 maxdist=260
 Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/spz_b_gplant_-20_-8_0.glb -924.06 -362.45 65.91 0.0 scale=1.00 maxdist=80
 Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/spz_b_gplant_-20_-7_0.glb -925.67 -311.40 72.92 0.0 scale=1.00 maxdist=80
 Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/spz_b_gplant_-20_-6_0.glb -921.90 -269.51 74.93 0.0 scale=1.00 maxdist=80
@@ -5653,34 +5652,34 @@ pickup Ammo -860.0 -42.0 51.39 30
 trigger Trigger_PandoraPortal -793.4 -361.2 36.3 -786.6 -358.8 44.8
 ParticleEmitter mist 116.0 206.0 33.2 10 5.0 0.8 30 0.8 3.0 190 248 255 150 230 240 -0.05 6 0 0 1 0
 ParticleEmitter mist 112.0 293.0 32.0 10 5.0 0.8 30 0.8 3.0 190 248 255 150 230 240 -0.05 6 0 0 1 0
-ParticleEmitter mist -810.0 -300.0 36.5 10 6.0 0.7 26 0.6 3.0 176 244 228 120 214 204 -0.05 6 0 0 1 0
+ParticleEmitter mist -810.0 -300.0 36.5 4 6.0 0.7 26 0.6 3.0 120 176 158 84 150 136 -0.05 6 0 0 1 0
 ParticleEmitter mist -810.0 -300.0 37.5 4 7.0 0.4 40 1.6 4.0 26 70 62 8 30 30 0.0 8 0 0 1 0 glow=1
-ParticleEmitter mist -772.0 -310.0 36.5 10 6.0 0.7 26 0.6 3.0 176 244 228 120 214 204 -0.05 6 0 0 1 0
+ParticleEmitter mist -772.0 -310.0 36.5 4 6.0 0.7 26 0.6 3.0 120 176 158 84 150 136 -0.05 6 0 0 1 0
 ParticleEmitter mist -772.0 -310.0 37.5 4 7.0 0.4 40 1.6 4.0 26 70 62 8 30 30 0.0 8 0 0 1 0 glow=1
-ParticleEmitter mist -796.0 -342.0 36.5 10 6.0 0.7 26 0.6 3.0 176 244 228 120 214 204 -0.05 6 0 0 1 0
+ParticleEmitter mist -796.0 -342.0 36.5 4 6.0 0.7 26 0.6 3.0 120 176 158 84 150 136 -0.05 6 0 0 1 0
 ParticleEmitter mist -796.0 -342.0 37.5 4 7.0 0.4 40 1.6 4.0 26 70 62 8 30 30 0.0 8 0 0 1 0 glow=1
-ParticleEmitter mist -766.0 -338.0 36.5 10 6.0 0.7 26 0.6 3.0 176 244 228 120 214 204 -0.05 6 0 0 1 0
+ParticleEmitter mist -766.0 -338.0 36.5 4 6.0 0.7 26 0.6 3.0 120 176 158 84 150 136 -0.05 6 0 0 1 0
 ParticleEmitter mist -766.0 -338.0 37.5 4 7.0 0.4 40 1.6 4.0 26 70 62 8 30 30 0.0 8 0 0 1 0 glow=1
-ParticleEmitter mist -820.0 -328.0 36.5 10 6.0 0.7 26 0.6 3.0 176 244 228 120 214 204 -0.05 6 0 0 1 0
+ParticleEmitter mist -820.0 -328.0 36.5 4 6.0 0.7 26 0.6 3.0 120 176 158 84 150 136 -0.05 6 0 0 1 0
 ParticleEmitter mist -820.0 -328.0 37.5 4 7.0 0.4 40 1.6 4.0 26 70 62 8 30 30 0.0 8 0 0 1 0 glow=1
-ParticleEmitter mist -788.0 -286.0 36.5 10 6.0 0.7 26 0.6 3.0 176 244 228 120 214 204 -0.05 6 0 0 1 0
+ParticleEmitter mist -788.0 -286.0 36.5 4 6.0 0.7 26 0.6 3.0 120 176 158 84 150 136 -0.05 6 0 0 1 0
 ParticleEmitter mist -788.0 -286.0 37.5 4 7.0 0.4 40 1.6 4.0 26 70 62 8 30 30 0.0 8 0 0 1 0 glow=1
-ParticleEmitter mist -826.0 -298.0 36.5 10 6.0 0.7 26 0.6 3.0 176 244 228 120 214 204 -0.05 6 0 0 1 0
+ParticleEmitter mist -826.0 -298.0 36.5 4 6.0 0.7 26 0.6 3.0 120 176 158 84 150 136 -0.05 6 0 0 1 0
 ParticleEmitter mist -826.0 -298.0 37.5 4 7.0 0.4 40 1.6 4.0 26 70 62 8 30 30 0.0 8 0 0 1 0 glow=1
-ParticleEmitter mist -760.0 -290.0 36.5 10 6.0 0.7 26 0.6 3.0 176 244 228 120 214 204 -0.05 6 0 0 1 0
+ParticleEmitter mist -760.0 -290.0 36.5 4 6.0 0.7 26 0.6 3.0 120 176 158 84 150 136 -0.05 6 0 0 1 0
 ParticleEmitter mist -760.0 -290.0 37.5 4 7.0 0.4 40 1.6 4.0 26 70 62 8 30 30 0.0 8 0 0 1 0 glow=1
 ParticleEmitter fly -800.0 -290.0 39.3 4 7 0.25 40 0.22 0.1 170 255 230 255 246 180 -0.01 9 0 0 1 0
 ParticleEmitter fly -778.0 -318.0 38.8 4 7 0.25 40 0.22 0.1 170 255 230 255 246 180 -0.01 9 0 0 1 0
 ParticleEmitter fly -814.0 -336.0 39.8 4 7 0.25 40 0.22 0.1 170 255 230 255 246 180 -0.01 9 0 0 1 0
 ParticleEmitter fly -770.0 -292.0 40.3 4 7 0.25 40 0.22 0.1 170 255 230 255 246 180 -0.01 9 0 0 1 0
 ParticleEmitter fly -784.8 -210.0 43.5 6 6 0.25 30 0.22 0.1 150 255 210 210 255 170 -0.01 8 0 0 1 0
-ParticleEmitter mist -784.8 -210.0 41.2 8 5.0 0.7 22 0.6 3.0 170 240 220 120 214 200 -0.05 5 0 0 1 0
+ParticleEmitter mist -784.8 -210.0 41.2 3 5.0 0.7 22 0.6 3.0 116 172 152 84 150 134 -0.05 5 0 0 1 0
 ParticleEmitter mist -784.8 -210.0 42.2 3 7.0 0.4 40 1.4 3.6 24 66 60 8 28 28 0.0 6 0 0 1 0 glow=1
 ParticleEmitter fly -786.8 -232.0 43.1 6 6 0.25 30 0.22 0.1 150 255 210 210 255 170 -0.01 8 0 0 1 0
-ParticleEmitter mist -786.8 -232.0 40.8 8 5.0 0.7 22 0.6 3.0 170 240 220 120 214 200 -0.05 5 0 0 1 0
+ParticleEmitter mist -786.8 -232.0 40.8 3 5.0 0.7 22 0.6 3.0 116 172 152 84 150 134 -0.05 5 0 0 1 0
 ParticleEmitter mist -786.8 -232.0 41.8 3 7.0 0.4 40 1.4 3.6 24 66 60 8 28 28 0.0 6 0 0 1 0 glow=1
 ParticleEmitter fly -788.9 -252.0 40.7 6 6 0.25 30 0.22 0.1 150 255 210 210 255 170 -0.01 8 0 0 1 0
-ParticleEmitter mist -788.9 -252.0 38.4 8 5.0 0.7 22 0.6 3.0 170 240 220 120 214 200 -0.05 5 0 0 1 0
+ParticleEmitter mist -788.9 -252.0 38.4 3 5.0 0.7 22 0.6 3.0 116 172 152 84 150 134 -0.05 5 0 0 1 0
 ParticleEmitter mist -788.9 -252.0 39.4 3 7.0 0.4 40 1.4 3.6 24 66 60 8 28 28 0.0 6 0 0 1 0 glow=1
 ParticleEmitter fly -790.0 -359.0 39.3 6 4 0.25 30 0.22 0.1 150 255 220 220 255 200 -0.01 8 0 0 1 0
 ParticleEmitter sparks 150.1 -29.9 -6.7 6 3.5 0.9 25 0.22 0.06 230 150 255 140 60 255 -0.25 3.5 0 0 1 0 glow=1

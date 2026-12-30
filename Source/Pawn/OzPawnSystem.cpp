@@ -2209,6 +2209,13 @@ void PawnSystem::DrawEntities(Camera3D& camera, Shader litShader, Shader windSha
         }
     }
 
+}
+
+// The see-through half of DrawEntities: portal sigils, then particles. Neither
+// writes depth, so both run after the props AND after the world's blended faces.
+void PawnSystem::DrawTransparentEntities(Camera3D& camera, Shader litShader) {
+    const bool gizmos = g_debugEnabled || m_showAuthoringGizmos;
+
     // Portal visuals: shimmer plane on the thinnest face of the trigger volume
     const auto& portals = ZoneManager::Instance().GetPortals();
     if (portals.empty())
