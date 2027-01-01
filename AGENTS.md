@@ -52,7 +52,7 @@ make -j$(nproc) MODE=debug OTENGINE   # -O0 -g, no clean
 ```bash
 make test   # builds + runs ALL suites, then FAILS if any failed (a crash counts)
 ```
-Suites: `test_parser`, `test_context`, `test_registry`, `test_entity_manager`, `test_pawn_system`, `test_ozone_parser`, `test_join_uri`, `test_master`, `test_network`, `test_game_state`, `test_ozanim`, `test_ozls_writer`, `test_autoconvex`, `test_csg`, `test_surface`, `test_gametype`, `test_editorbus`, `test_assetscope`. `make test` also runs `worldcheck` over every shipped world and `tools/check_editor_objects.sh`.
+Suites: `test_parser`, `test_context`, `test_registry`, `test_entity_manager`, `test_pawn_system`, `test_ozone_parser`, `test_join_uri`, `test_master`, `test_network`, `test_game_state`, `test_ozanim`, `test_ozls_writer`, `test_autoconvex`, `test_csg`, `test_surface`, `test_gametype`, `test_editorbus`, `test_assetscope`, `test_rpg`, `test_gear`, `test_gltf_armature`, `test_vm_motion`, `test_transient_lights`. `make test` also runs `worldcheck` over every shipped world and `tools/check_editor_objects.sh`.
 
 - No test framework - standalone `tests/*.test.cpp` compiled directly. **Test executables land in repo root** (`./test_parser`, not `./tests/`).
 - Most suites use `SERVER_CXX` + `-DOMEGA_TEST_ENV` (no raylib). **Exceptions:** `test_entity_manager` and `test_pawn_system` link raylib (Vector3/BoundingBox types).

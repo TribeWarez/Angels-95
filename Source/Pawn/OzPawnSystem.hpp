@@ -750,9 +750,11 @@ private:
     // Map the pawn FSM state to the def's animation clip and advance its time.
     void SyncPawnAnim(Pawn& p, PawnDef* def, float dt);
 
-    // Portal visual: shared double-sided quad + EFX shimmer texture (lazy loaded)
+    // Portal visual: shared double-sided quad + EFX shimmer texture (lazy loaded) + animated swirl shader
     Model m_portalQuadModel{0};
     Texture2D m_portalTexture{0};
+    Shader m_portalShader{0};
+    int m_portalTimeLoc = -1;
     bool m_portalVisualReady = false;
     void EnsurePortalVisual();
     void UnloadPortalVisual();

@@ -19,9 +19,10 @@ Full TextMate grammars for all four languages:
   surface kwargs, flags and paths, following `Source/World/OzoneParser.cpp`.
 - **OZLS (`.ozls`, scope `source.ozls`)** — entity types including the
   data-driven `item` / `gearset` / `gearrules` / `equipslot` / `hudelement` /
-  `gearfit` defs, `extends "BaseDef"` inheritance, top-level `title` /
-  `description` / `abstract`, stats, `$vars`, action hooks and every script
-  opcode.
+  `gearfit` defs and the RPG `character` / `dialogue` / `quest` / `catalog` /
+  `loot` / `gather` / `route` / `hub` defs, `extends "BaseDef"` inheritance,
+  top-level `title` / `description` / `abstract`, stats, `$vars`, action hooks
+  and every script opcode.
 - **OZMAT (`.ozmat`, scope `source.ozmat`)** — material graph directives
   (`ozmat`, `material`, `node`, `output`, `bake`, `pos`, `hash`, `baked`),
   `texture` / `constant` / `multiply` / `normal` nodes, gates, channel suffixes
@@ -161,7 +162,7 @@ Pawn `.cfg` files get the same Outline symbol tree and hover docs in both flat
 Install from the built `.vsix`:
 
 ```powershell
-code --install-extension tools/vscode/dist/angels95-2.1.2.vsix
+code --install-extension tools/vscode/dist/angels95-2.1.3.vsix
 ```
 
 Or for repository development, junction-link it with:

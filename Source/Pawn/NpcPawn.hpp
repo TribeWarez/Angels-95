@@ -161,7 +161,7 @@ public:
             if (n->CanTalk(feet) && (!best || n->Flat(feet) < best->Flat(feet))) best = n.get();
         return best;
     }
-    // The figures are 20-30k triangles each: skip the ones behind the camera or far away.
+    // Skip the figures behind the camera or too far away to make out.
     void Draw(const Camera3D& cam, Shader lit) {
         const Vector3 fwd = Vector3Normalize(Vector3Subtract(cam.target, cam.position));
         for (auto& n : all) {

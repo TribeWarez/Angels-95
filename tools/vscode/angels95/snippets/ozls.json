@@ -2,7 +2,7 @@
   "LightningScript entity": {
     "prefix": "entity",
     "body": [
-      "entity \"${1:Name}\" : ${2|weapon,armor,consumable,upgrade,pickup,projectile,skyzone,pawn,Mesh.Static,Mesh.Skeletal,ParticleEmitter,WindZone,skill,GameUI,light,gametype,spell,game,campaign,sector,mission,objective,trigger,event,item,gearset,gearrules,equipslot,hudelement,gearfit|} {",
+      "entity \"${1:Name}\" : ${2|weapon,armor,consumable,upgrade,pickup,projectile,skyzone,pawn,Mesh.Static,Mesh.Skeletal,ParticleEmitter,WindZone,skill,GameUI,light,gametype,spell,game,campaign,sector,mission,objective,trigger,event,item,gearset,gearrules,equipslot,hudelement,gearfit,character,dialogue,quest,catalog,loot,gather,route,hub|} {",
       "\t$0",
       "}"
     ],

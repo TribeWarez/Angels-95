@@ -10,7 +10,9 @@ const ENTITY_TYPES = new Set([
   'WindZone', 'skill', 'GameUI', 'light', 'gametype', 'spell',
   'game', 'campaign', 'sector', 'mission', 'objective', 'trigger', 'event',
   // data-driven inventory, gear and HUD defs (GameData/Global/Defs)
-  'item', 'gearset', 'gearrules', 'equipslot', 'hudelement', 'gearfit'
+  'item', 'gearset', 'gearrules', 'equipslot', 'hudelement', 'gearfit',
+  // RPG defs (GameData/Global/Npc): NPCs, dialogue, quests, trade and travel
+  'character', 'dialogue', 'quest', 'catalog', 'loot', 'gather', 'route', 'hub'
 ]);
 
 // The parser knows exactly these body keys. Everything else is warned about and dropped.
@@ -100,7 +102,15 @@ const ENTITY_TYPE_DOCS = {
   gearrules: 'Global gear balance def (named `GearRules`): whole-percent caps (`pierce_cap`, `move_cap`, `loot_cap`, `dodge_cap`), `crit_multiplier`, `vial_seconds`, `max_pouch`.',
   equipslot: 'Equipment-slot def (global) extending `EquipSlot`: `title` label, `index` 0..7 engine slot, and `row` inventory panel row.',
   hudelement: 'Data-driven HUD/menu element (global) extending `HudElement`: visibility, order, scale limits, art, colours and layout numbers drawn by C++ (`UI/AngelHud.hpp`, `HudDefs.hpp`).',
-  gearfit: 'Per-character worn-gear fit def (global): how equipped gear sits on one character model.'
+  gearfit: 'Per-character worn-gear fit def (global): how equipped gear sits on one character model.',
+  character: 'NPC character def (GameData/Global/Npc/Characters): `role` (talk/quest/merchant/transport), `world`, `pos`, `yaw`, `model`, `height`, `head_height`, `dialogue`, `greeting`, `catalog`, `routes` and patrol points.',
+  dialogue: 'Dialogue node: `text`, optional `voice`/`cue`, `choiceN`, `nextN`, conditions `ifN` and actions `doN`.',
+  quest: 'Quest def: `giver`, `turnin`, `requires`, `level`, `faction`, `goalN = "kill Walker 4"` (or collect/talk), rewards and `repeatable`.',
+  catalog: 'Merchant catalog: `sell_rate` plus `itemN = "HealthVial price=120 stock=5 restock=300 level=1"`. Stock, restock and level gates are enforced by the merchant UI.',
+  loot: 'Loot table entry: `source` monster, `item`, `chance`, `min`, `max`, optional quest-gated drop, `world` and `area = "x y radius"`.',
+  gather: 'Harvestable node: `item`, `world`, `respawn`, `min`, `max`, and `spot1..16 = "x y z"` world positions.',
+  route: 'Flight or portal route: `kind` (flight/portal), `world`, `pos`, `price`, `speed`, `altitude` and optional `condition`.',
+  hub: 'Safe hub circle: `world`, `pos` and `radius`; monsters do not attack or enter.'
 };
 
 const EXTENDS_DOC = '`extends "BaseDef"` — inheritance clause in the entity header (the base name must be double-quoted). The registry merges fields the child did not author: text fields (child wins when non-empty), stats/actions/variants per key/name, while `abstract`, name, type and `sourcePath` stay the child\'s. Unknown bases and `extends` cycles are reported by `EntityInherit`.';
@@ -459,7 +469,45 @@ const STAT_DOCS = {
   button_width: 'Utility button width in pixels.',
   button_height: 'Utility button height in pixels.',
   button_top: 'Utility button top offset in pixels.',
-  max_pips: 'Maximum ammo pips drawn by Hud_Weapon.'
+  max_pips: 'Maximum ammo pips drawn by Hud_Weapon.',
+  // RPG / NPC defs (GameData/Global/Npc)
+  yaw: 'Facing angle in degrees (NPC character, `Mesh.Static` convention).',
+  dialogue: 'Root dialogue node id for an NPC character.',
+  greeting: 'Short line shown when the player comes into greeting range.',
+  model: 'Model path for the NPC character (a GLB figure or cut-out).',
+  head_height: 'Height of the name tag above the feet; defaults to `height` when a prop makes the model taller than its owner.',
+  catalog: 'Merchant catalog def id stocked by this character.',
+  routes: 'Comma-separated route ids offered by a flight master or portal master.',
+  patrol1: 'Patrol waypoint `(x, y, z)` for an NPC character (patrol1..patrolN).',
+  tint: 'RGB tint `(r, g, b)` applied to the NPC model.',
+  voice: 'Optional voice cue id (no recordings ship; metadata only).',
+  cue: 'Optional sound cue id for a dialogue node.',
+  choice1: 'Dialogue choice label (choice1..choiceN); pairs with `nextN`, `ifN` and `doN`.',
+  next1: 'Dialogue node reached by choiceN (or empty to close).',
+  if1: 'Condition guarding dialogue choiceN, joined with `;`; `!` negates. Supports `quest:ID=state`, `level>=N`, `class=X`, `faction=X`, `rep:F>=N`, `money>=N`, `item:Name>=N`.',
+  do1: 'Action run when dialogue choiceN is picked: `accept:q`, `turnin:q`, `shop:catalog`, `travel:route`, `teleport:route`, `event:name`, `join:faction`, `rep:faction+10`.',
+  giver: 'NPC character id that starts the quest.',
+  turnin: 'NPC character id that accepts the completed quest.',
+  faction: 'Faction id used by quest/condition checks.',
+  goal1: 'Quest goal `"kill Walker 4"`, `"collect Item 2"` or `"talk npc_id"` (goal1..goalN).',
+  reward_xp: 'Quest XP reward.',
+  reward_money: 'Quest money (copper) reward.',
+  reward_item1: 'Quest item reward `"ItemName count"` (reward_item1..reward_itemN).',
+  reward_rep: 'Quest faction reputation reward.',
+  repeatable: '1 = the quest can be accepted again after completion.',
+  sell_rate: 'Fraction of an item\'s sell price a merchant pays (e.g. 0.25 = 25%).',
+  item1: 'Catalog stock entry `"ItemName price=120 stock=5 restock=300 level=1"` (item1..itemN); stock, restock seconds and level gate are optional.',
+  chance: 'Loot drop chance in percent.',
+  min: 'Minimum roll count for a loot/gather node.',
+  max: 'Maximum roll count for a loot/gather node.',
+  quest: 'Quest id that gates a loot drop: the item only drops while that quest needs it.',
+  area: 'Loot drop area `"x y radius"` in the authored world.',
+  respawn: 'Gather node respawn time in seconds (per player).',
+  spot1: 'Gather spot world position `"x y z"` (spot1..spot16).',
+  kind: 'Route kind: `flight` or `portal`.',
+  price: 'Route price in copper.',
+  altitude: 'Flight route cruise altitude in world units.',
+  condition: 'Optional condition string gating a route, using the same grammar as dialogue `ifN`.'
 };
 
 const HOOK_DOCS = {

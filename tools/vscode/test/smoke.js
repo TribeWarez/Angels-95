@@ -276,7 +276,8 @@ function testGrammars() {
         'actions/hook regions must exist');
       check(!!grammar.repository['entity-extends'], 'entity-extends grammar rule must exist');
       const headerRegex = grammar.repository['entity-header-valid'].match;
-      for (const t of ['item', 'gearset', 'gearrules', 'equipslot', 'hudelement', 'gearfit']) {
+      for (const t of ['item', 'gearset', 'gearrules', 'equipslot', 'hudelement', 'gearfit',
+        'character', 'dialogue', 'quest', 'catalog', 'loot', 'gather', 'route', 'hub']) {
         check(headerRegex.includes(t), `ozls grammar should accept entity type '${t}'`);
       }
       check(/title\|description\|abstract/.test(grammar.repository['top-keys'].match),
@@ -464,6 +465,32 @@ function testOzls() {
   check(model.entity && model.entity.name === 'pistol_01', 'entity name should parse');
   check(model.entity && model.entity.type === 'weapon', 'entity type should parse');
   check(model.entity && model.entity.validType, 'weapon should be a known type');
+  // RPG defs under GameData/Global/Npc are real LightningScript entity types.
+  const npcText = read('GameData/Global/Npc/Characters/npc_quartermaster.ozls');
+  const npcModel = ozls._test.getModel(fakeDocument(npcText, 'ozls', 'npc_quartermaster.ozls'));
+  check(npcModel.entity && npcModel.entity.type === 'character' && npcModel.entity.validType,
+    'character should be a known LightningScript entity type');
+  check(npcModel.problems.length === 0,
+    `npc_quartermaster.ozls should be clean, got ${npcModel.problems.length}`);
+  const rpgTypes = ['dialogue', 'quest', 'catalog', 'loot', 'gather', 'route', 'hub'];
+  for (const t of rpgTypes) {
+    const rpgModel = ozls._test.getModel(fakeDocument(
+      `entity "rpg_test" : ${t} {\n    stats {\n        value = 1\n    }\n}\n`, 'ozls', t + '.ozls'));
+    check(rpgModel.entity && rpgModel.entity.validType && rpgModel.problems.length === 0,
+      `${t} should be a known LightningScript entity type`);
+  }
+  const npcDir = path.join(ROOT, 'GameData/Global/Npc');
+  const npcFiles = fs.readdirSync(npcDir, { recursive: true }).filter((f) => f.endsWith('.ozls'));
+  let npcProblems = 0;
+  for (const f of npcFiles) {
+    const m = ozls._test.getModel(fakeDocument(read('GameData/Global/Npc/' + f), 'ozls', String(f)));
+    if (!m.entity || !m.entity.validType || m.problems.length) {
+      npcProblems++;
+      console.error(`  RPG def ${f} reported: ${m.problems.map((p) => p.message).join('; ')}`);
+    }
+  }
+  check(npcFiles.length >= 50 && npcProblems === 0,
+    `all ${npcFiles.length} RPG defs should parse cleanly, saw ${npcProblems} with problems`);
   check(model.stats && model.stats.entries.length > 10, 'weapon stats should parse');
   check(model.actions && model.actions.hooks.length === 2, 'weapon should expose 2 action hooks');
   check(model.problems.length === 0, `Pistol_01.ozls should be clean, got ${model.problems.length}`);

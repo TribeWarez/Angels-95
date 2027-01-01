@@ -17,6 +17,10 @@ static const int ID_PAWN_SPAWN     = 103;
 static const int ID_PAWN_REFRESH   = 104;
 static const int ID_PAWN_SHOW_HIDDEN = 106;
 static const int ID_PAWN_TREE      = 105;
+// Context menu on an Actor-Hierarchy leaf (right-click Properties / Open Script).
+static const int ID_PAWN_CTX_PROPS  = 120;
+static const int ID_PAWN_CTX_SCRIPT = 121;
+static const int ID_PAWN_CTX_SPAWN  = 122;
 
 static HTREEITEM AddTreeItem(HWND hTree, HTREEITEM hParent, const wchar_t* text, LPARAM lParam) {
     TVINSERTSTRUCTW tvis = {};
@@ -475,6 +479,82 @@ static bool SpawnSelectedPawnTreeItem(HWND hTree) {
     return true;
 }
 
+// Read a tree item's "typeTag|defName" lParam. Returns false for a category or
+// an unreadable item.
+static bool PawnTreeItemParam(HWND hTree, HTREEITEM hItem,
+                              std::string& typeTag, std::string& defName) {
+    typeTag.clear();
+    defName.clear();
+    if (!hTree || !hItem) return false;
+    TVITEMW item = {};
+    item.hItem = hItem;
+    item.mask = TVIF_PARAM;
+    if (!SendMessage(hTree, TVM_GETITEMW, 0, (LPARAM)&item)) return false;
+    SplitTreeParam((const char*)item.lParam, typeTag, defName);
+    return true;
+}
+
+// The def whose Properties / script a leaf opens. A player start is placed as
+// the "AngelPlayer" pseudo-leaf but its def is Player.ozls.
+static std::string LeafDefName(const std::string& typeTag, const std::string& defName) {
+    if (typeTag == "playerstart") return "Player";
+    return defName;
+}
+
+// Leaves backed by an .ozls def (or a PawnDefs/*.cfg fallback) can open
+// Properties and a script. Categories and engine-only markers cannot.
+static bool LeafHasDef(const std::string& typeTag, const std::string& defName) {
+    if (defName.empty()) return false;
+    if (typeTag == "playerstart") return true;   // the Player def
+    if (typeTag == "pickup" || typeTag == "metadata")
+        return LightningEntityRegistry::Instance().Find(defName) != nullptr;
+    if (typeTag == "enemy") {
+        // EnemyPawn leaves come from PawnDefs/*.cfg; most also have a script def.
+        if (LightningEntityRegistry::Instance().Find(defName) != nullptr) return true;
+        for (const auto& pd : PawnSystem::Instance().GetDefs())
+            if (pd.name == defName) return true;
+        return fs::exists(fs::current_path() / "GameData" / "Pawn" / "PawnDefs" / (defName + ".cfg"));
+    }
+    return false;
+}
+
+static void ShowPawnLeafMenu(HWND hwnd, HWND hTree, HTREEITEM hItem, POINT screenPt) {
+    if (!hItem) return;
+    SendMessage(hTree, TVM_SELECTITEM, TVGN_CARET, (LPARAM)hItem);
+    std::string typeTag, defName;
+    if (!PawnTreeItemParam(hTree, hItem, typeTag, defName) || !LeafHasDef(typeTag, defName))
+        return;
+
+    HMENU menu = CreatePopupMenu();
+    AppendMenuW(menu, MF_STRING, ID_PAWN_CTX_PROPS, L"Properties");
+    AppendMenuW(menu, MF_STRING, ID_PAWN_CTX_SCRIPT, L"Open Script");
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING, ID_PAWN_CTX_SPAWN, L"Spawn Selected");
+    SetMenuDefaultItem(menu, ID_PAWN_CTX_PROPS, FALSE);
+
+    // TrackPopupMenu dismisses itself immediately unless its owner is foreground.
+    SetForegroundWindow(hwnd);
+    const int cmd = (int)TrackPopupMenu(menu,
+        TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN, screenPt.x, screenPt.y, 0, hwnd, nullptr);
+    DestroyMenu(menu);
+    PostMessage(hwnd, WM_NULL, 0, 0);
+
+    const std::string target = LeafDefName(typeTag, defName);
+    if (cmd == ID_PAWN_CTX_PROPS) {
+        ShowDefPropertiesFor(target);
+    } else if (cmd == ID_PAWN_CTX_SCRIPT) {
+        if (!OpenScriptForDef(target)) {
+            MessageBoxA(hwnd, ("No script source found for '" + defName + "'.").c_str(),
+                        "Open Script", MB_OK | MB_ICONINFORMATION);
+        }
+    } else if (cmd == ID_PAWN_CTX_SPAWN) {
+        if (!SpawnSelectedPawnTreeItem(hTree)) {
+            MessageBoxA(hwnd, "Select a leaf (and, for meshes, a model in the\n"
+                              "Model Browser) before spawning.", "Spawn", MB_OK | MB_ICONINFORMATION);
+        }
+    }
+}
+
 // Lay the Actor-Hierarchy controls out to fill the current client area so the
 // tree (and buttons) track window resizes.
 //
@@ -535,24 +615,61 @@ static LRESULT CALLBACK PawnMgrProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
     case WM_NOTIFY: {
         NMHDR* nm = (NMHDR*)l;
         if (nm->idFrom == ID_PAWN_TREE && nm->code == NM_DBLCLK) {
-            // Informational only â€” spawning is done via the "Spawn Selected"
-            // button so a context-menu right-click never adds duplicates.
-            TVITEMW item;
-            item.hItem = (HTREEITEM)SendMessage(hTree, TVM_GETNEXTITEM, TVGN_CARET, 0);
-            item.mask = TVIF_PARAM;
-            if (item.hItem && SendMessage(hTree, TVM_GETITEMW, 0, (LPARAM)&item)) {
-                std::string typeTag, defName;
-                SplitTreeParam((const char*)item.lParam, typeTag, defName);
-                if (!defName.empty()) {
-                    char msgBuf[256];
-                    snprintf(msgBuf, sizeof(msgBuf),
-                             "Type: %s\nDefinition: %s\n\nUse \"Spawn Selected\" to place it.",
-                             typeTag.c_str(), defName.c_str());
-                    MessageBoxA(hwnd, msgBuf, "Entity Info", MB_OK);
-                }
+            // Hit-test the cursor for the real item handle (iItem in
+            // NMITEMACTIVATE is not an HTREEITEM on 64-bit Windows, and
+            // ptAction is not reliable across comctl versions).
+            POINT pt;
+            GetCursorPos(&pt);
+            ScreenToClient(hTree, &pt);
+            TVHITTESTINFO ht = {};
+            ht.pt = pt;
+            HTREEITEM hItem = (HTREEITEM)SendMessage(hTree, TVM_HITTEST, 0, (LPARAM)&ht);
+            if (!hItem)
+                hItem = (HTREEITEM)SendMessage(hTree, TVM_GETNEXTITEM, TVGN_CARET, 0);
+            if (!hItem) break;
+
+            // Double-click opens the pawn's script in the Script Manager
+            // instead of the old informational MessageBox.
+            SendMessage(hTree, TVM_SELECTITEM, TVGN_CARET, (LPARAM)hItem);
+            std::string typeTag, defName;
+            if (!PawnTreeItemParam(hTree, hItem, typeTag, defName) ||
+                !LeafHasDef(typeTag, defName))
+                break;
+            const std::string target = LeafDefName(typeTag, defName);
+            if (!OpenScriptForDef(target)) {
+                MessageBoxA(hwnd, ("No script source found for '" + defName + "'.").c_str(),
+                            "Open Script", MB_OK | MB_ICONINFORMATION);
             }
         }
         break;
+    }
+    case WM_CONTEXTMENU: {
+        // The tree-view's DefWindowProc forwards WM_CONTEXTMENU here with the
+        // cursor position in SCREEN coordinates. Handling it here (rather than
+        // NM_RCLICK) is what makes right-click reliable for a selected leaf.
+        HWND from = (HWND)w;
+        if (from != hTree && from != hwnd) break;
+        POINT screen;
+        if (l == (LPARAM)-1) {
+            // Keyboard menu key / Shift+F10: anchor at the selected row.
+            HTREEITEM sel = (HTREEITEM)SendMessage(hTree, TVM_GETNEXTITEM, TVGN_CARET, 0);
+            RECT row = {};
+            if (!sel || !SendMessage(hTree, TVM_GETITEMRECT, TRUE, (LPARAM)&row))
+                return 0;
+            screen.x = row.left;
+            screen.y = row.bottom;
+            ClientToScreen(hTree, &screen);
+        } else {
+            screen.x = (short)LOWORD(l);
+            screen.y = (short)HIWORD(l);
+        }
+        POINT client = screen;
+        ScreenToClient(hTree, &client);
+        TVHITTESTINFO ht = {};
+        ht.pt = client;
+        HTREEITEM hItem = (HTREEITEM)SendMessage(hTree, TVM_HITTEST, 0, (LPARAM)&ht);
+        if (hItem) ShowPawnLeafMenu(hwnd, hTree, hItem, screen);
+        return 0;
     }
     case WM_COMMAND: {
         int id = LOWORD(w);

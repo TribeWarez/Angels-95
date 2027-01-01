@@ -560,7 +560,8 @@ bool EditorUi_HandleMessage(void* msgPtr) {
         return true;
     }
 
-    const bool isEdit = EditorUi_IsClass(focus, L"EDIT");
+    const bool isEdit = EditorUi_IsClass(focus, L"EDIT") ||
+                        EditorUi_IsClass(focus, MSFTEDIT_CLASS);
 
     // A COMBOBOX owns an EDIT child; Ctrl+A / Ctrl+Backspace / Enter all target
     // that child. Without this they were dead inside every dropdown's text field
@@ -568,7 +569,8 @@ bool EditorUi_HandleMessage(void* msgPtr) {
     HWND editTarget = isEdit ? focus : nullptr;
     if (!editTarget && EditorUi_IsClass(focus, L"COMBOBOX"))
         editTarget = GetWindow(focus, GW_CHILD);
-    const bool editLike = editTarget && EditorUi_IsClass(editTarget, L"EDIT");
+    const bool editLike = editTarget && (EditorUi_IsClass(editTarget, L"EDIT") ||
+                                         EditorUi_IsClass(editTarget, MSFTEDIT_CLASS));
 
     if (ctrl && (msg->wParam == 'A' || msg->wParam == 'a') && editLike) {
         SendMessageW(editTarget, EM_SETSEL, 0, (LPARAM)-1);

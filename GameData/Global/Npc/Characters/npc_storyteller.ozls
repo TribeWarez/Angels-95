@@ -9,7 +9,7 @@ entity "npc_storyteller" : character extends "NpcBase" {
         dialogue = d_storyteller_root
         greeting = "Warm yourself."
         model = GameData/Global/Models/Npc/ysolt.glb
-        height = 2.70
+        height = 1.89
         tint = (230, 190, 230)
     }
 }

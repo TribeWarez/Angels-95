@@ -3,7 +3,7 @@ entity "NpcBase" : character {
     abstract = true
     stats {
         model = GameData/Pawn/Player/Plague_Arcanist.glb
-        height = 3.0
+        height = 2.25
         talk_radius = 5
         look_radius = 14
         greet_radius = 9

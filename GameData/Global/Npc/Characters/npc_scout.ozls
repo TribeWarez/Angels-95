@@ -9,7 +9,7 @@ entity "npc_scout" : character extends "NpcBase" {
         dialogue = d_scout_root
         greeting = "Keep your voice down."
         model = GameData/Global/Models/Npc/teren.glb
-        height = 2.94
+        height = 2.18
         tint = (160, 190, 230)
     }
 }

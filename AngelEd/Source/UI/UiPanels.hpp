@@ -109,6 +109,10 @@ void RefreshPawnManager();
 // selected def selected. Safe to call whether or not the panel is open (the
 // backing list is what a later open shows).
 void RefreshScriptManager();
+// Open the Script Manager on the source of a def (or its PawnDefs .cfg when
+// the pawn has no .ozls). Used by the Pawn Manager's double-click and context
+// menu. Returns false when no source file exists for the name.
+bool OpenScriptForDef(const std::string& defName);
 void DestroyAllEditorWindows();
 void ShowSoundManager(bool show);
 void ShowTextureManager(bool show);
@@ -174,6 +178,7 @@ inline bool EditorUi_HandleMessage(void*) { return false; }
 inline bool EditorUi_ViewportHasFocus() { return true; }
 inline void RefreshPawnManager() {}
 inline void RefreshScriptManager() {}
+inline bool OpenScriptForDef(const std::string&) { return false; }
 inline void DestroyAllEditorWindows() {}
 inline void ShowSoundManager(bool) {}
 inline void ShowTextureManager(bool) {}

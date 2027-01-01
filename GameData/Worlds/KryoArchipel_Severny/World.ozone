@@ -1,4 +1,4 @@
-# OZONE world – KryoArchipel_Severny (Hydrosis Prime / Dusk Falls)
+﻿# OZONE world â€“ KryoArchipel_Severny (Hydrosis Prime / Dusk Falls)
 # Dusk-lit cascade terraces: three levels stepping 16 -> 8 -> 0, two waterfalls,
 # a ruined aqueduct over the upper fall, stepping stones through the basin and a
 # lookout exit. Format: ozone v1.0
@@ -36,56 +36,52 @@ add box 0 52 3.5 60 9 12 0 texPath=GameData/Worlds/World_endless_snow/oztex/tile
 add box 60 52 -0.5 60 1 12 0 texPath=GameData/Worlds/World_endless_snow/oztex/tileset/03_floor_snow_a4_32.png texScaleU=1 texScaleV=1
 
 # --- Stair run A: T1 (16) down to T2 (8), 0.9 risers, at y 52 ---
-add box -28.5 52 11.55 3 7.1 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1
-add box -25.5 52 11.1 3 6.2 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1
-add box -22.5 52 10.65 3 5.3 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1
-add box -19.5 52 10.2 3 4.4 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1
-add box -16.5 52 9.75 3 3.5 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1
-add box -13.5 52 9.3 3 2.6 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1
-add box -10.5 52 8.85 3 1.7 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1
-add box -7.5 52 8.4 3 0.8 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1
+add box -28.5 52 11.55 3 7.1 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1 flags=16
+add box -25.5 52 11.1 3 6.2 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1 flags=16
+add box -22.5 52 10.65 3 5.3 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1 flags=16
+add box -19.5 52 10.2 3 4.4 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1 flags=16
+add box -16.5 52 9.75 3 3.5 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1 flags=16
+add box -13.5 52 9.3 3 2.6 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1 flags=16
+add box -10.5 52 8.85 3 1.7 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1 flags=16
+add box -7.5 52 8.4 3 0.8 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1 flags=16
 
 # --- Stair run B: T2 (8) down to T3 (0), at y 52 ---
-add box 31.5 52 3.55 3 7.1 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1
-add box 34.5 52 3.1 3 6.2 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1
-add box 37.5 52 2.65 3 5.3 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1
-add box 40.5 52 2.2 3 4.4 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1
-add box 43.5 52 1.75 3 3.5 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1
-add box 46.5 52 1.3 3 2.6 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1
-add box 49.5 52 0.85 3 1.7 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1
-add box 52.5 52 0.4 3 0.8 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1
+add box 31.5 52 3.55 3 7.1 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1 flags=16
+add box 34.5 52 3.1 3 6.2 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1 flags=16
+add box 37.5 52 2.65 3 5.3 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1 flags=16
+add box 40.5 52 2.2 3 4.4 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1 flags=16
+add box 43.5 52 1.75 3 3.5 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1 flags=16
+add box 46.5 52 1.3 3 2.6 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1 flags=16
+add box 49.5 52 0.85 3 1.7 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1 flags=16
+add box 52.5 52 0.4 3 0.8 12 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1 flags=16
 
 # --- Cascade sheets: 0.1 clear of the terrace face, scrolling downward.
-# waterfall_streaks.png carries its own alpha; the gaps read as falling water.
+# krz_waterfall_256.png is a seamless alpha streak curtain; the gaps read as falling water.
 # flags = UNLIT 2048 | TRANSLUCENT 128 | TWO_SIDED 1024 | PAN_V 524288 | NO_BSP_CUTS 268435456
-add box -29.9 0 12.15 0.2 8.3 16 0 texPath=GameData/Global/EFX/waterfall_streaks.png texScaleU=1 texScaleV=1 flags=268962944 surfAlpha=0.9 panV=-0.35
-add box 30.1 0 4.15 0.2 8.3 16 0 texPath=GameData/Global/EFX/waterfall_streaks.png texScaleU=1 texScaleV=1 flags=268962944 surfAlpha=0.9 panV=-0.35
+add box -29.9 0 12.15 0.2 8.3 16 0 texPath=GameData/Worlds/KryoArchipel_Severny/oztex/krz_waterfall_256.png texScaleU=0.5 texScaleV=0.25 flags=268962944 surfAlpha=0.95 panV=-0.5
+add box 30.1 0 4.15 0.2 8.3 16 0 texPath=GameData/Worlds/KryoArchipel_Severny/oztex/krz_waterfall_256.png texScaleU=0.5 texScaleV=0.25 flags=268962944 surfAlpha=0.95 panV=-0.5
 
-# --- Impact foam: fast band on the receiving water, churn wall, faster than the drop
-add box -27 0 8.45 3 0.2 14 0 texPath=GameData/Global/EFX/foam.png texScaleU=1 texScaleV=2 flags=788480 surfAlpha=0.9 panU=0.5
-add box -29.6 0 9.4 0.3 2.4 12 0 texPath=GameData/Global/EFX/waterfall_streaks.png texScaleU=1 texScaleV=1 flags=268962944 surfAlpha=0.55 panV=-1.2
-add box 33 0 0.45 3 0.2 14 0 texPath=GameData/Global/EFX/foam.png texScaleU=1 texScaleV=2 flags=788480 surfAlpha=0.9 panU=0.5
-add box 30.4 0 1.4 0.3 2.4 12 0 texPath=GameData/Global/EFX/waterfall_streaks.png texScaleU=1 texScaleV=1 flags=268962944 surfAlpha=0.55 panV=-1.2
+# --- Impact foam: soft drifting band on the receiving water at the foot of each cascade
+add box -27 0 8.45 3 0.2 14 0 texPath=GameData/Worlds/KryoArchipel_Severny/oztex/krz_foam_256.png texScaleU=0.4 texScaleV=0.2 flags=788608 surfAlpha=0.7 panU=0.35
+add box 33 0 0.45 3 0.2 14 0 texPath=GameData/Worlds/KryoArchipel_Severny/oztex/krz_foam_256.png texScaleU=0.4 texScaleV=0.2 flags=788608 surfAlpha=0.7 panU=0.35
 
 # --- Upper pool (T1): 20 x 18, rims on three sides, open to the lip ---
-add box -44 0 16.2 20 0.3 18 0 texPath=GameData/Global/EFX/water_pool.png texScaleU=1.5 texScaleV=1.5 flags=264320 surfAlpha=0.8 panU=0.04 panV=0.02
-add box -44 9.8 16.3 22 0.6 0.8 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=0.5
-add box -44 -9.8 16.3 22 0.6 0.8 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=0.5
-add box -54.8 0 16.3 0.8 0.6 19.6 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=0.5 texScaleV=1
+add box -44 0 16.2 20 0.3 18 0 texPath=GameData/Worlds/KryoArchipel_Severny/oztex/krz_water_256.png texScaleU=0.5 texScaleV=0.5 flags=264320 surfAlpha=0.8 panU=0.04 panV=0.02
+add box -44 9.8 16.3 22 0.6 0.8 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=0.5 flags=16
+add box -44 -9.8 16.3 22 0.6 0.8 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=0.5 flags=16
+add box -54.8 0 16.3 0.8 0.6 19.6 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=0.5 texScaleV=1 flags=16
 
 # --- Middle pool (T2), directly under cascade 1: x -29..-3 ---
-add box -16 0 8.2 26 0.3 18 0 texPath=GameData/Global/EFX/water_pool.png texScaleU=1.5 texScaleV=1.5 flags=264320 surfAlpha=0.8 panU=0.05 panV=0.03
-add box -16 9.8 8.3 28 0.6 0.8 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=0.5
-add box -16 -9.8 8.3 28 0.6 0.8 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=0.5
-add box -2.6 0 8.3 0.8 0.6 19.6 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=0.5 texScaleV=1
-add box -3.2 0 8.35 0.8 0.2 18 0 texPath=GameData/Global/EFX/foam.png texScaleU=1 texScaleV=6 flags=788480 surfAlpha=0.6 panU=0.2
+add box -16 0 8.2 26 0.3 18 0 texPath=GameData/Worlds/KryoArchipel_Severny/oztex/krz_water_256.png texScaleU=0.5 texScaleV=0.5 flags=264320 surfAlpha=0.8 panU=0.05 panV=0.03
+add box -16 9.8 8.3 28 0.6 0.8 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=0.5 flags=16
+add box -16 -9.8 8.3 28 0.6 0.8 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=0.5 flags=16
+add box -2.6 0 8.3 0.8 0.6 19.6 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=0.5 texScaleV=1 flags=16
 
 # --- Lower basin (T3), directly under cascade 2: x 31..57 ---
-add box 44 0 0.2 26 0.3 22 0 texPath=GameData/Global/EFX/water_pool.png texScaleU=1.5 texScaleV=1.5 flags=264320 surfAlpha=0.8 panU=0.06 panV=0.02
-add box 44 11.8 0.3 28 0.6 0.8 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=0.5
-add box 44 -11.8 0.3 28 0.6 0.8 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=0.5
-add box 57.4 0 0.3 0.8 0.6 23.6 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=0.5 texScaleV=1
-add box 56.8 0 0.35 0.8 0.2 22 0 texPath=GameData/Global/EFX/foam.png texScaleU=1 texScaleV=6 flags=788480 surfAlpha=0.6 panU=0.2
+add box 44 0 0.2 26 0.3 22 0 texPath=GameData/Worlds/KryoArchipel_Severny/oztex/krz_water_256.png texScaleU=0.5 texScaleV=0.5 flags=264320 surfAlpha=0.8 panU=0.06 panV=0.02
+add box 44 11.8 0.3 28 0.6 0.8 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=0.5 flags=16
+add box 44 -11.8 0.3 28 0.6 0.8 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=0.5 flags=16
+add box 57.4 0 0.3 0.8 0.6 23.6 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=0.5 texScaleV=1 flags=16
 
 # --- Ruined aqueduct over the upper cascade (walkable from T1) ---
 add box -24 -12 13 1.4 10 1.4 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_01.png texScaleU=1 texScaleV=1
@@ -106,8 +102,8 @@ add box 53 0 0.45 2.2 0.9 2.2 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_
 
 # --- Lookout platform + steps + parapet ---
 add box 84 0 1 8 2 20 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_01.png texScaleU=1 texScaleV=1
-add box 78.5 0 0.34 1 0.67 4 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1
-add box 79.5 0 0.67 1 1.34 4 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1
+add box 78.5 0 0.34 1 0.67 4 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1 flags=16
+add box 79.5 0 0.67 1 1.34 4 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=1 flags=16
 add box 79.5 -9 2.5 8 1 0.6 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=0.5
 add box 79.5 9 2.5 8 1 0.6 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=1 texScaleV=0.5
 add box 87.5 0 2.5 0.6 1 18 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_02.png texScaleU=0.5 texScaleV=1
@@ -144,10 +140,11 @@ add pln 50 -43 0.96 0 0 1 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_04.p
 add pln 70 -20 0.06 0 0 1 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_04.png texScaleU=0.6 texScaleV=0.6 flags=268435456
 
 # --- End ridges: low rock (12 tall) so the sky stays open above the terraces ---
-add box 0 59 5 190 12 2 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_04.png texScaleU=2 texScaleV=1
-add box 0 -57 5 190 12 2 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_04.png texScaleU=2 texScaleV=1
-add box -91 0 5 2 12 118 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_04.png texScaleU=1 texScaleV=2
-add box 91 0 5 2 12 118 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_04.png texScaleU=1 texScaleV=2
+add box 0 59 5 190 12 2 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_04.png texScaleU=2 texScaleV=1 flags=16
+add box 0 -57 5 190 12 2 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_04.png texScaleU=2 texScaleV=1 flags=16
+add box -91 0 5 2 12 118 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_04.png texScaleU=1 texScaleV=2 flags=16
+add box 91 -19.5 5 2 12 79 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_04.png texScaleU=1 texScaleV=2 flags=16
+add box 91 47.5 5 2 12 23 0 texPath=GameData/Tex/Tileset/Egypt/eg_mainstone_04.png texScaleU=1 texScaleV=2 flags=16
 
 # Entities
 playerstart -84 0 16 90
@@ -175,7 +172,7 @@ light point 64 -16 1.4 255 170 70 0.7 12 effect=2
 light point 64 16 1.4 255 170 70 0.7 12 effect=2
 
 # Zones: names must match the sibling .ozls entity names exactly.
-zone sky -93 -59 -6 93 59 50 1 name=duskfalls_sky gravity=18 jump=9 terminal=60 water_gravity=8 water_drag=0.95 swim_up=5 ladder_speed=6 fly_mult=1.5
+zone sky -1000 -500 -40 600 500 200 1 name=duskfalls_sky gravity=18 jump=9 terminal=60 water_gravity=8 water_drag=0.95 swim_up=5 ladder_speed=6 fly_mult=1.5
 zone water -54 -9 15 -34 9 18 1 name=duskfalls_upper gravity=18 jump=9 terminal=60 water_gravity=7 water_drag=0.92 swim_up=4.5 ladder_speed=6 fly_mult=1.5
 zone water -29 -9 7 -3 9 10 1 name=duskfalls_middle gravity=18 jump=9 terminal=60 water_gravity=7 water_drag=0.92 swim_up=4.5 ladder_speed=6 fly_mult=1.5
 zone water 31 -11 -1 57 11 3 1 name=duskfalls_basin gravity=18 jump=9 terminal=60 water_gravity=7 water_drag=0.92 swim_up=4.5 ladder_speed=6 fly_mult=1.5
@@ -186,11 +183,7 @@ trigger Trigger_EnterVolume -34 -8 15 -32 8 18 once
 # Campaign exit on the lookout. Spawn lands inside Refinery_Complex_02B's floor.
 portal Refinery_Complex_02B 82 -4 2 86 4 7.5 0 0 1 bidir
 
-# Cascade mist (authored direction is Z-up: 0 0 1 = up, negative gravity settles it)
-ParticleEmitter mist -29 6 8.2 18 2.5 1.8 22 0.2 1.8 230 235 240 190 200 215 -0.5 8 0 0 1 0
-ParticleEmitter mist -29 -6 8.2 18 2.5 1.8 22 0.2 1.8 230 235 240 190 200 215 -0.5 8 0 0 1 0
-ParticleEmitter mist 31 6 0.2 18 2.5 1.8 22 0.2 1.8 230 235 240 190 200 215 -0.5 8 0 0 1 0
-ParticleEmitter mist 31 -6 0.2 18 2.5 1.8 22 0.2 1.8 230 235 240 190 200 215 -0.5 8 0 0 1 0
+# Campfires (cascade mist emitters were removed: their big white puffs read as floating dust)
 ParticleEmitter fire -24 -22 8.9 26 0.8 2.6 10 0.35 0.05 255 175 70 255 60 0 -2 5 0 0 1 0
 ParticleEmitter fire -24 22 8.9 26 0.8 2.6 10 0.35 0.05 255 175 70 255 60 0 -2 5 0 0 1 0
 ParticleEmitter fire 64 -16 0.9 26 0.8 2.6 10 0.35 0.05 255 175 70 255 60 0 -2 5 0 0 1 0
@@ -199,18 +192,7 @@ ParticleEmitter fire 64 16 0.9 26 0.8 2.6 10 0.35 0.05 255 175 70 255 60 0 -2 5 
 ParticleEmitter fly -44 0 17.2 2 4 0.3 20 0.1 0.1 255 220 120 255 180 60 0.05 12 0 0 1 0
 ParticleEmitter fly -16 0 9.2 2 4 0.3 20 0.1 0.1 255 220 120 255 180 60 0.05 12 0 0 1 0
 
-# --- Dressing: pine silhouettes, reeds, rocks ---
-Mesh.Static GameData/Worlds/World_endless_snow/Models/forest/forest_pine_1.glb -80 30 16 20 scale=1.5 tex=GameData/Global/EFX/tree_pine_needles.png wind=1
-Mesh.Static GameData/Worlds/World_endless_snow/Models/forest/forest_pine_2.glb -70 -40 16 110 scale=1.4 tex=GameData/Global/EFX/tree_pine_needles.png wind=1
-Mesh.Static GameData/Worlds/World_endless_snow/Models/forest/forest_pine_1.glb -50 40 16 200 scale=1.3 tex=GameData/Global/EFX/tree_pine_needles.png wind=1
-Mesh.Static GameData/Worlds/World_endless_snow/Models/forest/forest_pine_2.glb 10 35 8 60 scale=1.45 tex=GameData/Global/EFX/tree_pine_needles.png wind=1
-Mesh.Static GameData/Worlds/World_endless_snow/Models/forest/forest_pine_1.glb 20 -40 8 150 scale=1.35 tex=GameData/Global/EFX/tree_pine_needles.png wind=1
-Mesh.Static GameData/Worlds/World_endless_snow/Models/bushes/bush_tall_winter.glb -50 15 16 30 scale=1.2 wind=1
-Mesh.Static GameData/Worlds/World_endless_snow/Models/bushes/bush_long_winter.glb -40 -15 16 120 scale=1.1 wind=1
-Mesh.Static GameData/Worlds/World_endless_snow/Models/bushes/bush_overgrown_winter.glb 0 15 8 210 scale=1.25 wind=1
-Mesh.Static GameData/Worlds/World_endless_snow/Models/bushes/bush_tall_single_winter.glb 10 -15 8 300 scale=1.15 wind=1
-Mesh.Static GameData/Worlds/World_endless_snow/Models/bushes/bush_long_single_winter.glb 45 18 0 45 scale=1.1 wind=1
-Mesh.Static GameData/Worlds/World_endless_snow/Models/bushes/bush_tall_overgrown_winter.glb 55 -18 0 90 scale=1.2 wind=1
+# --- Dressing: rocks (the old forest_pine/bush cards were replaced by generated snow pines and frosted plants) ---
 Mesh.Static GameData/Worlds/World_endless_snow/Models/rocks/SM_RP_Rock_2m_0.glb -85 -25 16 15 scale=1.1
 Mesh.Static GameData/Worlds/World_endless_snow/Models/rocks/SM_RP_Rock_4m_1.glb -35 40 16 160 scale=0.9
 Mesh.Static GameData/Worlds/World_endless_snow/Models/rocks/SM_RP_Rock_2m_2.glb -5 -30 8 95 scale=1.0
@@ -239,4 +221,447 @@ PathNode t3_d 60 -25 0.5 radius=4 next=t3_a
 WindZone -30 -40 8 90 40 26 1 0 0.2 0.3 0.5
 levelinfo 0 8 5 0 10 50 0 GameData/Global/Sky/sky_grad_dusk.png GameData/Global/Sky/sky_grad_dusk.png
 
-# End of OZONE export – KryoArchipel_Severny (Dusk Falls)
+# End of OZONE export â€“ KryoArchipel_Severny (Dusk Falls)
+
+# Baked ground lightmap (AngelEd Tools > Build Lightmap, or Angels95 --bake-lightmap)
+lightmap oztex/lightmap.png -1000.00 -500.00 1600.00 1000.00 -12.000 152.000 0.8986 0.3370 0.2808
+
+# >>> GENERATED zone blockout (tools/gen_kryoarchipel_zone.py) - do not edit by hand; re-run the generator ---
+# Regional zone blockout: 1600 x 1000 units (x -1000..600, y -500..500), heightmap 321x201 at 5 u, z -12..140.
+# Dusk Falls keeps its hand-authored terraces at the centre; heightmap cells inside it are sunk to -3.
+# Gates: west gate x -132..-90, y -8..8, z 16 (upper terrace); east gate x 90..132, y 20..36, z 0 (lower terrace).
+# Areas:
+#   Frozen Mere                      240.0  -250.0   25.0  ice sheet, crystal islet beacon; enemies on the ice
+#   Frostspire Ruins                -650.0   270.0   42.2  broken arch, column ring, rune monoliths and ice crystals
+#   Pine Hollow                     -560.0  -260.0   30.9  snowbound camp in a pine basin (reused Silent Pines props)
+#   Westfold Watch                  -840.0   120.0   28.5  timber watchtower at the western rim; ladder zone up to the deck
+#   Frost Relay                      360.0   250.0   50.0  abandoned hydrosis relay: 2 bunkers, checkpoint gateway, pylons
+#   Frostveil Approach              -270.0     0.0   24.4  open snowfield west of the gate, first fights outside Dusk Falls
+#   Rimefield                       -120.0   260.0   26.1  rimed field north of Dusk Falls under the northern ridge
+#   White Pass                      -150.0  -300.0   26.8  south pass between Pine Hollow and the Frozen Mere
+#   Glacier Steps                    220.0    75.0   27.9  ice-rimed steps east of the lower gate
+#   Mere Shore                       395.0  -240.0   34.5  east bank of the Frozen Mere
+# Co-op: the server keeps NPC spawn heights, so every enemy group stands on flattened ground.
+heightmap oztex/heightmaps/krz_zone_hm.png oztex/spz98_snow_256.png -200.0 0.0 -12.0 1 1600 152 1000
+add box -111.00 0.00 12.00 42.00 8.00 16.00 0 texPath=GameData/Worlds/KryoArchipel_Severny/oztex/sp_stone_128.png texScaleU=0.6562 texScaleV=0.1250
+add box 111.00 28.00 -4.00 42.00 8.00 16.00 0 texPath=GameData/Worlds/KryoArchipel_Severny/oztex/sp_stone_128.png texScaleU=0.6562 texScaleV=0.1250
+add box -61.00 59.10 16.00 62.00 10.00 2.20 0 flags=16
+add box -61.00 -57.10 16.00 62.00 10.00 2.20 0 flags=16
+add box -91.00 -34.00 16.00 2.00 10.00 50.00 0 flags=16
+add box -91.00 34.00 16.00 2.00 10.00 50.00 0 flags=16
+add box -200.00 440.00 90.00 1600.00 220.00 4.00 0 flags=16
+add box -200.00 -440.00 90.00 1600.00 220.00 4.00 0 flags=16
+add box -940.00 0.00 90.00 4.00 220.00 1000.00 0 flags=16
+add box 540.00 0.00 90.00 4.00 220.00 1000.00 0 flags=16
+add box 239.50 -248.00 26.60 14.00 5.20 13.00 0 flags=16
+add box -654.10 270.00 44.19 1.60 4.90 1.80 0 flags=16
+add box -645.90 270.00 44.19 1.60 4.90 1.80 0 flags=16
+add box -638.45 274.78 45.29 3.00 7.10 3.00 0 flags=16
+add box -645.22 281.55 45.29 3.00 7.10 3.00 0 flags=16
+add box -654.78 281.55 45.29 3.00 7.10 3.00 0 flags=16
+add box -661.55 274.78 45.29 3.00 7.10 3.00 0 flags=16
+add box -661.55 265.22 45.29 3.00 7.10 3.00 0 flags=16
+add box -654.78 258.45 45.29 3.00 7.10 3.00 0 flags=16
+add box -645.22 258.45 45.29 3.00 7.10 3.00 0 flags=16
+add box -638.45 265.22 45.29 3.00 7.10 3.00 0 flags=16
+add box -629.72 275.44 45.59 2.80 7.70 2.80 0 flags=16
+add box -655.44 290.28 45.59 2.80 7.70 2.80 0 flags=16
+add box -670.28 264.56 45.59 2.80 7.70 2.80 0 flags=16
+add box -644.56 249.72 45.59 2.80 7.70 2.80 0 flags=16
+add box -564.50 -255.90 32.17 4.60 3.50 5.00 0 flags=16
+add box -568.50 -264.00 31.47 3.60 2.10 3.60 0 flags=16
+add box -568.00 -256.70 31.22 2.00 1.40 2.60 0 flags=16
+add cyl -575.00 -270.00 36.42 0.60 0.60 7.00 8 0 flags=16
+add cyl -545.00 -273.00 36.42 0.60 0.60 7.00 8 0 flags=16
+add cyl -576.00 -248.00 36.42 0.60 0.60 7.00 8 0 flags=16
+add cyl -551.00 -243.00 36.42 0.60 0.60 7.00 8 0 flags=16
+add box -840.00 120.00 28.13 9.00 3.20 9.00 0 flags=16
+add box -843.00 117.00 36.93 0.90 14.40 0.90 0 flags=16
+add box -837.00 117.00 36.93 0.90 14.40 0.90 0 flags=16
+add box -837.00 123.00 36.93 0.90 14.40 0.90 0 flags=16
+add box -843.00 123.00 36.93 0.90 14.40 0.90 0 flags=16
+add box -840.00 120.00 44.43 8.00 0.60 8.00 0 flags=16
+add box -840.00 123.85 45.33 8.00 1.20 0.30 0 flags=16
+add box -843.85 120.00 45.33 0.30 1.20 7.40 0 flags=16
+add box -836.15 120.00 45.33 0.30 1.20 7.40 0 flags=16
+add box -842.50 116.15 45.33 3.00 1.20 0.30 0 flags=16
+add box -837.50 116.15 45.33 3.00 1.20 0.30 0 flags=16
+add box 347.00 237.00 53.04 10.00 9.10 14.00 0 flags=16
+add box 347.00 263.00 53.04 10.00 9.10 14.00 0 flags=16
+add box 376.00 242.30 54.84 3.20 10.70 3.40 0 flags=16
+add box 376.00 257.70 54.84 3.20 10.70 3.40 0 flags=16
+add box 388.00 274.00 55.74 2.80 12.50 2.80 0 flags=16
+add box 387.00 232.00 55.74 2.80 12.50 2.80 0 flags=16
+add box 336.00 250.00 55.74 2.80 12.50 2.80 0 flags=16
+add box -31.93 0 16.275 4.15 0.15 16 0 texPath=GameData/Worlds/KryoArchipel_Severny/oztex/krz_water_256.png texScaleU=0.15 texScaleV=0.5 flags=264320 surfAlpha=0.8 panU=0.04 panV=0.02
+add box -360.00 42.00 33.08 2.80 7.70 2.80 0 flags=16
+add box -430.00 -50.00 40.23 2.80 7.70 2.80 0 flags=16
+add box -300.00 190.00 29.50 2.80 7.70 2.80 0 flags=16
+add box -520.00 -120.00 39.63 2.80 7.70 2.80 0 flags=16
+add box -720.00 200.00 43.21 2.80 7.70 2.80 0 flags=16
+add box -880.00 -10.00 35.46 2.80 7.70 2.80 0 flags=16
+add box 40.00 280.00 24.13 2.80 7.70 2.80 0 flags=16
+add box 140.00 -140.00 39.04 2.80 7.70 2.80 0 flags=16
+add box 300.00 150.00 35.46 2.80 7.70 2.80 0 flags=16
+add box 260.00 330.00 33.67 2.80 7.70 2.80 0 flags=16
+add box 450.00 40.00 36.65 2.80 7.70 2.80 0 flags=16
+add box 470.00 -120.00 43.80 2.80 7.70 2.80 0 flags=16
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_icesheet.glb 240.00 -250.00 25.08 0.0 scale=1.00
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_tent.glb -564.50 -256.00 30.92 155.0 scale=1.00
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_campfire.glb -558.00 -261.00 30.92 0.0 scale=1.00
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_log.glb -557.40 -263.60 30.92 100.0 scale=1.00
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_logpile.glb -568.50 -264.00 30.92 25.0 scale=1.00
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_sawhorse.glb -553.00 -255.50 30.92 70.0 scale=1.00
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_chopblock.glb -555.80 -254.00 30.92 40.0 scale=1.00
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_crate.glb -568.00 -257.50 30.92 15.0 scale=1.00
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_crate.glb -568.80 -256.20 30.92 75.0 scale=0.95
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_barrel.glb -567.00 -258.80 30.92 0.0 scale=1.00
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_table.glb -551.00 -263.00 30.92 200.0 scale=1.00
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_stool.glb -551.60 -264.70 30.92 10.0 scale=1.00
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_lantern.glb -551.00 -263.00 31.84 0.0 scale=1.00
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_signpost.glb -562.00 -273.00 30.92 340.0 scale=1.00
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/sp_hollow.glb -577.00 -253.00 30.92 80.0 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_pool_upper.glb 0.00 0.00 0.00 0.0 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_pool_mid.glb 0.00 0.00 0.00 0.0 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_pool_basin.glb 0.00 0.00 0.00 0.0 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_stairs_a.glb 0.00 0.00 0.00 0.0 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_stairs_b.glb 0.00 0.00 0.00 0.0 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_stairs_lookout.glb 0.00 0.00 0.00 0.0 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_wall_n.glb 0.00 0.00 0.00 0.0 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_wall_s.glb 0.00 0.00 0.00 0.0 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_wall_w.glb 0.00 0.00 0.00 0.0 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_wall_e1.glb 0.00 0.00 0.00 0.0 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_wall_e2.glb 0.00 0.00 0.00 0.0 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_trails.glb 0.00 0.00 0.00 0.0 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_icestream.glb 0.00 0.00 0.00 0.0 scale=1.00
+Mesh.Static GameData/Worlds/World_endless_snow/Models/rocks/SM_RP_Rock_4m_2.glb -166.00 15.00 22.10 345.2 scale=0.85
+Mesh.Static GameData/Worlds/World_endless_snow/Models/rocks/SM_RP_Rock_2m_1.glb -204.00 -15.00 24.96 77.8 scale=0.95
+Mesh.Static GameData/Worlds/World_endless_snow/Models/rocks/SM_RP_Rock_4m_0.glb 158.00 12.00 9.94 38.5 scale=0.85
+Mesh.Static GameData/Worlds/World_endless_snow/Models/rocks/SM_RP_Rock_2m_3.glb 184.00 54.00 27.22 200.2 scale=1.00
+Mesh.Static GameData/Worlds/World_endless_snow/Models/rocks/SM_RP_Rock_4m_5.glb -98.00 76.00 11.72 252.5 scale=0.85
+Mesh.Static GameData/Worlds/World_endless_snow/Models/rocks/SM_RP_Rock_2m_4.glb 102.00 72.00 11.72 184.7 scale=1.00
+Mesh.Static GameData/Worlds/World_endless_snow/Models/rocks/SM_RP_Rock_4m_1.glb -104.00 -70.00 12.32 192.4 scale=0.80
+Mesh.Static GameData/Worlds/World_endless_snow/Models/rocks/SM_RP_Rock_2m_0.glb 108.00 -66.00 12.68 84.9 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_arch.glb -650.00 270.00 42.24 0.0 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_col_b.glb -638.45 274.78 42.04 62.5 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_col_whole.glb -645.22 281.55 42.04 107.5 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_col_b.glb -654.78 281.55 42.04 152.5 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_col_a.glb -661.55 274.78 42.04 197.5 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_col_b.glb -661.55 265.22 42.04 242.5 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_col_whole.glb -654.78 258.45 42.04 287.5 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_col_b.glb -645.22 258.45 42.04 332.5 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_col_a.glb -638.45 265.22 42.04 377.5 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_ruinblk.glb -644.50 267.50 42.24 30.0 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_ruinblk.glb -656.00 275.00 42.24 200.0 scale=0.90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_watchtower.glb -840.00 120.00 28.53 0.0 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_bunker_n.glb 352.00 237.00 49.99 0.0 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_bunker_s.glb 352.00 263.00 49.99 0.0 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_gateway.glb 376.00 250.00 49.99 0.0 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_pylon.glb 388.00 274.00 49.99 30.0 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_pylon.glb 387.00 232.00 49.99 120.0 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_pylon.glb 336.00 250.00 49.99 80.0 scale=1.00
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_-4_-2_0.glb -932.25 -397.66 83.30 0.0 scale=1.00 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_-4_-2_0_lod.glb loddist=140
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_-4_-1_0.glb -949.03 -154.25 89.46 0.0 scale=1.00 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_-4_-1_0_lod.glb loddist=140
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_-4_0_0.glb -946.81 110.36 78.46 0.0 scale=1.00 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_-4_0_0_lod.glb loddist=140
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_-4_1_0.glb -923.07 401.35 88.02 0.0 scale=1.00 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_-4_1_0_lod.glb loddist=140
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_-3_-2_0.glb -611.59 -432.62 76.92 0.0 scale=1.00 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_-3_-2_0_lod.glb loddist=140
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_-3_0_0.glb -646.38 259.00 36.64 0.0 scale=1.00 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_-3_0_0_lod.glb loddist=140
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_-3_1_0.glb -646.38 392.44 78.32 0.0 scale=1.00 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_-3_1_0_lod.glb loddist=140
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_-2_-2_0.glb -393.00 -426.89 67.27 0.0 scale=1.00 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_-2_-2_0_lod.glb loddist=140
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_-2_1_0.glb -377.58 388.91 57.01 0.0 scale=1.00 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_-2_1_0_lod.glb loddist=140
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_-1_-2_0.glb -104.79 -446.19 78.68 0.0 scale=1.00 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_-1_-2_0_lod.glb loddist=140
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_-1_1_0.glb -132.16 448.07 82.94 0.0 scale=1.00 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_-1_1_0_lod.glb loddist=140
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_0_-2_0.glb 135.86 -449.23 85.81 0.0 scale=1.00 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_0_-2_0_lod.glb loddist=140
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_0_-1_0.glb 239.00 -248.00 24.00 0.0 scale=1.00 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_0_-1_0_lod.glb loddist=140
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_0_0_0.glb 137.69 214.61 35.15 0.0 scale=1.00 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_0_0_0_lod.glb loddist=140
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_0_1_0.glb 133.00 430.32 83.39 0.0 scale=1.00 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_0_1_0_lod.glb loddist=140
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_1_-2_0.glb 393.04 -447.97 78.23 0.0 scale=1.00 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_1_-2_0_lod.glb loddist=140
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_1_-1_0.glb 513.26 -9.31 42.83 0.0 scale=1.00 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_1_-1_0_lod.glb loddist=140
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_1_0_0.glb 438.14 196.23 45.90 0.0 scale=1.00 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_1_0_0_lod.glb loddist=140
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_1_1_0.glb 376.43 410.50 88.10 0.0 scale=1.00 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_1_1_0_lod.glb loddist=140
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_2_-2_0.glb 548.95 -349.01 83.12 0.0 scale=1.00 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_2_-2_0_lod.glb loddist=140
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_2_-1_0.glb 548.23 -76.95 87.41 0.0 scale=1.00 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_2_-1_0_lod.glb loddist=140
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_2_0_0.glb 555.29 77.64 86.63 0.0 scale=1.00 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_2_0_0_lod.glb loddist=140
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_2_1_0.glb 564.39 397.60 103.18 0.0 scale=1.00 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_dress_2_1_0_lod.glb loddist=140
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_glow_-4_0_0.glb -796.75 31.39 30.47 0.0 scale=1.00 maxdist=150
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_glow_-3_-2_0.glb -467.24 -304.75 28.28 0.0 scale=1.00 maxdist=150
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_glow_-3_1_0.glb -648.50 273.67 42.24 0.0 scale=1.00 maxdist=150
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_glow_-2_-2_0.glb -399.40 -290.48 28.94 0.0 scale=1.00 maxdist=150
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_glow_-2_-1_0.glb -306.07 -10.89 24.64 0.0 scale=1.00 maxdist=150
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_glow_-2_0_0.glb -317.29 44.62 27.58 0.0 scale=1.00 maxdist=150
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_glow_0_-2_0.glb 188.00 -272.00 25.00 0.0 scale=1.00 maxdist=150
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_glow_1_-3_0.glb 405.18 -453.13 86.82 0.0 scale=1.00 maxdist=150
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_glow_1_-2_0.glb 358.23 -378.95 53.71 0.0 scale=1.00 maxdist=150
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_glow_1_-1_0.glb 258.00 -188.00 25.00 0.0 scale=1.00 maxdist=150
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_glow_1_1_0.glb 386.00 222.00 49.74 0.0 scale=1.00 maxdist=150
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-5_-3_0.glb -876.21 -440.16 76.27 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-5_-3_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-5_-2_0.glb -871.71 -286.23 51.94 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-5_-2_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-5_-1_0.glb -852.19 -110.60 32.22 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-5_-1_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-5_0_0.glb -857.67 110.82 32.50 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-5_0_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-5_1_0.glb -862.73 281.58 53.11 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-5_1_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-5_2_0.glb -867.04 423.20 84.48 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-5_2_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-4_-3_0.glb -692.24 -427.92 74.00 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-4_-3_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-4_-2_0.glb -688.56 -285.27 47.27 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-4_-2_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-4_-1_0.glb -707.33 -103.12 34.24 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-4_-1_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-4_0_0.glb -728.37 104.10 31.11 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-4_0_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-4_1_0.glb -695.62 281.33 53.25 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-4_1_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-4_2_0.glb -685.80 425.99 78.61 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-4_2_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-3_-3_0.glb -508.50 -430.44 63.57 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-3_-3_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-3_-2_0.glb -500.29 -293.88 30.34 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-3_-2_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-3_-1_0.glb -499.79 -123.10 34.92 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-3_-1_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-3_0_0.glb -438.64 85.56 33.56 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-3_0_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-3_1_0.glb -521.38 328.54 31.13 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-3_1_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-3_2_0.glb -536.74 428.55 60.65 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-3_2_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-2_-3_0.glb -262.66 -415.05 51.19 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-2_-3_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-2_-2_0.glb -302.72 -285.25 30.97 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-2_-2_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-2_-1_0.glb -308.73 -106.44 27.14 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-2_-1_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-2_0_0.glb -299.33 88.33 26.91 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-2_0_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-2_1_0.glb -254.48 319.54 35.58 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-2_1_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-2_2_0.glb -228.99 440.40 76.49 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-2_2_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-1_-3_0.glb -115.76 -424.53 57.63 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-1_-3_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-1_-2_0.glb -102.47 -266.98 28.82 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-1_-2_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-1_-1_0.glb -94.34 -120.58 23.81 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-1_-1_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-1_0_0.glb -117.67 113.98 21.47 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-1_0_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-1_1_0.glb -99.37 303.71 27.19 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-1_1_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-1_2_0.glb -128.15 426.77 62.20 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_-1_2_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_0_-3_0.glb 90.23 -420.49 59.70 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_0_-3_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_0_-2_0.glb 78.35 -318.52 30.74 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_0_-2_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_0_-1_0.glb 70.65 -123.17 24.63 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_0_-1_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_0_0_0.glb 62.93 123.16 22.17 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_0_0_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_0_1_0.glb 101.53 314.06 27.94 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_0_1_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_0_2_0.glb 105.96 418.66 53.09 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_0_2_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_1_-3_0.glb 277.19 -429.72 64.98 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_1_-3_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_1_-2_0.glb 250.47 -375.57 31.48 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_1_-2_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_1_-1_0.glb 307.04 -63.20 29.46 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_1_-1_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_1_0_0.glb 322.60 104.80 28.65 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_1_0_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_1_1_0.glb 264.52 281.44 33.70 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_1_1_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_1_2_0.glb 247.45 424.28 60.75 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_1_2_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_2_-3_0.glb 451.85 -435.47 68.53 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_2_-3_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_2_-2_0.glb 460.90 -374.99 39.01 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_2_-2_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_2_-1_0.glb 445.03 -84.05 37.48 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_2_-1_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_2_0_0.glb 470.03 98.75 38.15 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_2_0_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_2_1_0.glb 434.34 221.17 51.84 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_2_1_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_2_2_0.glb 551.44 442.35 88.11 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_pine_2_2_0_lod.glb loddist=90
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-7_-4_0.glb -909.90 -456.06 84.88 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-7_-3_0.glb -900.92 -371.68 52.31 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-7_-2_0.glb -889.76 -150.00 48.34 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-7_-1_0.glb -898.13 -112.01 47.51 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-7_1_0.glb -904.98 225.80 58.86 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-7_2_0.glb -907.76 297.97 60.93 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-6_-4_0.glb -747.12 -438.12 88.46 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-6_-3_0.glb -791.00 -372.64 71.19 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-6_-1_0.glb -780.05 -79.50 31.49 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-6_0_0.glb -730.94 89.01 30.72 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-6_1_0.glb -749.59 222.23 55.11 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-6_2_0.glb -763.90 291.43 85.88 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-5_-4_0.glb -628.18 -439.35 73.13 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-5_-3_0.glb -610.02 -344.74 35.58 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-5_-2_0.glb -672.00 -243.78 40.71 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-5_-1_0.glb -635.89 -32.03 33.64 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-5_0_0.glb -643.96 73.51 33.64 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-5_1_0.glb -632.53 192.33 32.42 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-5_2_0.glb -687.18 306.83 70.22 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-4_-4_0.glb -476.99 -437.08 71.15 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-4_-3_0.glb -472.19 -381.84 37.07 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-4_-2_0.glb -436.81 -196.94 32.27 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-4_-1_0.glb -444.54 -54.10 37.11 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-4_0_0.glb -475.52 61.23 36.77 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-4_1_0.glb -531.62 149.53 29.78 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-3_-4_0.glb -331.29 -441.51 72.07 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-3_-3_0.glb -351.78 -359.31 38.96 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-3_-2_0.glb -334.90 -212.89 30.46 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-3_-1_0.glb -350.69 -87.26 29.39 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-3_0_0.glb -349.09 18.38 27.95 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-2_-4_0.glb -212.54 -431.83 65.50 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-2_-3_0.glb -220.52 -355.14 37.30 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-2_-2_0.glb -202.60 -230.66 26.97 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-2_-1_0.glb -222.26 -122.54 25.03 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-1_-3_0.glb -81.65 -323.25 29.75 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-1_-2_0.glb -80.47 -228.65 30.02 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-1_-1_0.glb -39.49 -15.30 16.00 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-1_0_0.glb -54.88 75.79 16.30 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-1_1_0.glb -41.05 200.57 26.62 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_-1_2_0.glb -72.39 291.41 25.35 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_0_-3_0.glb 92.29 -347.12 31.42 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_0_-2_0.glb 79.63 -219.95 27.94 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_0_-1_0.glb 69.84 -19.27 9.77 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_0_0_0.glb 39.17 75.09 15.70 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_0_1_0.glb 41.22 204.70 24.11 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_0_2_0.glb 23.46 304.04 21.19 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_1_-3_0.glb 143.03 -368.79 30.66 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_1_-2_0.glb 148.51 -155.65 34.25 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_1_-1_0.glb 177.81 -50.11 30.54 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_1_0_0.glb 208.38 75.20 27.99 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_1_1_0.glb 222.08 187.00 33.91 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_2_-4_0.glb 400.48 -441.59 75.27 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_2_-3_0.glb 392.83 -309.55 31.06 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_2_-2_0.glb 381.41 -212.85 34.99 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_2_0_0.glb 350.47 86.09 27.71 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_2_1_0.glb 385.92 191.95 33.11 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_3_-4_0.glb 495.34 -440.74 72.70 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_3_-3_0.glb 478.80 -387.51 58.59 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_3_-2_0.glb 484.81 -166.94 51.40 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_3_-1_0.glb 478.95 -81.53 46.86 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_3_0_0.glb 476.77 98.58 43.11 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_3_1_0.glb 488.76 208.41 61.24 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_3_2_0.glb 481.29 296.64 87.82 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_plant_4_-4_0.glb 564.31 -434.91 92.05 0.0 scale=1.00 maxdist=85
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-4_-2_0.glb -928.44 -294.51 67.41 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-4_-2_0_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-4_-1_0.glb -919.28 -219.24 65.70 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-4_-1_0_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-4_0_0.glb -955.51 240.46 93.13 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-4_0_0_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-4_1_0.glb -953.29 266.59 92.34 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-4_1_0_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-3_0_0.glb -557.73 233.87 27.87 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-3_0_0_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-3_1_0.glb -579.42 294.06 30.82 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-3_1_0_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-2_-2_0.glb -356.34 -299.66 26.34 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-2_-2_0_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-2_-1_0.glb -346.91 -253.45 29.92 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-2_-1_0_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-2_0_0.glb -384.35 212.75 28.13 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-2_0_0_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-2_0_1.glb -384.35 212.75 28.13 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-2_0_1_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-2_1_0.glb -411.40 332.95 36.37 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-2_1_0_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-2_1_1.glb -411.40 332.95 36.37 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-2_1_1_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-1_-2_0.glb -26.14 -273.85 28.59 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-1_-2_0_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-1_-1_0.glb -32.96 -114.60 19.30 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-1_-1_0_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-1_0_0.glb -153.05 158.52 21.60 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-1_0_0_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-1_0_1.glb -153.05 158.52 21.60 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-1_0_1_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-1_1_0.glb -184.19 307.11 30.97 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_-1_1_0_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_0_-2_0.glb 94.08 -298.61 27.30 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_0_-2_0_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_0_-1_0.glb 82.22 -181.98 19.83 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_0_-1_0_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_0_0_0.glb 88.27 60.11 6.29 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_0_0_0_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_0_1_0.glb 241.11 332.28 27.17 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_0_1_0_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_1_-2_0.glb 452.16 -291.70 37.00 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_1_-2_0_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_1_-1_0.glb 456.81 -217.23 40.09 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_1_-1_0_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_1_0_0.glb 364.07 176.25 33.37 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_1_0_0_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_1_0_1.glb 364.07 176.25 33.37 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_1_0_1_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_1_1_0.glb 349.21 327.28 61.21 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_1_1_0_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_1_1_1.glb 349.21 327.28 61.21 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_1_1_1_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_2_-2_0.glb 539.33 -310.34 76.75 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_2_-2_0_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_2_-1_0.glb 540.24 -205.33 87.30 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_2_-1_0_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_2_0_0.glb 545.99 235.25 80.58 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_2_0_0_lod.glb loddist=110
+Mesh.Static GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_2_1_0.glb 536.12 287.74 86.63 0.0 scale=1.00 maxdist=420 lod=GameData/Worlds/KryoArchipel_Severny/Models/krz_b_rock_2_1_0_lod.glb loddist=110
+light point 239.0 -247.5 31.2 120 200 255 0.85 28.0 effect=4 corona=1
+light point -647.5 278.5 46.2 110 205 255 0.75 22.0 effect=4 corona=1
+light point -658.0 266.0 45.4 150 190 255 0.55 18.0 effect=4 corona=1
+light point -558.0 -261.0 32.5 255 176 88 0.95 15.0 effect=2 corona=1
+light point -840.0 120.0 48.9 255 190 112 0.65 17.0 effect=2 corona=1
+light point 376.0 250.0 58.2 90 205 255 0.85 24.0 effect=4 corona=1
+light point 352.4 237.0 55.2 110 220 255 0.65 16.0 effect=4 corona=1
+light point 352.4 263.0 55.2 110 220 255 0.65 16.0 effect=4 corona=1
+npc Floater 269.7 -229.7 29.50
+npc Skaarj 229.8 -215.5 25.00
+npc Floater 204.0 -249.0 29.50
+npc Skaarj 227.9 -283.9 25.00
+npc Floater 268.5 -272.0 29.50
+pickup Powerup 252.0 -244.9 25.70 90
+pickup EnergyCrystal 229.6 -242.2 25.70 60
+pickup ManaVial 238.4 -262.9 25.70 30
+pickup HealthVial 188.0 -220.0 25.70 30
+npc Skaarj -628.6 288.0 42.24
+npc Walker -642.8 297.0 42.24
+npc Skaarj -666.1 292.9 42.24
+npc Walker -676.3 279.6 42.24
+npc Brute -671.4 252.0 42.24
+npc Skaarj -628.6 252.0 42.24
+pickup Powerup -650.0 265.0 42.94 90
+pickup EnergyCrystal -646.0 273.5 42.94 60
+pickup ManaVial -654.0 272.5 42.94 30
+pickup Coin -659.0 268.0 42.94 60
+npc Walker -537.3 -249.4 30.92
+npc Skaarj -551.4 -236.5 30.92
+npc Walker -579.2 -243.9 30.92
+npc Walker -583.5 -268.6 30.92
+npc Skaarj -566.5 -284.1 30.92
+npc Walker -542.3 -277.7 30.92
+pickup rifle_01 -567.5 -256.0 31.62 60
+pickup Ammo -566.5 -258.0 31.62 30
+pickup HealthVial -565.5 -254.2 31.62 30
+pickup Medkit -559.0 -255.5 31.62 45
+pickup Ammo -551.5 -265.5 31.62 30
+pickup Coin -576.0 -254.0 31.62 60
+pickup rifle_01 -840.0 120.0 45.43 60
+pickup Ammo -838.0 122.0 45.43 30
+npc Walker -825.3 130.3 28.53
+npc Skaarj -846.2 136.9 28.53
+npc Walker -856.9 113.8 28.53
+npc Skaarj -831.0 104.4 28.53
+pickup Coin -844.0 123.6 29.23 30
+pickup HealthVial -844.2 116.6 29.23 30
+npc Skaarj 384.9 252.2 49.99
+npc Walker 380.5 264.3 49.99
+npc Skaarj 370.6 272.7 49.99
+npc Walker 357.8 274.9 49.99
+npc Skaarj 345.7 270.5 49.99
+npc Brute 368.6 226.5 49.99
+pickup Medkit 358.0 250.0 50.69 45
+pickup Ammo 366.0 260.5 50.69 30
+pickup rifle_01 372.0 240.5 50.69 60
+pickup ManaVial 348.0 249.0 50.69 30
+pickup Coin 362.0 244.0 50.69 60
+npc Walker -255.9 6.0 24.36
+npc Walker -271.3 15.2 24.36
+npc Walker -284.9 3.5 24.36
+npc Skaarj -277.9 -13.1 24.36
+npc Skaarj -260.0 -11.6 24.36
+pickup HealthVial -267.5 4.8 25.06 30
+pickup Ammo -275.4 -0.3 25.06 30
+pickup Coin -267.0 -4.6 25.06 30
+npc Walker -106.7 265.6 26.15
+npc Walker -118.2 274.3 26.15
+npc Walker -131.5 268.7 26.15
+npc Skaarj -133.3 254.4 26.15
+npc Skaarj -121.8 245.7 26.15
+npc Floater -108.5 251.3 31.15
+pickup ManaVial -117.7 264.6 26.85 30
+pickup Ammo -125.1 259.7 26.85 30
+pickup Coin -117.2 255.7 26.85 30
+npc Walker -136.7 -294.4 26.75
+npc Walker -148.2 -285.7 26.75
+npc Walker -161.5 -291.3 26.75
+npc Skaarj -163.3 -305.6 26.75
+npc Skaarj -151.8 -314.3 26.75
+npc Brute -138.5 -308.7 26.75
+pickup Medkit -147.7 -295.4 27.45 30
+pickup Ammo -152.3 -304.6 27.45 30
+npc Walker 232.4 80.3 27.94
+npc Walker 214.7 87.4 27.94
+npc Walker 207.6 69.7 27.94
+npc Floater 225.3 62.6 32.94
+pickup HealthVial 222.2 79.3 28.64 30
+pickup Coin 215.2 74.7 28.64 30
+pickup ManaVial 222.6 71.0 28.64 30
+npc Skaarj 407.4 -234.7 34.49
+npc Skaarj 393.8 -226.5 34.49
+npc Skaarj 381.9 -236.9 34.49
+npc Walker 388.0 -251.6 34.49
+npc Walker 403.8 -250.2 34.49
+pickup ManaVial 397.2 -235.7 35.19 30
+pickup Ammo 390.2 -240.3 35.19 30
+pickup HealthVial 397.6 -244.0 35.19 30
+particles 1 160 2 240 246 255 0.6 0.2
+ParticleEmitter mist 192.0 -230.0 25.2 5 6.0 0.7 28 0.7 2.6 206 226 246 168 194 222 -0.05 6 0 0 1 0
+ParticleEmitter mist 220.0 -194.0 25.2 5 6.0 0.7 28 0.7 2.6 206 226 246 168 194 222 -0.05 6 0 0 1 0
+ParticleEmitter mist 274.0 -206.0 25.2 5 6.0 0.7 28 0.7 2.6 206 226 246 168 194 222 -0.05 6 0 0 1 0
+ParticleEmitter mist 298.0 -266.0 25.2 5 6.0 0.7 28 0.7 2.6 206 226 246 168 194 222 -0.05 6 0 0 1 0
+ParticleEmitter mist 270.0 -308.0 25.2 5 6.0 0.7 28 0.7 2.6 206 226 246 168 194 222 -0.05 6 0 0 1 0
+ParticleEmitter mist 206.0 -296.0 25.2 5 6.0 0.7 28 0.7 2.6 206 226 246 168 194 222 -0.05 6 0 0 1 0
+ParticleEmitter mist 246.0 -242.0 25.2 5 6.0 0.7 28 0.7 2.6 206 226 246 168 194 222 -0.05 6 0 0 1 0
+ParticleEmitter fly 224.0 -224.0 28.0 4 7 0.25 36 0.20 0.10 170 226 255 228 244 255 -0.01 8 0 0 1 0
+ParticleEmitter fly 262.0 -244.0 27.5 4 7 0.25 36 0.20 0.10 170 226 255 228 244 255 -0.01 8 0 0 1 0
+ParticleEmitter fly 234.0 -272.0 28.5 4 7 0.25 36 0.20 0.10 170 226 255 228 244 255 -0.01 8 0 0 1 0
+ParticleEmitter fly 264.0 -280.0 29.0 4 7 0.25 36 0.20 0.10 170 226 255 228 244 255 -0.01 8 0 0 1 0
+ParticleEmitter fly 206.0 -246.0 27.8 4 7 0.25 36 0.20 0.10 170 226 255 228 244 255 -0.01 8 0 0 1 0
+ParticleEmitter fly -648.0 278.0 44.7 3 6 0.25 30 0.22 0.1 160 224 255 226 244 255 -0.01 8 0 0 1 0
+ParticleEmitter fly -658.0 266.0 44.4 3 6 0.25 30 0.22 0.1 160 224 255 226 244 255 -0.01 8 0 0 1 0
+ParticleEmitter fly -640.0 276.0 45.0 3 6 0.25 30 0.22 0.1 160 224 255 226 244 255 -0.01 8 0 0 1 0
+ParticleEmitter fire -558.0 -261.0 31.4 26 0.8 1.6 10 0.32 0.05 255 180 80 255 70 10 -1.5 0.7 0 0 1 0 glow=1
+ParticleEmitter smoke -558.0 -261.0 32.6 4 6 1.0 12 0.4 1.8 150 150 160 110 110 125 -0.3 0.6 0 0 1 0
+ParticleEmitter sparks -558.0 -261.0 31.6 5 1.4 1.4 40 0.1 0.04 255 220 140 255 120 40 0.2 0.6 0 0 1 0 glow=1
+ParticleEmitter sparks 376.0 250.0 52.0 6 1.2 0.6 28 0.06 0.03 120 226 255 70 160 255 0.05 1.6 0 0 1 0
+ParticleEmitter sparks 353.0 237.0 57.8 6 1.2 0.6 28 0.06 0.03 120 226 255 70 160 255 0.05 1.6 0 0 1 0
+ParticleEmitter sparks 353.0 263.0 57.8 6 1.2 0.6 28 0.06 0.03 120 226 255 70 160 255 0.05 1.6 0 0 1 0
+zone sound 130.0 -360.0 19.0 350.0 -140.0 75.0 1 name=krz_amb_mere ambience=GameData/Audio/Ambience/Music_Atmo_2.wav volume=1.55
+zone sound -700.0 220.0 36.2 -600.0 320.0 82.2 1 name=krz_amb_spire ambience=GameData/Audio/Ambience/Music_Atmo_3.wav volume=1.55
+zone sound -614.0 -314.0 24.9 -506.0 -206.0 72.9 1 name=krz_amb_hollow ambience=GameData/Audio/Ambience/Music_Atmo_2.wav volume=1.5
+zone ladder -841.0 114.6 29.5 -839.0 116.0 45.1 1 name=krz_watch_ladder ladder_speed=6
+zone sound -882.0 78.0 22.5 -798.0 162.0 68.5 1 name=krz_amb_watch ambience=GameData/Audio/Ambience/Music_Atmo_1.wav volume=1.3
+zone sound 312.0 202.0 44.0 408.0 298.0 94.0 1 name=krz_amb_relay ambience=GameData/Audio/Ambience/Music_Atmo_3.wav volume=1.6
+zone sound -1000 -500 -20 600 500 200 1 name=krz_amb_highland ambience=GameData/Audio/Ambience/Music_Atmo_1.wav volume=1.35
+# <<< GENERATED zone blockout ---

@@ -123,6 +123,230 @@ std::string g_savedWorldName;
 
 void LoadSave();
 void SaveGame();
+
+// ============================================================================
+// WORLD LOADING SCREEN (title menu -> world)
+//
+// Loading a world is synchronous (parse + GPU mesh/texture build + entity
+// injection in LoadWorld), so the last title-menu frame used to sit frozen on
+// screen with no feedback. When a session starts from the main menu,
+// Main.cpp calls BeginWorldLoadingScreen(); LoadWorld then pumps animated
+// loading frames at each stage (WorldLoadingPump) and ends with
+// EndWorldLoadingScreen(). Portals, game-over restarts and CLI/screenshot
+// launches never call Begin, so the pumps are no-ops for them.
+// ============================================================================
+struct WorldLoadingScreenState {
+    bool active = false;
+    double startTime = 0.0;
+    double lastFrame = 0.0;
+    float shown = 0.0f;
+    float target = 0.0f;
+    std::string world;
+    std::string stage;
+    Texture2D art{0};     // Title_Moonlit.png key art
+    Texture2D sigil{0};   // EFX/cas_win_black#.png spinning portal rune
+};
+static WorldLoadingScreenState g_worldLoading;
+
+static std::string PrettyLoadingWorldName(const std::string& raw)
+{
+    std::string out;
+    out.reserve(raw.size() + 8);
+    for (size_t i = 0; i < raw.size(); ++i) {
+        char c = raw[i];
+        if (c == '_' || c == '-') {
+            if (!out.empty() && out.back() != ' ') out.push_back(' ');
+            continue;
+        }
+        // Split camel-case names for readability (SilentPines -> Silent Pines,
+        // EngineTest -> Engine Test) while leaving acronyms/numbers alone.
+        if (i > 0 && c >= 'A' && c <= 'Z' && !out.empty() && out.back() != ' ') {
+            char prev = raw[i - 1];
+            if ((prev >= 'a' && prev <= 'z') || (prev >= '0' && prev <= '9')) out.push_back(' ');
+        }
+        out.push_back(c);
+    }
+    return out;
+}
+
+static const char* LoadingScreenTagline(const std::string& world)
+{
+    if (world == "KryoArchipel_Severny") return "Dusk Falls - frozen terraces and the snow highlands beyond";
+    if (world == "Sektor_01_SilentPines") return "Silent Pines - a sunlit pine gorge below the ranger outpost";
+    if (world == "Refinery_Complex_02B") return "Refinery Complex 02B - the stack is still burning";
+    if (world == "Northwind_Refinery") return "Northwind Refinery - snowbound tanks under a moonlit sky";
+    if (world == "World_endless_snow") return "The endless snow - a frozen plain under open sky";
+    if (world == "Moonlit_Hill") return "Moonlit Hill - the old manor and windmill on the ridge";
+    return "Preparing the zone for entry";
+}
+
+static void DrawWorldLoadingScreenFrame()
+{
+    if (!g_worldLoading.active) return;
+    const int sw = GetScreenWidth(), sh = GetScreenHeight();
+    if (sw <= 0 || sh <= 0) return;
+    const float u = std::max(0.72f, std::min(2.2f, (float)sh / 900.0f));
+    auto S = [u](float v) { return (int)std::lround(v * u); };
+    const double elapsed = GetTime() - g_worldLoading.startTime;
+
+    const Color colText  = {226, 233, 244, 255};
+    const Color colDim   = {146, 162, 188, 255};
+    const Color colSoft  = {192, 204, 224, 255};
+    const Color colEdge  = {170, 196, 232, 255};
+    const Color colPanel = {7, 11, 23, 238};
+    const Color colBorder= {104, 128, 164, 230};
+
+    BeginDrawing();
+    ClearBackground((Color){3, 6, 14, 255});
+
+    // Key art cover-fit, tinted toward the menu navy so the UI reads clearly.
+    if (g_worldLoading.art.id > 0) {
+        const float aw = (float)g_worldLoading.art.width, ah = (float)g_worldLoading.art.height;
+        const float s = std::max((float)sw / aw, (float)sh / ah);
+        const float dw = aw * s, dh = ah * s;
+        DrawTexturePro(g_worldLoading.art, {0, 0, aw, ah},
+                       {(sw - dw) * 0.5f, (sh - dh) * 0.5f, dw, dh},
+                       {0, 0}, 0.0f, (Color){172, 180, 214, 255});
+    } else {
+        DrawRectangleGradientV(0, 0, sw, sh, (Color){10, 18, 42, 255}, (Color){2, 4, 12, 255});
+    }
+    // Navy wash + darker top/bottom bands.
+    DrawRectangleGradientV(0, 0, sw, sh, (Color){4, 10, 26, 150}, (Color){2, 5, 14, 238});
+    DrawRectangleGradientV(0, 0, sw, S(120), (Color){2, 5, 14, 230}, (Color){2, 5, 14, 0});
+    DrawRectangleGradientV(0, sh - S(170), sw, S(170), (Color){2, 5, 14, 0}, (Color){2, 5, 14, 242});
+    DrawRectangleLinesEx((Rectangle){0, 0, (float)sw, (float)sh}, 2.0f, colBorder);
+
+    // Top bar: wordmark + state.
+    DrawRectangle(0, 0, sw, S(50), (Color){8, 16, 34, 235});
+    DrawLine(0, S(50), sw, S(50), colBorder);
+    DrawText("ANGELS95", S(24), S(14), S(22), colText);
+    const int markW = MeasureText("ANGELS95", S(22));
+    DrawText("// ANGELTECH", S(24) + markW + S(10), S(19), S(12), (Color){120, 160, 200, 215});
+    const char* stateText = "ENTERING WORLD";
+    DrawText(stateText, sw - S(24) - MeasureText(stateText, S(12)), S(19), S(12), colDim);
+
+    // Centre sigil: slowly spinning portal rune with soft blue halo.
+    const float cx = sw * 0.5f;
+    const float cy = sh * 0.34f;
+    const float sigSize = std::min(sw, sh) * 0.245f;
+    DrawCircleV({cx, cy}, sigSize * 0.58f, (Color){30, 80, 130, 44});
+    DrawCircleV({cx, cy}, sigSize * 0.43f, (Color){70, 150, 210, 38});
+    if (g_worldLoading.sigil.id > 0) {
+        const float rot = (float)std::fmod(elapsed * 72.0, 360.0);
+        DrawTexturePro(g_worldLoading.sigil,
+                       {0, 0, (float)g_worldLoading.sigil.width, (float)g_worldLoading.sigil.height},
+                       {cx - sigSize * 0.5f, cy - sigSize * 0.5f, sigSize, sigSize},
+                       {sigSize * 0.5f, sigSize * 0.5f}, rot, WHITE);
+    } else {
+        DrawRing({cx, cy}, sigSize * 0.28f, sigSize * 0.34f, 0.0f, 270.0f, 40, (Color){110, 205, 255, 230});
+        DrawRing({cx, cy}, sigSize * 0.42f, sigSize * 0.45f, 0.0f, 360.0f, 48, (Color){90, 150, 210, 130});
+    }
+
+    // World title + tagline.
+    const std::string pretty = PrettyLoadingWorldName(g_worldLoading.world);
+    const int titleSize = S(44);
+    const int titleY = (int)(cy + sigSize * 0.62f + S(10));
+    const char* kicker = "LOADING ZONE";
+    DrawText(kicker, (int)(cx - MeasureText(kicker, S(12)) * 0.5f), titleY - S(24), S(12), colDim);
+    DrawText(pretty.c_str(), (int)(cx - MeasureText(pretty.c_str(), titleSize) * 0.5f) + S(2), titleY + S(2), titleSize, (Color){0, 0, 0, 150});
+    DrawText(pretty.c_str(), (int)(cx - MeasureText(pretty.c_str(), titleSize) * 0.5f), titleY, titleSize, colText);
+    const char* tagline = LoadingScreenTagline(g_worldLoading.world);
+    DrawText(tagline, (int)(cx - MeasureText(tagline, S(15)) * 0.5f), titleY + titleSize + S(12), S(15), colSoft);
+
+    // Bottom loading panel: stage label, percentage, animated progress bar.
+    const float panelW = std::min((float)sw - S(64), 860.0f * u);
+    const float panelH = 96.0f * u;
+    const float panelX = (sw - panelW) * 0.5f;
+    const float panelY = (float)sh - 64.0f * u - panelH;
+    DrawRectangleRec({panelX + 4, panelY + 4, panelW, panelH}, (Color){0, 0, 0, 95});
+    DrawRectangleRec({panelX, panelY, panelW, panelH}, colPanel);
+    DrawRectangleLinesEx({panelX, panelY, panelW, panelH}, 1.0f, colBorder);
+    DrawRectangleRec({panelX, panelY, panelW, 26.0f * u}, (Color){14, 24, 46, 255});
+    DrawLine((int)panelX, (int)(panelY + 26.0f * u), (int)(panelX + panelW), (int)(panelY + 26.0f * u), colBorder);
+
+    std::string stageText = g_worldLoading.stage.empty() ? "Loading" : g_worldLoading.stage;
+    const int dots = (int)(elapsed * 2.6) % 4;
+    for (int i = 0; i < dots; ++i) stageText.push_back('.');
+    DrawText(stageText.c_str(), (int)(panelX + 16.0f * u), (int)(panelY + 7.0f * u), S(12), colSoft);
+    const int pct = (int)std::lround(std::clamp(g_worldLoading.shown, 0.0f, 1.0f) * 100.0f);
+    const char* pctText = TextFormat("%d%%", pct);
+    DrawText(pctText, (int)(panelX + panelW - 16.0f * u - MeasureText(pctText, S(13))),
+             (int)(panelY + 6.0f * u), S(13), colText);
+
+    const float barX = panelX + 18.0f * u;
+    const float barY = panelY + 52.0f * u;
+    const float barW = panelW - 36.0f * u;
+    const float barH = 15.0f * u;
+    DrawRectangleRec({barX, barY, barW, barH}, (Color){12, 18, 34, 255});
+    DrawRectangleLinesEx({barX, barY, barW, barH}, 1.0f, (Color){62, 78, 108, 220});
+    const float fill = barW * std::clamp(g_worldLoading.shown, 0.0f, 1.0f);
+    if (fill > 1.5f) {
+        DrawRectangleGradientH((int)barX, (int)barY, (int)fill, (int)barH,
+                               (Color){54, 96, 152, 255}, (Color){126, 206, 255, 255});
+        DrawRectangle((int)(barX + fill - 2.0f), (int)(barY - 2.0f), std::max(2, S(3)), (int)(barH + 4.0f), colEdge);
+    }
+    for (int i = 1; i < 10; ++i) {                       // subtle 10% ticks over the fill
+        const int tx = (int)(barX + barW * i / 10.0f);
+        DrawLine(tx, (int)barY + 1, tx, (int)(barY + barH) - 1, (Color){6, 10, 20, 110});
+    }
+    const char* tip = "Tip: the world map opens with M - portals keep your gear, a new session resets it.";
+    DrawText(tip, (int)(cx - MeasureText(tip, S(11)) * 0.5f), (int)(panelY - 24.0f * u), S(11), colDim);
+    const char* footer = "AngelTech Engine  //  loading world data";
+    DrawText(footer, (int)(cx - MeasureText(footer, S(10)) * 0.5f), (int)(panelY + panelH + 14.0f * u), S(10), (Color){110, 128, 156, 200});
+
+    EndDrawing();
+}
+
+// Render loading screens while easing `shown` toward `target` for at least holdSeconds (wall clock).
+static void WorldLoadingPump(float target, const char* stage, float holdSeconds)
+{
+    if (!g_worldLoading.active) return;
+    const float t = std::clamp(target, 0.0f, 1.0f);
+    if (t > g_worldLoading.target) g_worldLoading.target = t;
+    if (stage && *stage) g_worldLoading.stage = stage;
+    const double begin = GetTime();
+    double last = g_worldLoading.lastFrame > 0.0 ? g_worldLoading.lastFrame : begin;
+    while (true) {
+        const double now = GetTime();
+        const float dt = (float)std::min(0.05, std::max(0.001, now - last));
+        last = now; g_worldLoading.lastFrame = now;
+        const float diff = g_worldLoading.target - g_worldLoading.shown;
+        g_worldLoading.shown += diff * std::min(1.0f, dt * 10.0f);
+        if (g_worldLoading.target - g_worldLoading.shown < 0.0025f) g_worldLoading.shown = g_worldLoading.target;
+        DrawWorldLoadingScreenFrame();
+        const double after = GetTime();
+        if (WindowShouldClose()) break;
+        if (after - begin >= (double)holdSeconds && g_worldLoading.shown >= g_worldLoading.target - 0.0025f) break;
+        if (after - begin > (double)holdSeconds + 1.5) break;   // safety cap
+        WaitTime(0.004);
+    }
+}
+
+static void BeginWorldLoadingScreen(const char* worldName)
+{
+    if (g_worldLoading.art.id > 0) UnloadTexture(g_worldLoading.art);
+    if (g_worldLoading.sigil.id > 0) UnloadTexture(g_worldLoading.sigil);
+    g_worldLoading = WorldLoadingScreenState{};
+    g_worldLoading.active = true;
+    g_worldLoading.world = (worldName && *worldName) ? worldName : g_world_to_load;
+    g_worldLoading.startTime = GetTime();
+    g_worldLoading.lastFrame = g_worldLoading.startTime;
+    g_worldLoading.stage = "Preparing world";
+    g_worldLoading.art = LoadTextureWithFallback("GameData/Tex/Title/Title_Moonlit.png");
+    if (g_worldLoading.art.id > 0) SetTextureFilter(g_worldLoading.art, TEXTURE_FILTER_BILINEAR);
+    g_worldLoading.sigil = LoadTextureWithFallback("GameData/Global/EFX/cas_win_black#.png");
+    if (g_worldLoading.sigil.id > 0) SetTextureFilter(g_worldLoading.sigil, TEXTURE_FILTER_BILINEAR);
+    if (g_worldLoading.shown < 0.12f) WorldLoadingPump(0.12f, "Preparing world", 0.32f);
+}
+
+static void EndWorldLoadingScreen()
+{
+    if (!g_worldLoading.active) return;
+    g_worldLoading.active = false;
+    if (g_worldLoading.art.id > 0) { UnloadTexture(g_worldLoading.art); g_worldLoading.art = Texture2D{0}; }
+    if (g_worldLoading.sigil.id > 0) { UnloadTexture(g_worldLoading.sigil); g_worldLoading.sigil = Texture2D{0}; }
+    g_worldLoading.stage.clear();
+}
     void DrawRemotePlayers3D(Shader litShader);
     void DrawRemoteProjectiles(const Camera3D& cam);
     // Forward a local, shooter-only impact (a round hitting world geometry) to the
@@ -495,6 +719,7 @@ auto LoadWorld()
 {
     OZ_INFO("LoadWorld: loading world %d (frame=%llu)", AngelTechData.LevelIndex, (unsigned long long)AngelTechData.Ticker);
     PlayFade();
+    WorldLoadingPump(0.22f, "Loading world data", 0.08f);
     PawnSystem::Instance().ClearLights();
 
     // Reset movement state so player falls to new world's collision
@@ -625,12 +850,14 @@ auto LoadWorld()
                     : ResolveWorldOzonePath(assetPrefix, packageWorldName);
             if (IsPathFile(ozonePath.c_str()))
             {
+                WorldLoadingPump(0.42f, "Building geometry", 0.12f);
                 const auto tParse0 = std::chrono::steady_clock::now();
                 OzoneLoader::Instance().LoadFile(ozonePath.c_str());
                 const auto tParse1 = std::chrono::steady_clock::now();
                 InjectOzoneEntities(OzoneLoader::Instance().GetEntities(),
                                     PawnSystem::Instance());
                 const auto tInject1 = std::chrono::steady_clock::now();
+                WorldLoadingPump(0.84f, "Spawning entities", 0.12f);
                 OZ_INFO("LoadWorld: '%s' parse+mesh=%.1fms inject=%.1fms (%.0f brushes)",
                         g_world_to_load,
                         std::chrono::duration<double, std::milli>(tParse1 - tParse0).count(),
@@ -726,7 +953,10 @@ auto LoadWorld()
             SnapCameraFeetToGround(AngelTechData.MainCamera);
         }
 
+        WorldLoadingPump(0.95f, "Finalizing world", 0.08f);
         SaveGame();
+        WorldLoadingPump(1.0f, "Entering world", 0.16f);
+        EndWorldLoadingScreen();
     }
 }
 

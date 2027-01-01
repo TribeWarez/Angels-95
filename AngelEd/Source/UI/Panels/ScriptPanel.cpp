@@ -163,12 +163,398 @@ static void BuildScriptDetail(int sel, std::string& out) {
     if (e.defIndex < 0) {
         out += e.name + "  [" + e.typeName + "]\n";
         out += "source: " + e.path + "\n";
-        out += "\n(parse error â€” file did not produce an entity definition)\n";
+        out += "\n(parse error - file did not produce an entity definition)\n";
         return;
     }
     auto& defs = LightningEntityRegistry::Instance().GetAllDefs();
     if (e.defIndex >= (int)defs.size()) return;
     BuildDefSummary(defs[e.defIndex], e.path, -1, out);
+}
+
+// ---------------------------------------------------------------------------
+// Script source viewer
+//
+// The detail pane is a RichEdit control (Msftedit.dll) so the Script Manager
+// shows the REAL .ozls source, black background and white text, with a
+// Dark+-style token palette matching the VS Code extension's grammar. Packaged
+// defs without a source file keep the plain-text summary fallback.
+// ---------------------------------------------------------------------------
+static HBRUSH ScriptDarkBrush() {
+    static HBRUSH brush = CreateSolidBrush(RGB(10, 10, 12));
+    return brush;
+}
+
+static bool ScriptRichEditAvailable() {
+    static int state = 0;   // 0 untried, 1 loaded, 2 unavailable
+    if (state == 0) state = LoadLibraryW(L"Msftedit.dll") ? 1 : 2;
+    return state == 1;
+}
+
+static const COLORREF kScriptText    = RGB(235, 235, 235);
+static const COLORREF kScriptComment = RGB(106, 153, 85);
+static const COLORREF kScriptKeyword = RGB(86, 156, 214);
+static const COLORREF kScriptControl = RGB(197, 134, 192);
+static const COLORREF kScriptString  = RGB(206, 145, 120);
+static const COLORREF kScriptNumber  = RGB(181, 206, 168);
+static const COLORREF kScriptKey     = RGB(156, 220, 254);
+static const COLORREF kScriptFunc    = RGB(220, 220, 170);
+static const COLORREF kScriptType    = RGB(78, 201, 176);
+static const COLORREF kScriptVar     = RGB(156, 220, 254);
+static const COLORREF kScriptBad     = RGB(244, 71, 71);
+static const COLORREF kScriptLabel   = RGB(200, 200, 200);
+
+struct ScriptToken {
+    size_t start = 0;
+    size_t len = 0;
+    COLORREF color = kScriptText;
+};
+
+static bool ScriptWordStart(wchar_t c) {
+    return (c >= L'A' && c <= L'Z') || (c >= L'a' && c <= L'z') || c == L'_';
+}
+
+static bool ScriptWordChar(wchar_t c) {
+    return ScriptWordStart(c) || (c >= L'0' && c <= L'9') || c == L'.' || c == L'-';
+}
+
+static bool ScriptSpace(wchar_t c) {
+    return c == L' ' || c == L'\t' || c == L'\r';
+}
+
+static bool ScriptIsEntityType(const std::wstring& w) {
+    static const wchar_t* kTypes[] = {
+        L"weapon", L"armor", L"consumable", L"upgrade", L"pickup", L"projectile",
+        L"skyzone", L"pawn", L"Mesh.Static", L"Mesh.Skeletal", L"ParticleEmitter",
+        L"WindZone", L"skill", L"GameUI", L"light", L"gametype", L"spell",
+        L"game", L"campaign", L"sector", L"mission", L"objective", L"trigger",
+        L"event", L"item", L"gearset", L"gearrules", L"equipslot", L"hudelement",
+        L"gearfit", L"character", L"dialogue", L"quest", L"catalog", L"loot",
+        L"gather", L"route", L"hub"
+    };
+    for (const wchar_t* t : kTypes) if (w == t) return true;
+    return false;
+}
+
+static bool ScriptIsTopKey(const std::wstring& w) {
+    static const wchar_t* kKeys[] = {
+        L"title", L"description", L"abstract", L"mesh", L"texture", L"icon",
+        L"skybox", L"music", L"mesh_type", L"anim_idle", L"anim_patrol",
+        L"anim_chase", L"anim_return", L"anim_death", L"anim_speed",
+        L"movement_speed", L"fog_color", L"ambient_light", L"fog_density",
+        L"mesh_override", L"texture_override"
+    };
+    for (const wchar_t* k : kKeys) if (w == k) return true;
+    return false;
+}
+
+static bool ScriptIsOpcode(const std::wstring& w) {
+    static const wchar_t* kOps[] = {
+        L"var", L"if", L"else", L"endif", L"goto", L"jump", L"stop", L"end",
+        L"say", L"msg", L"wtflag", L"rtflag", L"toggle_flag", L"set_cooldown",
+        L"play_sound", L"set_fog", L"restore_fog", L"set_ambient",
+        L"restore_ambient", L"set_skybox", L"restore_skybox", L"spawn_pawn",
+        L"spawn_pickup", L"heal", L"damage", L"playerstat", L"consume",
+        L"emit_event", L"objective", L"set_worldflag", L"get_worldflag",
+        L"give_xp", L"teleport", L"change_world", L"grant_item",
+        L"apply_area_damage", L"spawn_projectile", L"play_clip"
+    };
+    for (const wchar_t* op : kOps) if (w == op) return true;
+    return false;
+}
+
+static void ScriptApplyRange(HWND hDetail, size_t start, size_t len, COLORREF color) {
+    if (!len) return;
+    CHARRANGE cr;
+    cr.cpMin = (LONG)start;
+    cr.cpMax = (LONG)(start + len);
+    SendMessageW(hDetail, EM_EXSETSEL, 0, (LPARAM)&cr);
+    CHARFORMAT2W cf = {};
+    cf.cbSize = sizeof(cf);
+    cf.dwMask = CFM_COLOR;
+    cf.crTextColor = color;
+    SendMessageW(hDetail, EM_SETCHARFORMAT, SCF_SELECTION, (LPARAM)&cf);
+}
+
+// Tokenize the source line by line. `text` uses single-LF line endings: RichEdit
+// stores every paragraph break as ONE character internally (even when it returns
+// CRLF from WM_GETTEXT), so LF offsets are the character indices EM_EXSETSEL uses.
+static void ScriptHighlightOzls(HWND hDetail, const std::wstring& text) {
+    std::vector<std::wstring> blocks;   // stats / actions / variants / hook / variant
+    size_t pos = 0;
+    while (pos <= text.size()) {
+        const size_t eol = text.find(L'\n', pos);
+        const size_t end = (eol == std::wstring::npos) ? text.size() : eol;
+        const std::wstring line = text.substr(pos, end - pos);
+        const size_t lineStart = pos;
+
+        size_t first = 0;
+        while (first < line.size() && ScriptSpace(line[first])) ++first;
+        const bool entityHeader =
+            first + 6 <= line.size() && line.compare(first, 6, L"entity") == 0 &&
+            (first + 6 == line.size() || !ScriptWordChar(line[first + 6]));
+        bool typeSeen = false;
+        std::wstring pendingBlock;
+        std::vector<ScriptToken> tokens;
+
+        size_t i = 0;
+        while (i < line.size()) {
+            const wchar_t c = line[i];
+            if (ScriptSpace(c)) { ++i; continue; }
+
+            // Comment: `#` or `//` at a token start (same rule as the parser).
+            if ((c == L'#' || (c == L'/' && i + 1 < line.size() && line[i + 1] == L'/')) &&
+                (i == 0 || ScriptSpace(line[i - 1]))) {
+                tokens.push_back({lineStart + i, line.size() - i, kScriptComment});
+                break;
+            }
+
+            // Quoted string.
+            if (c == L'"') {
+                size_t j = i + 1;
+                while (j < line.size() && line[j] != L'"') ++j;
+                if (j < line.size()) ++j;
+                size_t after = j;
+                while (after < line.size() && ScriptSpace(line[after])) ++after;
+                const std::wstring top = blocks.empty() ? L"" : blocks.back();
+                COLORREF col = kScriptString;
+                if (entityHeader) {
+                    col = kScriptType;
+                } else if (top == L"variants") {
+                    col = kScriptType;
+                    if (after < line.size() && line[after] == L'{') pendingBlock = L"variant";
+                }
+                tokens.push_back({lineStart + i, j - i, col});
+                i = j;
+                continue;
+            }
+
+            // $variable
+            if (c == L'$') {
+                size_t j = i + 1;
+                while (j < line.size() && ScriptWordChar(line[j])) ++j;
+                tokens.push_back({lineStart + i, j - i, kScriptVar});
+                i = j;
+                continue;
+            }
+
+            // Number (including a leading minus that is not part of a word).
+            const bool prevWord = i > 0 &&
+                (ScriptWordChar(line[i - 1]) || line[i - 1] == L'$' || line[i - 1] == L'.');
+            const bool digit = c >= L'0' && c <= L'9';
+            const bool negDigit = c == L'-' && i + 1 < line.size() &&
+                                  line[i + 1] >= L'0' && line[i + 1] <= L'9' && !prevWord;
+            if ((digit && !prevWord) || negDigit) {
+                size_t j = i;
+                if (line[j] == L'-') ++j;
+                while (j < line.size() && line[j] >= L'0' && line[j] <= L'9') ++j;
+                if (j < line.size() && line[j] == L'.') {
+                    ++j;
+                    while (j < line.size() && line[j] >= L'0' && line[j] <= L'9') ++j;
+                }
+                if (j < line.size() && (line[j] == L'e' || line[j] == L'E')) {
+                    size_t k = j + 1;
+                    if (k < line.size() && (line[k] == L'+' || line[k] == L'-')) ++k;
+                    if (k < line.size() && line[k] >= L'0' && line[k] <= L'9') {
+                        j = k;
+                        while (j < line.size() && line[j] >= L'0' && line[j] <= L'9') ++j;
+                    }
+                }
+                tokens.push_back({lineStart + i, j - i, kScriptNumber});
+                i = j;
+                continue;
+            }
+
+            // Identifier / keyword / key.
+            if (ScriptWordStart(c)) {
+                size_t j = i + 1;
+                while (j < line.size() && ScriptWordChar(line[j])) ++j;
+                const std::wstring w = line.substr(i, j - i);
+                size_t after = j;
+                while (after < line.size() && ScriptSpace(line[after])) ++after;
+                const wchar_t next = after < line.size() ? line[after] : L'\0';
+                const bool isAssign = next == L'=' &&
+                    !(after + 1 < line.size() && line[after + 1] == L'=');
+                const std::wstring top = blocks.empty() ? L"" : blocks.back();
+                COLORREF col = kScriptText;
+
+                if (w == L"entity" || w == L"extends") {
+                    col = kScriptKeyword;
+                } else if ((w == L"stats" || w == L"actions" || w == L"variants") && next == L'{') {
+                    col = kScriptKeyword;
+                    pendingBlock = w;
+                } else if (w == L"true" || w == L"false") {
+                    col = kScriptKeyword;
+                } else if (entityHeader) {
+                    if (!typeSeen && w != L"entity" && w != L"extends") {
+                        col = ScriptIsEntityType(w) ? kScriptType : kScriptBad;
+                        typeSeen = true;
+                    }
+                } else if (top == L"actions" || top == L"hook") {
+                    if (ScriptIsOpcode(w)) {
+                        col = kScriptControl;
+                        if ((w == L"if" || w == L"else") && next == L'{') pendingBlock = L"hook";
+                    } else if (next == L'{') {
+                        col = kScriptFunc;
+                        pendingBlock = L"hook";
+                    } else if (top == L"hook" && next == L':') {
+                        col = kScriptLabel;
+                    } else if (w.size() > 3 && w.compare(0, 3, L"on_") == 0) {
+                        col = kScriptFunc;
+                    }
+                } else if (top == L"variants") {
+                    if (next == L'{') {
+                        col = kScriptType;
+                        pendingBlock = L"variant";
+                    } else if (isAssign) {
+                        col = kScriptKey;
+                    }
+                } else {
+                    if (isAssign) col = kScriptKey;
+                    else if (w.size() > 3 && w.compare(0, 3, L"on_") == 0) col = kScriptFunc;
+                    else if (top.empty() && ScriptIsTopKey(w)) col = kScriptKey;
+                }
+
+                tokens.push_back({lineStart + i, j - i, col});
+                i = j;
+                continue;
+            }
+
+            // Block structure. Braces inside the entity header only open the
+            // entity body; named blocks are pushed from the pending keyword.
+            if (c == L'{') {
+                if (!pendingBlock.empty()) {
+                    blocks.push_back(pendingBlock);
+                    pendingBlock.clear();
+                }
+                ++i;
+                continue;
+            }
+            if (c == L'}') {
+                if (!blocks.empty()) blocks.pop_back();
+                ++i;
+                continue;
+            }
+            ++i;
+        }
+
+        // Merge adjacent same-colour runs, then apply every non-default run.
+        size_t t = 0;
+        while (t < tokens.size()) {
+            size_t u = t + 1;
+            while (u < tokens.size() && tokens[u].color == tokens[t].color &&
+                   tokens[u].start == tokens[u - 1].start + tokens[u - 1].len) {
+                tokens[t].len += tokens[u].len;
+                ++u;
+            }
+            if (tokens[t].color != kScriptText)
+                ScriptApplyRange(hDetail, tokens[t].start, tokens[t].len, tokens[t].color);
+            t = u;
+        }
+
+        if (eol == std::wstring::npos) break;
+        pos = eol + 1;
+    }
+}
+
+static std::wstring ScriptUtf8ToWide(const std::string& input) {
+    if (input.empty()) return {};
+    std::string src = input;
+    if (src.size() >= 3 && (unsigned char)src[0] == 0xEF &&
+        (unsigned char)src[1] == 0xBB && (unsigned char)src[2] == 0xBF) {
+        src.erase(0, 3);   // UTF-8 BOM would show as a stray glyph in RichEdit
+    }
+    UINT cp = CP_UTF8;
+    int n = MultiByteToWideChar(cp, 0, src.data(), (int)src.size(), nullptr, 0);
+    if (n <= 0) {
+        cp = CP_ACP;
+        n = MultiByteToWideChar(cp, 0, src.data(), (int)src.size(), nullptr, 0);
+    }
+    if (n <= 0) return {};
+    std::wstring out((size_t)n, L'\0');
+    MultiByteToWideChar(cp, 0, src.data(), (int)src.size(), out.data(), n);
+    return out;
+}
+
+static bool ScriptReadFileText(const std::string& path, std::string& out) {
+    std::ifstream ifs(path, std::ios::binary);
+    if (!ifs) return false;
+    std::ostringstream ss;
+    ss << ifs.rdbuf();
+    out = ss.str();
+    return true;
+}
+
+// Put UTF-8 source into the RichEdit pane: black background, Consolas white
+// text, then colour every token. The text is normalised to single-LF line
+// endings first so the highlighter's offsets and RichEdit's character positions
+// agree (RichEdit counts each paragraph break as one character, even though it
+// returns CRLF from WM_GETTEXT). The standard-EDIT fallback gets CRLF.
+static void ScriptSetDetailText(HWND hDetail, const std::string& utf8) {
+    if (!hDetail) return;
+    const std::wstring wide = ScriptUtf8ToWide(utf8);
+    std::wstring text;
+    text.reserve(wide.size() + 64);
+    for (size_t i = 0; i < wide.size(); ++i) {
+        const wchar_t c = wide[i];
+        if (c == L'\r') {
+            if (i + 1 < wide.size() && wide[i + 1] == L'\n') ++i;
+            text += L'\n';
+        } else {
+            text += c;
+        }
+    }
+
+    const bool rich = ScriptRichEditAvailable();
+    SendMessageW(hDetail, WM_SETREDRAW, FALSE, 0);
+    if (rich) {
+        SendMessageW(hDetail, EM_SETBKGNDCOLOR, 0, (LPARAM)RGB(0, 0, 0));
+        SetWindowTextW(hDetail, text.c_str());
+    } else {
+        std::wstring crlf;
+        crlf.reserve(text.size() + 64);
+        for (wchar_t c : text) {
+            if (c == L'\n') crlf += L"\r\n";
+            else crlf += c;
+        }
+        SetWindowTextW(hDetail, crlf.c_str());
+    }
+    if (rich) {
+        const LONG len = (LONG)text.size();
+        CHARRANGE all = { 0, len };
+        SendMessageW(hDetail, EM_EXSETSEL, 0, (LPARAM)&all);
+        CHARFORMAT2W cf = {};
+        cf.cbSize = sizeof(cf);
+        cf.dwMask = CFM_FACE | CFM_SIZE | CFM_COLOR | CFM_BOLD | CFM_ITALIC;
+        cf.dwEffects = 0;
+        cf.yHeight = 200;              // 10 pt
+        cf.crTextColor = kScriptText;
+        wcscpy(cf.szFaceName, L"Consolas");
+        SendMessageW(hDetail, EM_SETCHARFORMAT, SCF_SELECTION, (LPARAM)&cf);
+        ScriptHighlightOzls(hDetail, text);
+        CHARRANGE zero = { 0, 0 };
+        SendMessageW(hDetail, EM_EXSETSEL, 0, (LPARAM)&zero);
+    }
+    SendMessageW(hDetail, WM_SETREDRAW, TRUE, 0);
+    InvalidateRect(hDetail, nullptr, TRUE);
+    if (rich) SendMessageW(hDetail, EM_SCROLLCARET, 0, 0);
+}
+
+static void ScriptLoadDetailForSelection(HWND hDetail, int sel) {
+    if (!hDetail) return;
+    if (sel < 0 || sel >= (int)g_scripts.size()) {
+        ScriptSetDetailText(hDetail, "");
+        return;
+    }
+    const ScriptListEntry& e = g_scripts[sel];
+    std::string source;
+    if (!e.path.empty() && fs::exists(e.path) && ScriptReadFileText(e.path, source)) {
+        ScriptSetDetailText(hDetail, source);
+        return;
+    }
+    // Packaged def (or unreadable source): keep the formatted summary fallback.
+    std::string summary;
+    BuildScriptDetail(sel, summary);
+    ScriptSetDetailText(hDetail, summary);
 }
 
 void RefreshScriptManager() {
@@ -192,11 +578,7 @@ void RefreshScriptManager() {
         for (int i = 0; i < (int)g_scripts.size(); i++) {
             if (g_scripts[i].name != keep) continue;
             SendMessage(list, LB_SETCURSEL, i, 0);
-            if (detail) {
-                std::string text;
-                BuildScriptDetail(i, text);
-                SetWindowTextA(detail, text.c_str());
-            }
+            ScriptLoadDetailForSelection(detail, i);
             break;
         }
     }
@@ -210,6 +592,46 @@ void ShowScriptManager(bool show) {
         if (show) RefreshScriptManager();
         ShowWindow((HWND)g_editorPanels.hScriptMgr, show ? SW_SHOW : SW_HIDE);
     }
+}
+
+// Open the Script Manager on a def's source. Prefers the .ozls entry in the
+// list (including parse-error files found by the filesystem fallback); when a
+// PawnDefs-only pawn has no .ozls, shows its .cfg instead. Used by the Pawn
+// Manager's double-click and context menu so a pawn's script is one gesture away.
+bool OpenScriptForDef(const std::string& defName) {
+    if (!g_editorPanels.hScriptMgr) return false;
+    HWND hwnd = (HWND)g_editorPanels.hScriptMgr;
+    if (s_scriptNewMode)
+        SendMessage(hwnd, WM_COMMAND, ID_SCRIPT_NEWCANCEL, 0);
+    ShowScriptManager(true);
+    HWND list = GetDlgItem(hwnd, ID_SCRIPT_LIST);
+    HWND detail = GetDlgItem(hwnd, ID_SCRIPT_DETAIL);
+    if (!list || !detail) return false;
+
+    int idx = -1;
+    for (int i = 0; i < (int)g_scripts.size(); i++) {
+        if (g_scripts[i].name == defName) { idx = i; break; }
+    }
+    if (idx >= 0) {
+        SendMessage(list, LB_SETCURSEL, idx, 0);
+        ScriptLoadDetailForSelection(detail, idx);
+        SetForegroundWindow(hwnd);
+        SetFocus(list);
+        return true;
+    }
+
+    fs::path cfg = fs::current_path() / "GameData" / "Pawn" / "PawnDefs" / (defName + ".cfg");
+    if (fs::exists(cfg)) {
+        SendMessage(list, LB_SETCURSEL, (WPARAM)-1, 0);
+        std::string source;
+        if (ScriptReadFileText(cfg.string(), source)) {
+            ScriptSetDetailText(detail, source);
+            SetForegroundWindow(hwnd);
+            SetFocus(list);
+            return true;
+        }
+    }
+    return false;
 }
 
 static LRESULT CALLBACK ScriptMgrProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
@@ -228,7 +650,7 @@ static LRESULT CALLBACK ScriptMgrProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
         const int m = 10, btnH = 28;
         const int top = 32;
         const int avail = rc.bottom - top - btnH - 3 * m;
-        int listH = avail * 45 / 100;
+        int listH = avail * 38 / 100;
         if (listH < 60) listH = 60;
         MoveWindow(list, m, top, rc.right - 2 * m, listH, TRUE);
         int detailH = avail - listH - 8;
@@ -279,11 +701,15 @@ static LRESULT CALLBACK ScriptMgrProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
             CreateLabel(hwnd, L"Folder: the type's home under GameData (skyzones: the open world)  â€”  opened in your editor after creation.",
                         10, 72, 500, 20, 0);
         } else {
-            CreateLabel(hwnd, L"LightningScript files (.ozls â€” GameData/ + packages):", 10, 10, 520, 20, 1);
+            CreateLabel(hwnd, L"LightningScript files (.ozls - GameData/ + packages):", 10, 10, 520, 20, 1);
             hList = CreateListBox(hwnd, 10, 32, 520, 170, ID_SCRIPT_LIST);
-            hDetail = CreateWindowEx(WS_EX_CLIENTEDGE, L"EDIT", L"",
-                WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL,
+            const bool rich = ScriptRichEditAvailable();
+            hDetail = CreateWindowExW(WS_EX_CLIENTEDGE, rich ? MSFTEDIT_CLASS : L"EDIT", L"",
+                WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_HSCROLL | WS_TABSTOP |
+                ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | ES_AUTOHSCROLL,
                 10, 210, 520, 160, hwnd, (HMENU)(INT_PTR)ID_SCRIPT_DETAIL, g_hInst, nullptr);
+            if (hDetail && rich)
+                SendMessageW(hDetail, EM_SETBKGNDCOLOR, 0, (LPARAM)RGB(0, 0, 0));
             CreateButton(hwnd, L"Edit", 10, 378, 90, 28, ID_SCRIPT_EDIT);
             CreateButton(hwnd, L"Properties", 106, 378, 90, 28, ID_SCRIPT_PROPS);
             CreateButton(hwnd, L"New Script...", 202, 378, 110, 28, ID_SCRIPT_NEW);
@@ -476,11 +902,27 @@ static LRESULT CALLBACK ScriptMgrProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
             }
         } else if (id == ID_SCRIPT_LIST && HIWORD(w) == LBN_SELCHANGE) {
             int sel = (int)SendMessage(hList, LB_GETCURSEL, 0, 0);
-            std::string detail;
-            BuildScriptDetail(sel, detail);
-            SetWindowTextA(hDetail, detail.c_str());
+            ScriptLoadDetailForSelection(hDetail ? hDetail : GetDlgItem(hwnd, ID_SCRIPT_DETAIL), sel);
         }
         break;
+    }
+    case WM_CTLCOLORSTATIC: {
+        HDC hdc = (HDC)w;
+        SetTextColor(hdc, RGB(235, 235, 235));
+        SetBkColor(hdc, RGB(10, 10, 12));
+        return (LRESULT)ScriptDarkBrush();
+    }
+    case WM_CTLCOLORLISTBOX: {
+        HDC hdc = (HDC)w;
+        SetTextColor(hdc, RGB(235, 235, 235));
+        SetBkColor(hdc, RGB(0, 0, 0));
+        return (LRESULT)ScriptDarkBrush();
+    }
+    case WM_ERASEBKGND: {
+        RECT rc;
+        GetClientRect(hwnd, &rc);
+        FillRect((HDC)w, &rc, ScriptDarkBrush());
+        return 1;
     }
     case WM_SIZE:
         applyLayout();

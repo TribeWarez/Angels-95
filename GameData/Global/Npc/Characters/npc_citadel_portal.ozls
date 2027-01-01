@@ -8,6 +8,8 @@ entity "npc_citadel_portal" : character extends "NpcBase" {
         yaw = 180
         dialogue = d_citadelportal_root
         greeting = "Safe travels."
+        model = GameData/Global/Models/Npc/orin.glb
+        height = 2.28
         routes = "route_oakhaven,route_shadowfen"
         tint = (170, 180, 255)
     }

@@ -2,7 +2,7 @@
   "name": "angels95",
   "displayName": "Angels95 / AngelTech Support",
   "description": "Unified Angels95 / OmegaTech tooling: OZONE world highlighting, Outline, hover and diagnostics; OZLS LightningScript, pawn .cfg and OZMAT material graph highlighting, Outlines and hovers; and floating Build (build.cmd) and Start Game actions with a dockable Build & Run pane.",
-  "version": "2.1.2",
+  "version": "2.1.3",
   "publisher": "TribeWarez",
   "license": "MIT",
   "icon": "media/icon.png",

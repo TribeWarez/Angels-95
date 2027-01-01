@@ -1262,6 +1262,7 @@ ShowSpellbook = false;
     ShowSettings = false;
     g_consoleOpen = false;
     ResetSessionState();
+    const bool enteredFromMenu = !g_skipMenu;
     PlayHomeScreen();
     if (WindowShouldClose() || g_quitRequested) break;
     g_gamePaused = false;
@@ -1281,6 +1282,10 @@ ShowSpellbook = false;
         oz::events::EventBus::Instance().Subscribe("pickup.collect", &LocalObjectiveFromPickup, nullptr);
     }
 
+    // Entering a world from the title menu: show the animated loading screen
+    // while LoadWorld builds the world (CLI/screenshot launches skip the menu
+    // and never set enteredFromMenu).
+    if (enteredFromMenu) BeginWorldLoadingScreen(g_world_to_load);
     LoadWorld();
     g_client.set_on_chat_received([](const std::string& msg) {
         angelhud::PushChat(msg);
@@ -1876,12 +1881,17 @@ ShowSpellbook = false;
             // null texture over the pause menu.
             Texture2D resolvedFrame = oz::PostFX::Instance().ResolvedTexture();
             Texture2D frozen = (resolvedFrame.id > 0) ? resolvedFrame : Target.texture;
-            oz::ScopedOpaqueBlit opaque;   // see PostFX.hpp
-            DrawTexturePro(frozen,
-                           (Rectangle){0, 0, (float)frozen.width, (float)-frozen.height},
-                           (Rectangle){0, 0, (float)GetScreenWidth(),
-                                       (float)GetScreenHeight()},
-                           (Vector2){0, 0}, 0.0f, WHITE);
+            {
+                // Only the frozen-scene blit is opaque. Keeping this guard scoped over
+                // the pause overlay disabled alpha blending for DrawText/Menu drawing,
+                // so every glyph became an opaque box (the "boxy glitched" pause menu).
+                oz::ScopedOpaqueBlit opaque;   // see PostFX.hpp
+                DrawTexturePro(frozen,
+                               (Rectangle){0, 0, (float)frozen.width, (float)-frozen.height},
+                               (Rectangle){0, 0, (float)GetScreenWidth(),
+                                           (float)GetScreenHeight()},
+                               (Vector2){0, 0}, 0.0f, WHITE);
+            }
 
             if (ShowSettings) {
                 UpdateSettings();

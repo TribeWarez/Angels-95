@@ -1,8 +1,5 @@
 // NPC / dialogue / quest / economy rules against the shipped defs.
-// Run from the repo root. Build (after `make`, which provides build/miniz.o):
-//   g++ -std=c++20 -ISource -I<raylib>/src -DOMEGA_TEST_ENV tests/Rpg.test.cpp Source/Log.cpp build/miniz.o \
-//     Source/Script/LightningEntityRegistry.cpp Source/Script/LightningScriptParser.cpp \
-//     Source/Script/LightningScriptContext.cpp -o test_rpg && ./test_rpg
+// `make test` runs it; alone: `make test_rpg && ./test_rpg` from the repo root.
 #include "../Source/Server/RpgServer.hpp"
 #include "../Source/Game/Rpg/RpgLogic.hpp"
 #include <cstdio>
@@ -199,17 +196,17 @@ int main() {
         std::remove("rpg_ledgers_test.sav");
     }
 
-    // --- Everyone in Silent Pines has a body of their own ----------------------
+    // --- Every NPC has a body of their own, at human size ----------------------
     {
         std::vector<std::string> models;
         for (const auto& [id, n] : c.characters) {
-            if (n.world != "Sektor_01_SilentPines") continue;
+            if (id == "NpcBase") continue;
             CHECK(std::ifstream(n.model, std::ios::binary).good());
-            CHECK(n.headHeight > 2.0f && n.headHeight <= n.height);
+            CHECK(n.headHeight > 1.8f && n.headHeight < 2.4f && n.headHeight <= n.height);   // eye to eye with the player
             CHECK(std::find(models.begin(), models.end(), n.model) == models.end());
             models.push_back(n.model);
         }
-        CHECK(models.size() == 7);
+        CHECK(models.size() == 12);
     }
     // --- Gathering and area-limited drops --------------------------------------
     {

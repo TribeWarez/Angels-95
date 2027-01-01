@@ -1142,6 +1142,16 @@ void PawnSystem::EnsurePortalVisual() {
     m_portalTexture = LoadTextureWithFallback("GameData/Global/EFX/cas_win_black#.png");
     if (m_portalTexture.id == 0)
         OZ_WARN("Portal shimmer texture not found: GameData/Global/EFX/cas_win_black#.png");
+
+    // Animated magic-portal swirl: rotates the EFX sigil in two counter-rotating layers around
+    // the quad centre, twists the inner rings and pulses the core (GameData/Shaders/Portal.fs).
+    // Missing shader is non-fatal: the caller falls back to the static lit sigil.
+    m_portalShader = LoadShaderWithFallback(nullptr, "GameData/Shaders/Portal.fs");
+    if (m_portalShader.id > 0) {
+        m_portalTimeLoc = GetShaderLocation(m_portalShader, "uTime");
+    } else {
+        OZ_WARN("Portal shimmer shader not found: GameData/Shaders/Portal.fs - using static sigil");
+    }
 }
 
 void PawnSystem::UnloadPortalVisual() {
@@ -1150,6 +1160,11 @@ void PawnSystem::UnloadPortalVisual() {
     if (m_portalTexture.id > 0) {
         UnloadTexture(m_portalTexture);
         m_portalTexture.id = 0;
+    }
+    if (m_portalShader.id > 0) {
+        UnloadShader(m_portalShader);
+        m_portalShader = Shader{0};
+        m_portalTimeLoc = -1;
     }
     if (m_portalQuadModel.meshes != nullptr || m_portalQuadModel.materials != nullptr) {
         // Detach texture first so UnloadModel's material cleanup doesn't free it twice
@@ -2258,8 +2273,15 @@ void PawnSystem::DrawTransparentEntities(Camera3D& camera, Shader litShader) {
             scale = {size.x, size.z, 1.0f};
         }
         if (m_portalQuadModel.meshes != nullptr && m_portalQuadModel.materials != nullptr) {
-            if (litShader.id > 0)
+            if (m_portalShader.id > 0) {
+                m_portalQuadModel.materials[0].shader = m_portalShader;
+                if (m_portalTimeLoc >= 0) {
+                    const float portalTime = (float)GetTime();
+                    SetShaderValue(m_portalShader, m_portalTimeLoc, &portalTime, SHADER_UNIFORM_FLOAT);
+                }
+            } else if (litShader.id > 0) {
                 m_portalQuadModel.materials[0].shader = litShader;
+            }
             m_portalQuadModel.materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = m_portalTexture;
             BeginBlendMode(BLEND_ALPHA);
             rlDisableDepthMask();

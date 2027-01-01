@@ -304,15 +304,19 @@ auto-expand and folders with no matches are pruned.
   - **EnemyPawn** > registered NPC defs (Walker, Skaarj, Brute, Floater, etc.)
   - **InventoryPawn** > Pickups (from LightningScript registry) + Weapons
   - **Volume & Node Markers** > PlayerStartNode, EmitterNodes (Sound/Music), ZoneVolumeNode types (Water/Ladder/Sky/Reverb/GameplaySound)
-- Double-click a leaf node to view entity info
+- **Double-click** a leaf to open its script in the Script Manager (the `.ozls` def; `PawnDefs/*.cfg` when a pawn has no `.ozls`)
+- **Right-click** a leaf for **Properties**, **Open Script** and **Spawn Selected**
 - **Spawn Selected** places the chosen actor at camera position
 - **Refresh** reloads the tree from current definitions
 
 ### Script Manager (b60)
 - Lists `.ozls` entity definitions from the LightningScript registry (scanned
   from all of `GameData/` + packages) with name, type and source path
-- Double-click to view the def body; **Edit / New / Delete / Reload** open the
-  file in the configured external editor and re-scan the registry after edits
+- The detail pane shows the real `.ozls` source on a black background with the
+  same Dark+-style syntax highlighting as the VS Code extension (RichEdit;
+  packaged defs without a source file fall back to a formatted summary)
+- Double-click a list row (or press **Edit**) to open the file in the configured
+  external editor; **New / Delete / Reload** re-scan the registry after edits
 - **Properties** opens the Entity Properties panel on the selected def. This is
   the only route to a def with no instance in the open world — `Player.ozls`
   above all, whose `jump_sound` / `hurt_sound` keys need editing somewhere

@@ -8,6 +8,9 @@
 #
 # Prints the def values that keep everyone at one scale (1.6): `height` covers the WHOLE model, props
 # included, and `head_height` is where the name tag goes when a prop is taller than its owner.
+# PS1-style budget: big smooth surfaces (head, garments, cloaks) are decimated in Surf(); the face uses
+# a ~24x22 grid, one nose ridge, simple eyes (upper lid only) and flat painted shading (no wrinkles,
+# blush noise or lip micro-detail). Each figure lands around 8-14k tris instead of 22-32k.
 # (gen_npc_models.py makes the older flat, painted figures that Moonlit Hill still uses.)
 param([string[]]$Only, [string]$Out)
 $ErrorActionPreference = 'Stop'
@@ -38,6 +41,10 @@ public class Fig {
 
   // hint: null = outward from each ring's centre; otherwise the side the surface faces.
   public Part Surf(int nu, int nv, Func<double, double, V> F, Paint f, double den, bool closed, V? hint) {
+    // PS1-style budget: halve the big smooth parametric surfaces (head, garments,
+    // cloaks) while leaving fixed-step shapes (belts, boxes, boots, hands, fingers)
+    // at their authored ring counts so their v-indexed formulas keep working.
+    if ((nu >= 20 && nv >= 10) || (nu >= 10 && nv >= 16)) { nu = Math.Max(6, (int)(nu * .45)); nv = Math.Max(6, (int)(nv * .45)); }
     var p = new Part(); p.f = f; p.den = den; p.glow = GlowOn; p.g = new V[nu + 1, nv + 1]; p.n = new V[nu + 1, nv + 1];
     for (int j = 0; j <= nv; j++) { for (int i = 0; i <= nu; i++) p.g[i, j] = F(i / (double)nu, j / (double)nv); if (closed) p.g[nu, j] = p.g[0, j]; }
     double side = 0;
@@ -135,9 +142,9 @@ public class Person : Fig {
   Part Rod(V a, V b, double r0, double r1, Paint f, double den, int nu) { return Tube(new[] { a, (a + b) * .5, b }, (t, q) => r0 + (r1 - r0) * t, Fwd, f, den, nu, 2); }
   Part Ball(V c, double rx, double ry, double rz, Paint f, double den, int nu, int nv) { return Surf(nu, nv, (u, v) => { double a = (u - .5) * 2 * Math.PI, b = (v - .5) * Math.PI; return c + new V(rx * Math.Sin(a) * Math.Cos(b), ry * Math.Sin(b), rz * Math.Cos(a) * Math.Cos(b)); }, f, den, true, null); }
   // Rounded box; X/Y/Z are its (unit) axes.
-  Part RBox(V c, V X, V Y, V Z, double hx, double hy, double hz, double round, Paint f, double den) { double[] ys = { -1, -1, -.8, .8, 1, 1 }, rs = { 0, 1 - round, 1, 1, 1 - round, 0 }; return Surf(16, 5, (u, v) => { int j = (int)Math.Round(v * 5); double a = (u - .5) * 2 * Math.PI + Math.PI / 16, e = .32, sx = Math.Sin(a), cz = Math.Cos(a); return c + X * (hx * rs[j] * Math.Sign(sx) * Math.Pow(Math.Abs(sx), e)) + Z * (hz * rs[j] * Math.Sign(cz) * Math.Pow(Math.Abs(cz), e)) + Y * (hy * ys[j]); }, f, den, true, null); }
+  Part RBox(V c, V X, V Y, V Z, double hx, double hy, double hz, double round, Paint f, double den) { double[] ys = { -1, -1, -.8, .8, 1, 1 }, rs = { 0, 1 - round, 1, 1, 1 - round, 0 }; return Surf(10, 5, (u, v) => { int j = (int)Math.Round(v * 5); double a = (u - .5) * 2 * Math.PI + Math.PI / 10, e = .32, sx = Math.Sin(a), cz = Math.Cos(a); return c + X * (hx * rs[j] * Math.Sign(sx) * Math.Pow(Math.Abs(sx), e)) + Z * (hz * rs[j] * Math.Sign(cz) * Math.Pow(Math.Abs(cz), e)) + Y * (hy * ys[j]); }, f, den, true, null); }
   Part Torus(V c, V axis, double R, double r, Paint f, double den, int nu, int nv) { axis = axis.Unit; V s = V.Cross(axis, Math.Abs(axis.y) < .9 ? Up : Fwd).Unit, q = V.Cross(axis, s); return Surf(nv, nu, (v, u) => { double a = u * 2 * Math.PI, b = v * 2 * Math.PI; V d = s * Math.Cos(a) + q * Math.Sin(a); return c + d * (R + r * Math.Cos(b)) + axis * (r * Math.Sin(b)); }, f, den, true, null); }
-  Part Lock(V[] path, V side, double w, double thick, Paint f, double den) { return Tube(path, (t, a) => { double e = Math.Sin(Math.PI * Math.Pow(Cl(t * .93 + .05), .6)); return e * Math.Sqrt(Sq(w * Math.Sin(a)) + Sq(thick * Math.Cos(a))); }, V.Cross(side, Tan(path, .5)), f, den, 6, 6); }
+  Part Lock(V[] path, V side, double w, double thick, Paint f, double den) { return Tube(path, (t, a) => { double e = Math.Sin(Math.PI * Math.Pow(Cl(t * .93 + .05), .6)); return e * Math.Sqrt(Sq(w * Math.Sin(a)) + Sq(thick * Math.Cos(a))); }, V.Cross(side, Tan(path, .5)), f, den, 4, 3); }
   Part Blade(V[] path, V side, double w, Func<double, double> prof, double cup, V hint, Paint f, double den, int nv) { return Surf(4, nv, (u, v) => { V d = Tan(path, v), n = V.Cross(d, side).Unit; double s = u * 2 - 1, q = w * prof(v); return At(path, v) + side * (s * q) + n * (cup * q * s * s); }, f, den, false, hint); }
 
   // ---- body --------------------------------------------------------------------------------------------------------
@@ -166,49 +173,49 @@ public class Person : Fig {
   Part Leg(V hip, V knee, V foot, double r0, double r1, double wr, Paint f) { var b = Bend(hip, knee, foot); var q = new V[13]; for (int i = 0; i < 13; i++) q[i] = At(b, .68 * i / 12); return Tube(q, (s, a) => { double t = s * .68; return (1 - .2 * St(.8, 1, s)) * (r0 + (r1 - r0) * t + .01 * Math.Exp(-Sq((t - .55) / .12)) * Math.Cos(a) + wr * Math.Sin(t * 34 + 2 * Math.Sin(a + 1)) * (.3 + 1.2 * t)); }, Fwd, f, .9, 14, 18); }
   // Boot: shaft up the shin plus a foot with a sole, toes turned out by `yaw` degrees.
   void Boot(V ankle, V knee, double top, double r, double yaw, Paint f, Paint sole, Paint cuff) {
-    V d = (knee - ankle).Unit; V a = new V(ankle.x, .075, ankle.z), b = ankle + d * ((top - ankle.y) / d.y); Tube(Curve(10, a, a * .5 + b * .5, b), (t, q) => r * (.93 + .27 * t) + .0035 * Math.Sin(t * 30 + Math.Sin(q) * 2) * (1 - t), Fwd, f, 1, 14, 12);
-    double cy = Math.Cos(yaw * D2R), sy = Math.Sin(yaw * D2R); V z = new V(sy, 0, cy), x = new V(cy, 0, -sy); V o = new V(ankle.x, 0, ankle.z);
-    Func<double, double, double, double, double, Func<double, double, V>> foot = (y0, grow, z0, z1, hs) => (u, v) => { double t = Cl((v * 14 - 1) / 12), q = (u - .5) * 2 * Math.PI, w = (.045 + .012 * Math.Sin(t * 3) + grow) * Math.Pow(Math.Sin(Math.PI * Math.Pow(t * .94 + .03, .72)), .38), h = hs * (t < .42 ? .098 : .098 - .046 * St(.4, .72, t)) * Math.Pow(Math.Sin(Math.PI * (t * .94 + .03)), .25); if (v < .001 || v > .999) { w = 0; } double c = Math.Cos(q), s = Math.Sin(q); return o + z * (z0 + (z1 - z0) * t) + x * (w * Math.Sign(s) * Math.Pow(Math.Abs(s), .75)) + Up * (y0 + (c > 0 ? h * Math.Pow(c, .8) : 0)); };
-    Surf(14, 14, foot(.012, 0, -.072, .182, 1), f, 1, true, null); Surf(14, 14, foot(0, .007, -.079, .19, .2), sole, .6, true, null);
-    if (cuff != null) Tube(new[] { b - d * .035, b, b + d * .035 }, (t, q) => r * 1.24 + .012 + .008 * t, Fwd, cuff, 1.1, 14, 4); }
+    V d = (knee - ankle).Unit; V a = new V(ankle.x, .075, ankle.z), b = ankle + d * ((top - ankle.y) / d.y); Tube(Curve(8, a, a * .5 + b * .5, b), (t, q) => r * (.93 + .27 * t) + .003 * Math.Sin(t * 24 + Math.Sin(q) * 2) * (1 - t), Fwd, f, 1, 10, 8);
+    double cy = Math.Cos(yaw * D2R), sy = Math.Sin(yaw * D2R); V z = new V(sy, 0, cy), x = new V(cy, 0, -sy); V o = new V(ankle.x, 0, ankle.z); const int bn = 10;
+    Func<double, double, double, double, double, Func<double, double, V>> foot = (y0, grow, z0, z1, hs) => (u, v) => { double t = Cl((v * bn - 1) / (bn - 2)), q = (u - .5) * 2 * Math.PI, w = (.045 + .012 * Math.Sin(t * 3) + grow) * Math.Pow(Math.Sin(Math.PI * Math.Pow(t * .94 + .03, .72)), .38), h = hs * (t < .42 ? .098 : .098 - .046 * St(.4, .72, t)) * Math.Pow(Math.Sin(Math.PI * (t * .94 + .03)), .25); if (v < .001 || v > .999) { w = 0; } double c = Math.Cos(q), s = Math.Sin(q); return o + z * (z0 + (z1 - z0) * t) + x * (w * Math.Sign(s) * Math.Pow(Math.Abs(s), .75)) + Up * (y0 + (c > 0 ? h * Math.Pow(c, .8) : 0)); };
+    Surf(bn, bn, foot(.012, 0, -.072, .182, 1), f, 1, true, null); Surf(bn, bn, foot(0, .007, -.079, .19, .2), sole, .6, true, null);
+    if (cuff != null) Tube(new[] { b - d * .035, b, b + d * .035 }, (t, q) => r * 1.24 + .012 + .008 * t, Fwd, cuff, 1.1, 10, 3); }
 
   // Hand at wrist w pointing along d with the palm facing `palm`; the thumb is on the `th` side (+1/-1). curl in degrees per joint.
   void Hand(V w, V d, V palm, double th, double curl, double s, Paint f) { d = d.Unit; palm = (palm - d * V.Dot(palm, d)).Unit; V x = V.Cross(d, palm).Unit * th;
     Surf(12, 7, (u, v) => { double a = (u - .5) * 2 * Math.PI, t = Cl((v * 7 - .5) / 6), r = v < .001 || v > .999 ? 0 : 1; double hw = s * (.026 + .016 * St(0, .55, t)), hd = s * (.019 - .004 * t); return w + d * (s * (-.012 + .1 * t)) + x * (r * hw * Math.Sign(Math.Sin(a)) * Math.Pow(Math.Abs(Math.Sin(a)), .7)) + palm * (r * hd * Math.Cos(a)); }, f, 1.5, true, null);
-    double[] len = { .072, .082, .077, .06 }; for (int k = 0; k < 4; k++) { V p = w + d * (s * (.082 - .004 * Math.Abs(k - 1))) + x * (s * (.031 - .0205 * k)); var pts = new V[5]; double a = curl * .35; pts[0] = p - d * (.015 * s); pts[1] = p; for (int j = 0; j < 3; j++) { a += curl * (j == 0 ? .5 : 1); pts[j + 2] = pts[j + 1] + (d * Math.Cos(a * D2R) + palm * Math.Sin(a * D2R)) * (s * len[k] * (.42 - .06 * j)); } Tube(Curve(7, pts), (t, q) => s * (.0112 - .0025 * t), palm, f, 1.2, 7, 7); }
-    V b = w + d * (s * .022) + x * (s * .026) + palm * (.006 * s); double c = Math.Min(1, curl / 70); Tube(Curve(6, b, b + (x * (1 - .35 * c) + d * .7 + palm * (.25 + .6 * c)) * (s * .035), b + (x * (.95 - .75 * c) + d * (1.45 - .1 * c) + palm * (.35 + 1.0 * c)) * (s * .042)), (t, q) => s * (.0145 - .004 * t), palm, f, 1.2, 7, 6); }
+    double[] len = { .072, .082, .077, .06 }; for (int k = 0; k < 4; k++) { V p = w + d * (s * (.082 - .004 * Math.Abs(k - 1))) + x * (s * (.031 - .0205 * k)); var pts = new V[5]; double a = curl * .35; pts[0] = p - d * (.015 * s); pts[1] = p; for (int j = 0; j < 3; j++) { a += curl * (j == 0 ? .5 : 1); pts[j + 2] = pts[j + 1] + (d * Math.Cos(a * D2R) + palm * Math.Sin(a * D2R)) * (s * len[k] * (.42 - .06 * j)); } Tube(Curve(7, pts), (t, q) => s * (.0112 - .0025 * t), palm, f, 1.2, 5, 4); }
+    V b = w + d * (s * .022) + x * (s * .026) + palm * (.006 * s); double c = Math.Min(1, curl / 70); Tube(Curve(6, b, b + (x * (1 - .35 * c) + d * .7 + palm * (.25 + .6 * c)) * (s * .035), b + (x * (.95 - .75 * c) + d * (1.45 - .1 * c) + palm * (.35 + 1.0 * c)) * (s * .042)), (t, q) => s * (.0145 - .004 * t), palm, f, 1.2, 5, 4); }
 
   // ---- head --------------------------------------------------------------------------------------------------------
   public V HeadAt = new V(0, 1.72, .012); public double HeadS = 1.13, Pitch = 0, Turn = 0, Jaw = .25, Nose = 1, Lips = 1, Brow = 1, Gaunt = 0, Old = 0, Fem = 0;
   V World(V p) { p = p * HeadS; double c = Math.Cos(Pitch * D2R), s = Math.Sin(Pitch * D2R); p = new V(p.x, p.y * c - p.z * s, p.y * s + p.z * c); c = Math.Cos(Turn * D2R); s = Math.Sin(Turn * D2R); return HeadAt + new V(p.x * c + p.z * s, p.y, -p.x * s + p.z * c); }
   V Skull(double th, double la) { double cl = Math.Cos(la), dx = Math.Sin(th) * cl, dy = Math.Sin(la), dz = Math.Cos(th) * cl, y = dy * (dy > 0 ? .124 : .118), t = Cl(-y / .118); double rnd = dy > 0 ? Math.Pow(Math.Max(cl, 1e-6), -.24) : 1; dx *= rnd; dz *= rnd; double x = .077 * dx * (1 - Jaw * Math.Pow(t, 1.7)) * (1 + .04 * Bump(y, 0, .05, 0, .04, 1)), z = dz > 0 ? .094 * Math.Pow(dz, .86) * (1 - .05 * t) : .104 * dz * (1 - .5 * t * t);
     double f = St(.12, .5, dz); if (f > 0) { double ax = Math.Abs(x), n = 0;
-      n -= .0135 * Bump(ax, y, .031, .001, .0185, .0125) * (1 + .25 * Old); n += .0055 * Brow * Bump(ax, y, .026, .0205, .026, .0085);
-      double k = Cl((.014 - y) / .056), w = (.0068 + .0052 * k) * (.6 + .4 * Nose); n += y > -.0435 ? (.006 + .021 * Math.Pow(k, 1.15)) * Nose * Math.Exp(-Sq(x / w)) * St(.032, .008, y) : (.027 * Nose) * Math.Exp(-Sq(x / w)) * St(-.0525, -.0435, y); n += .0075 * Nose * Bump(ax, y, .0115, -.0425, .0062, .0072);
-      n += (.0045 + .003 * Gaunt) * Bump(ax, y, .046, -.022, .017, .013) - (.004 * Gaunt + .003 * Old) * Bump(ax, y, .044, -.058, .017, .02);
-      n += .006 * Bump(x, y, 0, -.068, .03, .024); n += .0045 * Lips * (Bump(x, y, 0, -.0635, .019, .0042) + 1.1 * Bump(x, y, 0, -.0755, .016, .0052)) - .0035 * Bump(x, y, 0, -.0692, .022, .0022); n += .0075 * (1 - .4 * Fem) * Bump(x, y, 0, -.1, .019, .013);
-      n -= .0028 * Old * Bump(ax - .020 - .25 * (-.045 - y), y, 0, -.06, .004, .018); z += f * n; }
+      // PS1 face: sockets, brow, one simple nose ridge and a hint of lips/chin.
+      n -= .010 * Bump(ax, y, .031, .001, .0185, .0125); n += .0035 * Brow * Bump(ax, y, .026, .0205, .026, .0085);
+      double k = Cl((.014 - y) / .056), w = (.0078 + .0042 * k) * (.7 + .3 * Nose);
+      n += (.008 + .014 * Math.Pow(k, 1.1)) * Nose * Math.Exp(-Sq(x / w)) * St(-.0525, -.04, y) * St(.032, .008, y);
+      n += .004 * Bump(x, y, 0, -.068, .03, .024) + .003 * Lips * (Bump(x, y, 0, -.0635, .019, .0042) + Bump(x, y, 0, -.0755, .016, .0052));
+      n += .004 * (1 - .4 * Fem) * Bump(x, y, 0, -.1, .019, .013); z += f * n; }
     return new V(x, y, z); }
   static double Th(double u) { double s = u * 2 - 1, a = Math.Abs(s); return Math.PI * Math.Sign(s) * (.42 * a + .58 * Math.Pow(a, 2.1)); }
   static double La(double v) { double s = v * 2 - 1, a = Math.Abs(s); return (-18 + (s < 0 ? -72 : 108) * (.5 * a + .5 * Math.Pow(a, 2.3))) * D2R; }
   V Face(double x, double y) { double th = 0, la = 0; for (int i = 0; i < 60; i++) { V p = Skull(th, la); th += (x - p.x) * 7; la += (y - p.y) * 5; } return Skull(th, la); }
 
   void Head(int skin, int blush, int brow, int iris, double stubble, int stubbleCol, Paint extra) { var K = C(skin); var B = C(blush); var W = C(brow); var Sb = C(stubbleCol); var I = C(iris);
-    Func<double, double, V, double[]> flesh = (x, y, p) => { double ax = Math.Abs(x); var c = Mul(K, .93 + .13 * Fb(p, 26)); c = Mix(c, B, .3 * Bump(ax, y, .043, -.03, .018, .016) + .34 * Bump(x, y, 0, -.038, .013, .012) + .1 * Fb(p, 12)); return c; };
+    Func<double, double, V, double[]> flesh = (x, y, p) => { double ax = Math.Abs(x); var c = Mul(K, .96 + .07 * Fb(p, 26)); c = Mix(c, B, .10 * Bump(ax, y, .043, -.03, .018, .016) + .12 * Bump(x, y, 0, -.038, .013, .012)); return c; };
     Paint face = (u, v, p, n) => { V q = Skull(Th(u), La(v)); double x = q.x, y = q.y, ax = Math.Abs(x); var c = flesh(x, y, p); if (q.z < .02) return c;
-      c = Mix(c, Mul(K, .52), .55 * Bump(ax, y, .031, .003, .017, .0095) + .35 * Old * Bump(ax, y, .031, -.012, .015, .005)); c = Mix(c, Mul(B, .5), .55 * Bump(ax, y, .0095, -.0492, .0042, .0026));
-      double lip = Math.Max(Bump(x, y, 0, -.0637, .0175, .0036), Bump(x, y, 0, -.0752, .0155, .0047)); c = Mix(c, Mul(B, Fem > 0 ? .86 : .8), (Fem > 0 ? .95 : .6) * lip); c = Mix(c, Mul(B, .33), .85 * Bump(x, y, 0, -.0692, .0215, .0014)); c = Mix(c, Mul(K, .7), .35 * Bump(x, y, 0, -.0835, .014, .003));
-      if (Old > 0) { c = Mix(c, Mul(K, .62), Old * .5 * Math.Pow(Math.Abs(Math.Sin((y - .02 + .05 * x * x / .01 * .1) * 300)), 14) * St(.036, .046, y) * St(.09, .07, y) * St(.06, .03, ax)); c = Mix(c, Mul(K, .6), Old * .6 * Math.Exp(-Sq((ax - .019 - .3 * (-.045 - y)) / .0022)) * St(-.088, -.078, y) * St(-.036, -.046, y)); c = Mix(c, Mul(K, .62), Old * .5 * St(.05, .055, ax) * Bump(y, 0, .002, 0, .016, 1) * Math.Pow(Math.Abs(Math.Sin(y * 420 + ax * 60)), 6)); }
-      double arch = .0225 + .17 * (ax - .012) - 2.6 * Sq(Math.Max(0, ax - .034)) * 10 * .2, th = (Fem > 0 ? .0026 : .0042) * Brow; double bw = Math.Exp(-Sq((y - arch) / th)) * St(.009, .014, ax) * St(.056, .046, ax); c = Mix(c, Mul(W, .75 + .5 * N3(x * 900, y * 500, 2)), .95 * bw);
-      if (stubble > 0) c = Mix(c, Sb, stubble * (.65 + .5 * N3(x * 800, y * 800, 1)) * Math.Max(St(-.045, -.07, y) * (1 - .9 * lip), St(-.05, -.058, y) * St(.05, .03, ax) * (1 - lip)) * St(-.02, .02, q.z)); if (extra != null) { var e = extra(x, y, p, n); if (e != null) c = Mix(c, e, e[3]); } return c; };
+      // PS1 paint: soft eye sockets, one lip tint, a brow stroke. No wrinkles, blush noise or lip micro-detail.
+      c = Mix(c, Mul(K, .62), .35 * Bump(ax, y, .031, .003, .017, .0095));
+      double lip = Math.Max(Bump(x, y, 0, -.0637, .0175, .0036), Bump(x, y, 0, -.0752, .0155, .0047)); c = Mix(c, Mul(B, Fem > 0 ? .82 : .72), (Fem > 0 ? .75 : .45) * lip);
+      double arch = .0225 + .17 * (ax - .012) - 2.6 * Sq(Math.Max(0, ax - .034)) * 10 * .2, th = (Fem > 0 ? .0030 : .0046) * Brow; double bw = Math.Exp(-Sq((y - arch) / th)) * St(.009, .014, ax) * St(.056, .046, ax); c = Mix(c, Mul(W, .9), .9 * bw);
+      if (stubble > 0) c = Mix(c, Sb, stubble * .55 * Math.Max(St(-.045, -.07, y) * (1 - .9 * lip), St(-.05, -.058, y) * St(.05, .03, ax) * (1 - lip)) * St(-.02, .02, q.z)); if (extra != null) { var e = extra(x, y, p, n); if (e != null) c = Mix(c, e, e[3]); } return c; };
     Surf(46, 42, (u, v) => World(Skull(Th(u), La(v))), face, 3, true, null);
     for (int s = -1; s <= 1; s += 2) { double ex = .031 * s; V e = Face(ex, .0005) + new V(0, 0, -.0062); double r = .0138;
       Func<double, double, V> dir = (a, b) => new V(Math.Sin(a) * Math.Cos(b), Math.Sin(b), Math.Cos(a) * Math.Cos(b));
-      Surf(12, 10, (u, v) => World(e + dir((u - .5) * 2.8, (v - .5) * 2.6) * r), (u, v, p, n) => { V d = dir((u - .5) * 2.8, (v - .5) * 2.6); double q = Math.Sqrt(Sq(d.x + .04 * s) + Sq(d.y - .02)); if (Sq(d.x + .16) + Sq(d.y - .22) < .009) return C(0xffffff); return q < .2 ? C(0x0c0a0a) : q < .44 ? Mul(I, .65 + 1.1 * (q - .2) + .25 * N3(Math.Atan2(d.y, d.x) * 9, 1, 1)) : q < .5 ? Mul(I, .35) : Mul(C(0xe8e2d8), .95 - .45 * St(.0, .7, d.y) - .25 * St(.5, .95, Math.Abs(d.x))); }, 9, false, World(new V(0, 0, 1)) - World(new V(0, 0, 0)));
-      double open = .30 - .1 * Old + .1 * Fem; Surf(12, 5, (u, v) => { double a = (u - .5) * 2.9, b = open * (1 - .55 * Sq(a / 1.45)) - .06 + (1.45 - open) * v; return World(e + dir(a, b) * (r * 1.1 + .0012 * Math.Sin(v * 3))); }, (u, v, p, n) => Mix(Mul(K, .84), C(Fem > 0 ? 0x1c1210 : 0x33201a), St(.2, .04, v)), 6, false, World(new V(0, 0, 1)) - World(new V(0, 0, 0)));
-      Surf(12, 4, (u, v) => { double a = (u - .5) * 2.9, b = -.33 * (1 - .6 * Sq(a / 1.45)) - .03 - 1.0 * v; return World(e + dir(a, b) * (r * 1.07)); }, (u, v, p, n) => Mix(Mul(K, .88), Mul(B, .6), .6 * St(.25, 0, v)), 6, false, World(new V(0, 0, 1)) - World(new V(0, 0, 0)));
-      Surf(12, 8, (u, v) => { double a = (u - .5) * 2 * Math.PI, b = (v - .5) * Math.PI; double z = Math.Sin(a) * Math.Cos(b) * .0155, y = Math.Sin(b) * .027; double rim = Math.Sqrt(Sq(z / .0155) + Sq(y / .027)); return World(new V(s * (.0755 + .0055 + .0065 * Math.Cos(a) * Math.Cos(b) * (rim > .72 ? 1.5 : .35) + (z < 0 ? .007 * -z / .0155 : -.004)), y - .012 + z * .15, z - .008)); }, (u, v, p, n) => Mix(Mul(K, .95), Mul(B, .72), .5), 2, true, null); }
-    Tube(new[] { HeadAt + new V(0, -.215, -.024), HeadAt + new V(0, -.15, -.014), World(new V(0, -.06, -.018)) }, (t, a) => (.056 - .009 * Fem) * HeadS * (1 + .05 * Math.Cos(a * 2)), Fwd, (u, v, p, n) => Mix(flesh(1, 1, p), Sb, stubble * .5 * St(.45, .8, v) * St(.3, .4, u) * St(.7, .6, u)), 1.6, 14, 5); }
+      Surf(8, 6, (u, v) => World(e + dir((u - .5) * 2.8, (v - .5) * 2.6) * r), (u, v, p, n) => { V d = dir((u - .5) * 2.8, (v - .5) * 2.6); double q = Math.Sqrt(Sq(d.x + .04 * s) + Sq(d.y - .02)); return q < .24 ? C(0x0c0a0a) : q < .46 ? Mul(I, .85) : Mul(C(0xe8e2d8), .92 - .3 * St(0, .7, d.y)); }, 9, false, World(new V(0, 0, 1)) - World(new V(0, 0, 0)));
+      double open = .30 - .1 * Old + .1 * Fem; Surf(8, 3, (u, v) => { double a = (u - .5) * 2.9, b = open * (1 - .55 * Sq(a / 1.45)) - .06 + (1.45 - open) * v; return World(e + dir(a, b) * (r * 1.1 + .0012 * Math.Sin(v * 3))); }, (u, v, p, n) => Mix(Mul(K, .86), C(Fem > 0 ? 0x1c1210 : 0x33201a), St(.2, .04, v)), 6, false, World(new V(0, 0, 1)) - World(new V(0, 0, 0)));
+      Surf(8, 6, (u, v) => { double a = (u - .5) * 2 * Math.PI, b = (v - .5) * Math.PI; double z = Math.Sin(a) * Math.Cos(b) * .0155, y = Math.Sin(b) * .027; double rim = Math.Sqrt(Sq(z / .0155) + Sq(y / .027)); return World(new V(s * (.0755 + .0055 + .0065 * Math.Cos(a) * Math.Cos(b) * (rim > .72 ? 1.5 : .35) + (z < 0 ? .007 * -z / .0155 : -.004)), y - .012 + z * .15, z - .008)); }, (u, v, p, n) => Mul(K, .9), 2, true, null); }
+    Tube(new[] { HeadAt + new V(0, -.215, -.024), HeadAt + new V(0, -.15, -.014), World(new V(0, -.06, -.018)) }, (t, a) => (.056 - .009 * Fem) * HeadS * (1 + .05 * Math.Cos(a * 2)), Fwd, (u, v, p, n) => flesh(1, 1, p), 1.6, 10, 4); }
 
   // Hair cap from a hairline (latitude in degrees at angle 0, 45, 90, 135, 180 from the front) up to the crown.
   double Line(double[] l, double a) { a = Math.Min(3.999, Math.Abs(a) / (Math.PI / 4)); int i = (int)a; double t = a - i; t = t * t * (3 - 2 * t); return (l[i] * (1 - t) + l[i + 1] * t) * D2R; }
@@ -219,7 +226,7 @@ public class Person : Fig {
   // ---- gear --------------------------------------------------------------------------------------------------------
   static readonly Paint Brass = Metal(0x6a4a18, 0xf0c868), Steel = Metal(0x4a5058, 0xdce4ea), Iron = Metal(0x2a2c30, 0x9aa0a6);
   void Pouch(double a, double y, double off, double w, double h, double dp, Paint f) { V c = On(Prof, a, y, off), z = new V(Math.Sin(a), 0, Math.Cos(a)), x = new V(z.z, 0, -z.x); RBox(c + z * dp, x, Up, z, w, h, dp, .22, f, 1.2); RBox(c + z * (dp * 1.12) + Up * (h * .48), x, Up, z, w * 1.07, h * .56, dp * 1.1, .15, (u, v, p, n) => { var q = f(u, v, p, n); return v < .28 ? Mul(q, .75) : Mul(q, 1.12); }, 1.2); Ball(c + z * (dp * 2.25) - Up * (h * .02), .008, .008, .006, Brass, 1, 7, 5); }
-  void Feather(V b, V d, V outw, double len, double w, Paint f) { d = d.Unit; V s = V.Cross(d, outw).Unit; Blade(Curve(6, b, b + d * (len * .5) + outw * (len * .06), b + d * len), s, w, t => Math.Pow(Math.Sin(Math.PI * Math.Pow(t * .92 + .06, .8)), .6), -.35, outw, f, .9, 6); }
+  void Feather(V b, V d, V outw, double len, double w, Paint f) { d = d.Unit; V s = V.Cross(d, outw).Unit; Blade(Curve(4, b, b + d * (len * .5) + outw * (len * .06), b + d * len), s, w, t => Math.Pow(Math.Sin(Math.PI * Math.Pow(t * .92 + .06, .8)), .6), -.35, outw, f, .9, 4); }
   static Paint Quill(int a, int b, int tip) { var A = C(a); var B = C(b); var T = C(tip); return (u, v, p, n) => { double s = Math.Abs(u - .5) * 2; var c = Mix(A, B, v * .7 + .3 * Fb(p, 25)); c = Mul(c, .72 + .4 * Math.Pow(Math.Abs(Math.Sin((v * 13 + s * 2.4) * Math.PI)), .6)); c = Mix(c, T, St(.75, 1, v) * .6); return s < .1 ? Mix(c, C(0xc8c4b8), .5) : c; }; }
   V[] Pole(V a, V b, double wob, int seed) { var p = new V[15]; for (int i = 0; i < 15; i++) { double t = i / 14.0; p[i] = a + (b - a) * t + new V(N3(t * 5, seed, 1) - .5, 0, N3(t * 5, seed, 7) - .5) * (wob * 2); } return p; }
 

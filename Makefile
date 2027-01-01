@@ -609,6 +609,26 @@ test_ozls_writer: tests/OzlsWriter.test.cpp Source/Script/OzlsWriter.cpp Source/
 test_spawn: tests/SpawnSelect.test.cpp Source/Pawn/SpawnSelect.hpp
 	$(SERVER_CXX) $(TEST_FLAGS) -ISource $(TEST_SRCS) -o $@
 
+# NPCs, dialogue, quests, shops and the co-op ledger, against the shipped defs in
+# GameData/Global/Npc. Needs RAYLIB_INC for the registry, links no raylib.
+test_rpg: tests/Rpg.test.cpp Source/Script/LightningEntityRegistry.cpp Source/Script/LightningScriptParser.cpp Source/Script/LightningScriptContext.cpp Source/Log.cpp
+	$(SERVER_CXX) $(TEST_FLAGS) $(RAYLIB_INC) -ISource $(TEST_SRCS) $(BUILD_DIR)/miniz.o -o $@
+
+# Gear stats, set bonuses, combat rolls and the TF.sav split, against the shipped defs.
+test_gear: tests/Gear.test.cpp Source/Script/LightningEntityRegistry.cpp Source/Script/LightningScriptParser.cpp Source/Script/LightningScriptContext.cpp Source/Log.cpp
+	$(SERVER_CXX) $(TEST_FLAGS) $(RAYLIB_INC) -ISource $(TEST_SRCS) $(BUILD_DIR)/miniz.o -o $@
+
+# Header-only maths over raylib types: raylib.h to compile, nothing to link.
+test_gltf_armature: tests/GltfArmature.test.cpp Source/Renderer/Mesh/GltfArmature.hpp
+	$(COMP) $(TEST_FLAGS) $(RAYLIB_INC) -ISource $(TEST_SRCS) -o $@
+
+test_vm_motion: tests/ViewModelMotion.test.cpp Source/Renderer/ViewModelMotion.hpp
+	$(COMP) $(TEST_FLAGS) $(RAYLIB_INC) -ISource $(TEST_SRCS) -o $@
+
+# The effect-light pool lives in the renderer, so this one links raylib (no window).
+test_transient_lights: tests/TransientLights.test.cpp Source/Renderer/LitLightning.cpp Source/Renderer/rlights/rlights.cpp Source/Log.cpp
+	$(COMP) $(TEST_FLAGS) $(RAYLIB_INC) -ISource $(TEST_SRCS) -o $@ $(LDFLAGS) $(LDEXTRA)
+
 # The suites, in the order they run. ONE list: the `test` target's prerequisites
 # and its runner both read it, so adding a suite cannot leave it built-but-not-run
 # (the old shape spelled the list twice - once as prerequisites, once as `-./suite`
@@ -621,7 +641,8 @@ TEST_SUITES := test_parser test_context test_registry test_entity_manager \
                test_editorbus test_assetscope test_events test_game test_gizmomath \
                test_keybinds test_menu test_clientsettings test_material test_viewport \
                test_profiler test_editorsnap test_selectionset test_assetpath test_spawn \
-               test_fbx test_lightmap
+               test_fbx test_lightmap test_rpg test_gear test_gltf_armature \
+               test_vm_motion test_transient_lights
 
 # The editor is built twice from two hand-maintained object lists - AngelEd/Makefile
 # and the inline `g++` list in ci.yml - because CI does not use the Makefile. They
@@ -694,4 +715,4 @@ test: check-editor-objects $(TEST_SUITES) worldcheck
 	@echo "All suites passed."
 
 clean:
-	rm -rf $(BUILD_DIR) *.exe AngelServ Angels95 AngelMaster OzPack *.o AngelEd/*.o AngelEd/Source/*.o test_context test_parser test_registry test_ozone_parser test_world_roundtrip test_entity_manager test_pawn_system test_join_uri test_master test_network test_game_state test_ozanim test_ozls_writer test_autoconvex test_csg test_brushmesh test_surface test_gametype test_editorbus test_assetscope test_events test_game test_gizmomath test_keybinds test_menu test_clientsettings test_material test_viewport test_profiler worldcheck test_selectionset test_assetpath test_spawn test_lightmap
+	rm -rf $(BUILD_DIR) *.exe AngelServ Angels95 AngelMaster OzPack *.o AngelEd/*.o AngelEd/Source/*.o test_context test_parser test_registry test_ozone_parser test_world_roundtrip test_entity_manager test_pawn_system test_join_uri test_master test_network test_game_state test_ozanim test_ozls_writer test_autoconvex test_csg test_brushmesh test_surface test_gametype test_editorbus test_assetscope test_events test_game test_gizmomath test_keybinds test_menu test_clientsettings test_material test_viewport test_profiler worldcheck test_selectionset test_assetpath test_spawn test_lightmap test_rpg test_gear test_gltf_armature test_vm_motion test_transient_lights

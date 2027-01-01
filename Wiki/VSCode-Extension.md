@@ -12,7 +12,7 @@ From a release (b161 and later): download `angels95-vscode-<version>.vsix` from 
 [release page](https://github.com/TribeWarez/Angels-95/releases), then
 
 ```sh
-code --install-extension angels95-vscode-2.1.2.vsix
+code --install-extension angels95-vscode-2.1.3.vsix
 ```
 
 or in VS Code: *Extensions* view > *...* menu > *Install from VSIX...*.

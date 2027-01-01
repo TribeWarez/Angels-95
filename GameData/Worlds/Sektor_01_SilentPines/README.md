@@ -160,9 +160,14 @@ The zone is aiming for a 1998 PC shooter look (Unreal / Half-Life): painted text
 - **Counts:** 1127 rock faces (272k triangles); about 940k triangles in the zone's batches; 77 drawn brushes; 17 lights.
 - **Checks:** worldcheck 0 errors / 2 warnings (draw-call estimate). The output on G: is identical to the test build (World.ozone md5 c1c513c0...).
 - **Note:** the gorge generator takes keep-outs from the whole file, so after a zone change run `gen_silentpines.py` and `gen_silentpines_zone.py` twice to reach a stable result.
+- **Riverbank models:** `build_riverbanks()` (in `gen_silentpines_zone.py`, called right after `gate_and_mouths()`) writes `spz_riverbanks_n.glb`, `spz_riverbanks_s.glb`, `spz_riverbanks_gorge.glb` and `oztex/spz98_riverbed_256.png`; `river_layers()` no longer writes pebble-bed boxes. Re-bake the lightmap (`--bake-lightmap 1.5`) after terrain/river layout changes.
 - **Meadow and river:**
   - **Meadow:** `spz98_grass_256` is repainted as blade clumps in the pines' and oaks' greens (gamma 1.6). The gorge floor's old `05_grass_jungle_256` brushes now use it too.
-  - **River:** crystal cyan water in the Unreal style, built by `river_layers()` as three layers: an opaque pebble bed, a translucent cyan surface scrolling downstream, and a faint counter-scrolling caustic web.
+  - **River / riverbed (`build_riverbanks()`):** `river_layers()` now emits only the translucent cyan surface (scrolling downstream) and the faint counter-scrolling caustic web. The old opaque pebble-bed boxes (dark `spz98_pebbles_256.png`, narrower than the water, leaving the hand `eg_mainstone_03` floor / hard grass edges exposed as a dark strip) are gone. In their place `build_riverbanks()` generates three meshes:
+    - `Models/spz_riverbanks_n.glb` and `Models/spz_riverbanks_s.glb` — one straight segment per zone-river water box (same centre/length/rotation, +6 u overlap), each a full-width pebble riverbed plus a 17-column bank cross-section swept both sides: submerged pebble shoal → wet pebble shore just above the waterline → pebble/gravel bank → grass lip (+0.05) → grass toe buried at -0.12 so it merges into the terrain. Widths/heights are jittered per vertex and per segment gets a tiny z lift, hiding box seams at bends.
+    - `Models/spz_riverbanks_gorge.glb` — the same riverbed/banks for the hand gorger river (x 17, 140 u) and the shrine pool (x 80, 12 x 24); covers the exposed hand `eg_mainstone_03` floor strip and blends the pool rim into grass.
+    - New brighter painted pebble texture `oztex/spz98_riverbed_256.png` (`A98.tex_pebbles98`, pre-compensated at gamma 1.38 instead of 1.9) mapped at 3 u world scale; grass bank uses `g98grass` at the same 8 u world tiling as the terrain.
+    - The zone lightmap was re-baked at 1.5 u/texel after the new bank geometry (1067 x 667).
   - **Gorge river and falls:** the hand-written lines in the header get the new textures through `HAND_WATER` in `edit_hand_lines` (`--remove` restores the originals).
   - **Counts:** 109 drawn brushes (the translucent layers are slow-path brushes); worldcheck 0 errors; World.ozone md5 6d9dca77...
 

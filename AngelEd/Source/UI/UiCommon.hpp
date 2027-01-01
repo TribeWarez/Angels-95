@@ -17,6 +17,8 @@
 #include <shellapi.h>
 #include <commctrl.h>
 #include <commdlg.h>
+#include <richedit.h>
+#include <sstream>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>

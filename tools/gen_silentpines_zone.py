@@ -351,15 +351,100 @@ def gate_and_mouths():
 
 WATER_TEX = "GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_water_256.png"
 def river_layers(cx, cy, ln, rot, bed_top, w=18.0):
-    """Unreal-style crystal water: pebble bed (lit, opaque), the clear cyan surface (translucent, unlit, scrolling
-    downstream) and a counter-scrolling caustic web just above it."""
+    """Unreal-style crystal water: the clear cyan surface (translucent, unlit, scrolling downstream) and a
+    counter-scrolling caustic web.  The old opaque pebble-bed boxes are gone: build_riverbanks() replaces them
+    with a generated riverbed + pebble/grass bank ribbon that covers the box edges and blends into the terrain."""
     oz = "GameData/Worlds/Sektor_01_SilentPines/oztex/"
-    L["brush"].append("add box %.2f %.2f %.2f %.2f 0.1 %.2f %.1f texPath=%sspz98_pebbles_256.png texScaleU=%.3f texScaleV=%.3f" %
-                      (cx, cy, bed_top - 0.05, w - 2.5, ln, rot, oz, w / 16.0 / 6.0, ln / 16.0 / 6.0))
     L["brush"].append("add box %.2f %.2f -0.55 %.2f 0.3 %.2f %.1f texPath=%s texScaleU=%.3f texScaleV=%.3f "
                       "flags=526464 panV=0.10 surfAlpha=0.78" % (cx, cy, w, ln, rot, WATER_TEX, w / 16.0 / 5.0, ln / 16.0 / 5.0))
     L["brush"].append("add box %.2f %.2f -0.33 %.2f 0.06 %.2f %.1f texPath=%sspz98_caustic_256.png texScaleU=%.3f texScaleV=%.3f "
                       "flags=264320 panU=0.04 panV=-0.05 surfAlpha=0.35" % (cx, cy, w * 0.98, ln, rot, oz, w / 16.0 / 3.5, ln / 16.0 / 3.5))
+
+def riverbank_materials():
+    # Brighter painted pebbles than the old dark spz98_pebbles_256.png (which was pre-compensated with the
+    # default 1.9 gamma): this is the visible riverbed through the translucent water, so keep the stones legible.
+    tex = A98._precomp(A98.tex_pebbles98(256, seed=994), 1.38)
+    M.save_png(os.path.join(SP.TEXDIR, "spz98_riverbed_256.png"), tex)
+    M.MATS.update({"r98rbed": ("spz98_riverbed_256.png", (1, 1, 1, 1), "OPAQUE", False)})
+
+def _river_segment(mb, cx, cy, ln, rot, bed_top, w, seed):
+    """One straight river segment (matching the water box's exact centre/length/rotation): a full-width pebble
+    riverbed plus both banks, swept from submerged pebble shoal up through wet pebbles and a grass lip to a
+    buried grass toe (z -0.12) so the bank merges into the terrain.  Widths/heights are jittered per vertex."""
+    hw = w * 0.5
+    rng = np.random.RandomState(seed)
+    ar = math.radians(rot)
+    dx, dy = math.sin(ar), math.cos(ar)
+    nx, ny = math.cos(ar), -math.sin(ar)
+    zb = (seed % 17) * 0.0012                      # tiny per-segment lift so overlapping bends never z-fight
+    # (offset from centreline, height, kind); symmetric left -> right across the river (17 columns, 16 bands)
+    prof = [
+        (-(hw + 2.60), -0.12, "grass"),
+        (-(hw + 1.55), 0.05, "grass"),
+        (-(hw + 1.05), -0.06, "bed"),
+        (-(hw + 0.45), -0.27, "bed"),
+        (-(hw - 0.05), -0.42, "bed"),
+        (-(hw - 0.55), bed_top + 0.55, "bed"),
+        (-(hw - 1.20), bed_top + 0.05, "bed"),
+        (-(hw * 0.55), bed_top + 0.03, "bed"),
+        (0.0, bed_top + 0.02, "bed"),
+        (+(hw * 0.55), bed_top + 0.03, "bed"),
+        (+(hw - 1.20), bed_top + 0.05, "bed"),
+        (+(hw - 0.55), bed_top + 0.55, "bed"),
+        (+(hw - 0.05), -0.42, "bed"),
+        (+(hw + 0.45), -0.27, "bed"),
+        (+(hw + 1.05), -0.06, "bed"),
+        (+(hw + 1.55), 0.05, "grass"),
+        (+(hw + 2.60), -0.12, "grass"),
+    ]
+    nt = max(3, int(round(ln / 2.4)))
+    rows = []
+    for ti in range(nt):
+        t = -ln / 2.0 + ln * ti / (nt - 1)
+        row = []
+        for j, (s0, z0, kind) in enumerate(prof):
+            s = s0; z = z0
+            if 2 <= j <= 14:
+                s += 0.16 * math.sin(t * 0.55 + j * 1.3 + seed) + rng.uniform(-0.08, 0.08)
+                z += 0.035 * math.sin(t * 0.9 + j * 0.7 + seed) + rng.uniform(-0.02, 0.02)
+            elif j not in (0, 16):
+                s += 0.28 * math.sin(t * 0.45 + j * 1.1 + seed) + rng.uniform(-0.10, 0.10)
+                z += 0.025 * math.sin(t * 0.8 + seed)
+            x = cx + dx * t + nx * s; y = cy + dy * t + ny * s
+            row.append(M.V(x, y, z + zb))
+        rows.append(row)
+    def uv(p, mat):
+        sc = 8.0 if mat == "g98grass" else 3.0
+        return (p[0] / sc, p[1] / sc)
+    for i in range(nt - 1):
+        for j in range(len(prof) - 1):
+            mat = "g98grass" if prof[j][2] == "grass" else "r98rbed"
+            a, b, c, d = rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]
+            mb.tri(mat, a, b, c, uv(a, mat), uv(b, mat), uv(c, mat))
+            mb.tri(mat, a, c, d, uv(a, mat), uv(c, mat), uv(d, mat))
+
+def build_riverbanks():
+    """Generated riverbed + pebble/grass bank models for the zone rivers (N/S) and the hand gorge river/pool."""
+    riverbank_materials()
+    for tag, pts, sgn in (("n", RIVER_N, 1), ("s", RIVER_S, -1)):
+        mb = M.MB("spz_riverbanks_" + tag)
+        segs = [p for p in pts if abs(p[1]) >= 60]
+        segs = [(17.0, sgn * 69.0)] + [p for p in segs if abs(p[1]) > 69.0]
+        k = 0
+        for (ax, ay), (bx, by) in zip(segs[:-1], segs[1:]):
+            ln = math.hypot(bx - ax, by - ay) + 6.0
+            rot = math.degrees(math.atan2(bx - ax, by - ay))
+            _river_segment(mb, (ax + bx) / 2.0, (ay + by) / 2.0, ln, rot, -1.45, 18.0,
+                           3300 + k * 37 + (0 if tag == "n" else 1000))
+            k += 1
+        M.reg("spz_riverbanks_" + tag, mb)
+        L["mesh"].append("Mesh.Static %s 0 0 0 0.0 scale=1.00" % M.mpath("spz_riverbanks_" + tag))
+    mb = M.MB("spz_riverbanks_gorge")
+    _river_segment(mb, 17.0, 0.0, 140.0, 0.0, -1.15, 18.0, 3801)
+    _river_segment(mb, 80.0, 0.0, 24.0, 0.0, -1.15, 12.0, 3802)
+    M.reg("spz_riverbanks_gorge", mb)
+    L["mesh"].append("Mesh.Static %s 0 0 0 0.0 scale=1.00" % M.mpath("spz_riverbanks_gorge"))
+    print("riverbanks: 3 riverbed/bank models (zone N/S + gorge river/pool)")
 
 def plateau_cracks():
     """The plateau box ends at y=+-70 and the masonry wall starts at +-71: a 1 u slot the terrain now floors."""
@@ -1834,7 +1919,7 @@ def main():
     make_formations()
     S98.make_textures()
     M.ground = ground
-    gate_and_mouths(); plateau_cracks(); borders(); greyhorn_cave(); greyhorn_outpost(); choir_hall(); enemy_areas(); pandora_grove(); art_pass(); grove_gate(); gorge_walls(); scar_pass(); dress_pass(); trails(); zones()
+    gate_and_mouths(); build_riverbanks(); plateau_cracks(); borders(); greyhorn_cave(); greyhorn_outpost(); choir_hall(); enemy_areas(); pandora_grove(); art_pass(); grove_gate(); gorge_walls(); scar_pass(); dress_pass(); trails(); zones()
     terrain = "heightmap %s oztex/%s %.1f %.1f %.1f 1 %.0f %.0f %.0f" % (HMREL, TERRAIN_TEX, (X0 + X1) / 2, (Y0 + Y1) / 2, ZMIN,
                                                                      X1 - X0, ZRANGE, Y1 - Y0)
     block = header() + [terrain] + L["brush"] + L["mesh"] + L["light"] + L["entity"] + L["env"] + L["zone"] + [END]

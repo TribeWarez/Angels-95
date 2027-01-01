@@ -8,7 +8,8 @@ entity "npc_citadel_armorer" : character extends "NpcBase" {
         yaw = 240
         dialogue = d_armorer_root
         greeting = "Steel and hide."
-        model = GameData/Global/Models/Npc/blacksmith.glb
+        model = GameData/Global/Models/Npc/hesk.glb
+        height = 2.30
         catalog = catalog_quartermaster
         tint = (255, 225, 215)
     }

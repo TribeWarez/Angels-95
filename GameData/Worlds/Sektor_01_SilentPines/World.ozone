@@ -802,49 +802,34 @@ zone sound 92.0 -50.0 -8.0 182.0 48.0 40.0 1 name=sp_amb_scar ambience=GameData/
 # Co-op: the server keeps NPC spawn heights, so every enemy group stands on flattened ground.
 heightmap oztex/heightmaps/spz_zone_hm.png oztex/spz98_grass_256.png -200.0 0.0 -12.0 1 1600 152 1000
 add box -118.00 0.00 15.00 14.00 6.00 18.00 0 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/sp_stone_128.png texScaleU=0.2812 texScaleV=0.0938
-add box 17.00 94.50 -1.50 15.50 0.1 57.00 0.0 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_pebbles_256.png texScaleU=0.188 texScaleV=0.594
 add box 17.00 94.50 -0.55 18.00 0.3 57.00 0.0 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_water_256.png texScaleU=0.225 texScaleV=0.713 flags=526464 panV=0.10 surfAlpha=0.78
 add box 17.00 94.50 -0.33 17.64 0.06 57.00 0.0 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_caustic_256.png texScaleU=0.321 texScaleV=1.018 flags=264320 panU=0.04 panV=-0.05 surfAlpha=0.35
-add box 27.50 152.50 -1.50 15.50 0.1 74.31 17.9 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_pebbles_256.png texScaleU=0.188 texScaleV=0.774
 add box 27.50 152.50 -0.55 18.00 0.3 74.31 17.9 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_water_256.png texScaleU=0.225 texScaleV=0.929 flags=526464 panV=0.10 surfAlpha=0.78
 add box 27.50 152.50 -0.33 17.64 0.06 74.31 17.9 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_caustic_256.png texScaleU=0.321 texScaleV=1.327 flags=264320 panU=0.04 panV=-0.05 surfAlpha=0.35
-add box 35.00 220.00 -1.50 15.50 0.1 76.26 -4.9 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_pebbles_256.png texScaleU=0.188 texScaleV=0.794
 add box 35.00 220.00 -0.55 18.00 0.3 76.26 -4.9 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_water_256.png texScaleU=0.225 texScaleV=0.953 flags=526464 panV=0.10 surfAlpha=0.78
 add box 35.00 220.00 -0.33 17.64 0.06 76.26 -4.9 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_caustic_256.png texScaleU=0.321 texScaleV=1.362 flags=264320 panU=0.04 panV=-0.05 surfAlpha=0.35
-add box 8.50 290.00 -1.50 15.50 0.1 90.31 -33.9 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_pebbles_256.png texScaleU=0.188 texScaleV=0.941
 add box 8.50 290.00 -0.55 18.00 0.3 90.31 -33.9 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_water_256.png texScaleU=0.225 texScaleV=1.129 flags=526464 panV=0.10 surfAlpha=0.78
 add box 8.50 290.00 -0.33 17.64 0.06 90.31 -33.9 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_caustic_256.png texScaleU=0.321 texScaleV=1.613 flags=264320 panU=0.04 panV=-0.05 surfAlpha=0.35
-add box -27.50 360.00 -1.50 15.50 0.1 80.33 -19.7 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_pebbles_256.png texScaleU=0.188 texScaleV=0.837
 add box -27.50 360.00 -0.55 18.00 0.3 80.33 -19.7 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_water_256.png texScaleU=0.225 texScaleV=1.004 flags=526464 panV=0.10 surfAlpha=0.78
 add box -27.50 360.00 -0.33 17.64 0.06 80.33 -19.7 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_caustic_256.png texScaleU=0.321 texScaleV=1.434 flags=264320 panU=0.04 panV=-0.05 surfAlpha=0.35
-add box -34.00 427.50 -1.50 15.50 0.1 72.10 10.5 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_pebbles_256.png texScaleU=0.188 texScaleV=0.751
 add box -34.00 427.50 -0.55 18.00 0.3 72.10 10.5 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_water_256.png texScaleU=0.225 texScaleV=0.901 flags=526464 panV=0.10 surfAlpha=0.78
 add box -34.00 427.50 -0.33 17.64 0.06 72.10 10.5 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_caustic_256.png texScaleU=0.321 texScaleV=1.287 flags=264320 panU=0.04 panV=-0.05 surfAlpha=0.35
-add box -24.00 495.00 -1.50 15.50 0.1 76.46 6.5 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_pebbles_256.png texScaleU=0.188 texScaleV=0.796
 add box -24.00 495.00 -0.55 18.00 0.3 76.46 6.5 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_water_256.png texScaleU=0.225 texScaleV=0.956 flags=526464 panV=0.10 surfAlpha=0.78
 add box -24.00 495.00 -0.33 17.64 0.06 76.46 6.5 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_caustic_256.png texScaleU=0.321 texScaleV=1.365 flags=264320 panU=0.04 panV=-0.05 surfAlpha=0.35
-add box 17.00 -97.00 -1.50 15.50 0.1 62.00 180.0 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_pebbles_256.png texScaleU=0.188 texScaleV=0.646
 add box 17.00 -97.00 -0.55 18.00 0.3 62.00 180.0 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_water_256.png texScaleU=0.225 texScaleV=0.775 flags=526464 panV=0.10 surfAlpha=0.78
 add box 17.00 -97.00 -0.33 17.64 0.06 62.00 180.0 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_caustic_256.png texScaleU=0.321 texScaleV=1.107 flags=264320 panU=0.04 panV=-0.05 surfAlpha=0.35
-add box 4.50 -160.00 -1.50 15.50 0.1 80.33 -160.3 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_pebbles_256.png texScaleU=0.188 texScaleV=0.837
 add box 4.50 -160.00 -0.55 18.00 0.3 80.33 -160.3 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_water_256.png texScaleU=0.225 texScaleV=1.004 flags=526464 panV=0.10 surfAlpha=0.78
 add box 4.50 -160.00 -0.33 17.64 0.06 80.33 -160.3 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_caustic_256.png texScaleU=0.321 texScaleV=1.434 flags=264320 panU=0.04 panV=-0.05 surfAlpha=0.35
-add box -3.00 -235.00 -1.50 15.50 0.1 86.62 172.9 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_pebbles_256.png texScaleU=0.188 texScaleV=0.902
 add box -3.00 -235.00 -0.55 18.00 0.3 86.62 172.9 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_water_256.png texScaleU=0.225 texScaleV=1.083 flags=526464 panV=0.10 surfAlpha=0.78
 add box -3.00 -235.00 -0.33 17.64 0.06 86.62 172.9 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_caustic_256.png texScaleU=0.321 texScaleV=1.547 flags=264320 panU=0.04 panV=-0.05 surfAlpha=0.35
-add box 22.00 -310.00 -1.50 15.50 0.1 86.62 150.3 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_pebbles_256.png texScaleU=0.188 texScaleV=0.902
 add box 22.00 -310.00 -0.55 18.00 0.3 86.62 150.3 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_water_256.png texScaleU=0.225 texScaleV=1.083 flags=526464 panV=0.10 surfAlpha=0.78
 add box 22.00 -310.00 -0.33 17.64 0.06 86.62 150.3 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_caustic_256.png texScaleU=0.321 texScaleV=1.547 flags=264320 panU=0.04 panV=-0.05 surfAlpha=0.35
-add box 52.00 -385.00 -1.50 15.50 0.1 88.46 166.0 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_pebbles_256.png texScaleU=0.188 texScaleV=0.921
 add box 52.00 -385.00 -0.55 18.00 0.3 88.46 166.0 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_water_256.png texScaleU=0.225 texScaleV=1.106 flags=526464 panV=0.10 surfAlpha=0.78
 add box 52.00 -385.00 -0.33 17.64 0.06 88.46 166.0 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_caustic_256.png texScaleU=0.321 texScaleV=1.580 flags=264320 panU=0.04 panV=-0.05 surfAlpha=0.35
-add box 66.00 -477.50 -1.50 15.50 0.1 111.30 175.6 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_pebbles_256.png texScaleU=0.188 texScaleV=1.159
 add box 66.00 -477.50 -0.55 18.00 0.3 111.30 175.6 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_water_256.png texScaleU=0.225 texScaleV=1.391 flags=526464 panV=0.10 surfAlpha=0.78
 add box 66.00 -477.50 -0.33 17.64 0.06 111.30 175.6 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_caustic_256.png texScaleU=0.321 texScaleV=1.988 flags=264320 panU=0.04 panV=-0.05 surfAlpha=0.35
-add box 17.00 0.00 -1.20 15.50 0.1 140.00 0.0 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_pebbles_256.png texScaleU=0.188 texScaleV=1.458
 add box 17.00 0.00 -0.55 18.00 0.3 140.00 0.0 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_water_256.png texScaleU=0.225 texScaleV=1.750 flags=526464 panV=0.10 surfAlpha=0.78
 add box 17.00 0.00 -0.33 17.64 0.06 140.00 0.0 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_caustic_256.png texScaleU=0.321 texScaleV=2.500 flags=264320 panU=0.04 panV=-0.05 surfAlpha=0.35
-add box 80.00 0.00 -1.20 9.50 0.1 24.00 0.0 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_pebbles_256.png texScaleU=0.125 texScaleV=0.250
 add box 80.00 0.00 -0.55 12.00 0.3 24.00 0.0 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_water_256.png texScaleU=0.150 texScaleV=0.300 flags=526464 panV=0.10 surfAlpha=0.78
 add box 80.00 0.00 -0.33 11.76 0.06 24.00 0.0 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/spz98_caustic_256.png texScaleU=0.214 texScaleV=0.429 flags=264320 panU=0.04 panV=-0.05 surfAlpha=0.35
 add box -91.00 70.50 8.50 42.00 19.00 1.00 0 texPath=GameData/Worlds/Sektor_01_SilentPines/oztex/sp_cliff_128.png texScaleU=0.6562 texScaleV=0.2969
@@ -5250,6 +5235,9 @@ add box -91.47 137.16 31.05 2.60 5.00 2.60 0 flags=16
 add box -93.79 130.44 29.99 2.60 5.00 2.60 0 flags=16
 add box -77.57 123.14 29.41 2.60 5.00 2.60 0 flags=16
 add box -68.53 126.84 30.33 2.60 5.00 2.60 0 flags=16
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/spz_riverbanks_n.glb 0 0 0 0.0 scale=1.00
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/spz_riverbanks_s.glb 0 0 0 0.0 scale=1.00
+Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/spz_riverbanks_gorge.glb 0 0 0 0.0 scale=1.00
 Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/spz_bunker_n.glb 100.00 267.00 29.43 180.0 scale=1.00
 Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/spz_bunker_s.glb 100.00 234.00 30.02 180.0 scale=1.00
 Mesh.Static GameData/Worlds/Sektor_01_SilentPines/Models/spz_gateway.glb 112.00 250.00 34.95 180.0 scale=1.00

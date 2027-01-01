@@ -37,7 +37,7 @@ powershell -File tools/vscode/uninstall.ps1
 Every Angels95 release from b161 on has `angels95-vscode-<version>.vsix` attached:
 
 ```sh
-code --install-extension angels95-vscode-2.1.2.vsix
+code --install-extension angels95-vscode-2.1.3.vsix
 ```
 
 or *Extensions* view > *...* > *Install from VSIX...*. CI builds it with
@@ -47,7 +47,7 @@ cross-platform twin of `package-vsix.ps1` (same manifest and file list).
 ### Option B — build and install a `.vsix`
 
 ```powershell
-# writes tools/vscode/dist/angels95-2.1.2.vsix
+# writes tools/vscode/dist/angels95-2.1.3.vsix
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/vscode/package-vsix.ps1
 
 # build + install through the VS Code CLI

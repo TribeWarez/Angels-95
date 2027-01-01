@@ -59,7 +59,7 @@ Code: `Source/Game/Rpg/` (data, rules, wire, client, game loop), `Source/Pawn/Np
   rings and Moonrest Inn around it. NPC anchor spots for every district are listed in
   GameData/Worlds/Moonlit_Hill/README.md; the generator moves hub_valendor / route_valendor / npc_citadel_portal /
   npc_citadel_armorer onto them and writes the hub_sanctuary_* safe circles. Edit the defs freely otherwise.
-- NPC models do not animate. The Silent Pines people are full 3D figures from `tools/gen_npc_meshes.ps1` (one per person, `GameData/Global/Models/Npc/<first name>.glb`); Moonlit Hill still uses the older two-sided cut-outs made from the concept paintings (`tools/gen_npc_models.py`).
+- NPC models do not animate. Everyone has their own low-poly, late-90s console style figure (about 2k triangles, one 256px point-filtered atlas) from `tools/gen_npc_psx.ps1`, written to `GameData/Global/Models/Npc/<first name>.glb`. The tool prints the `height` / `head_height` to put in the def: 1.2 units per metre, so a standing adult is about 2.2 and looks the player in the eye. `tools/gen_npc_meshes.ps1` (smooth figures) and `tools/gen_npc_models.py` (painted cut-outs) are the earlier looks and no longer feed any def.
 - Dialogue has `voice` fields but no voice recordings.
 - In co-op the server only knows items it handed out or saw picked up, and trusts the client about using them up.
 - `AddObjective` mission objectives and NPC quests are separate systems.

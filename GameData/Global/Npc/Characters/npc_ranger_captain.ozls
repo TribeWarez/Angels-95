@@ -9,7 +9,7 @@ entity "npc_ranger_captain" : character extends "NpcBase" {
         dialogue = d_captain_root
         greeting = "Eyes open, traveller."
         model = GameData/Global/Models/Npc/aldren.glb
-        height = 2.99
+        height = 2.25
         tint = (255, 255, 255)
     }
 }

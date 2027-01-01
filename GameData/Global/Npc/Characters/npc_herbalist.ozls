@@ -8,7 +8,8 @@ entity "npc_herbalist" : character extends "NpcBase" {
         yaw = 180
         dialogue = d_herbalist_root
         greeting = "The marsh listens."
-        model = GameData/Global/Models/Npc/herbalist_sage.glb
+        model = GameData/Global/Models/Npc/maelis.glb
+        height = 2.14
         tint = (255, 255, 255)
     }
 }

@@ -8,6 +8,8 @@ entity "npc_fen_portal" : character extends "NpcBase" {
         yaw = 210
         dialogue = d_fenportal_root
         greeting = "The stones are ready."
+        model = GameData/Global/Models/Npc/vell.glb
+        height = 2.27
         routes = "route_oakhaven,route_valendor"
         tint = (180, 160, 255)
     }

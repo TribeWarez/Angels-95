@@ -4,13 +4,13 @@ entity "npc_fisherman" : character extends "NpcBase" {
     stats {
         role = transport
         world = Sektor_01_SilentPines
-        pos = (25.0, 52.6, 0.35)
+        pos = (24.1, 52.6, 0.35)
         yaw = 270
         dialogue = d_fisherman_root
         greeting = "Shh."
         model = GameData/Global/Models/Npc/dunn.glb
-        height = 3.87
-        head_height = 2.99
+        height = 2.44
+        head_height = 2.19
         routes = route_oakhaven
         tint = (200, 215, 200)
     }

@@ -2051,7 +2051,13 @@ void ShowPropertiesPanel(bool show) {
         g_editorPanels.propDefPreviewSound.clear();
         g_editorPanels.propDefWritable = false;
 
-        if (g_editorPanels.propsTargetType == sel::NPC) {
+        if (g_editorPanels.propsTargetType == sel::DEF_ONLY) {
+            // Def-only panel (Script Manager Properties, Pawn Manager right-click):
+            // there is no world instance, so the cleared def block is the only
+            // content. Refill it after the clear above - ShowDefPropertiesFor used
+            // to fill BEFORE calling this and the clear silently wiped it.
+            FillDefBlock(g_editorPanels.propsTargetName, "");
+        } else if (g_editorPanels.propsTargetType == sel::NPC) {
             if (Pawn* p = PawnSystem::Instance().Get(g_editorPanels.propsTargetIndex)) {
                 g_editorPanels.propHealth = (float)p->health;
                 g_editorPanels.propSpeed = p->speed;
@@ -2304,16 +2310,16 @@ ShowWindow((HWND)g_editorPanels.hPropsPanel, SW_SHOW);
 // panel's per-SelType position/rotation/size rows are skipped: they belong to a
 // world instance, and there is none here. The def section is what matters.
 void ShowDefPropertiesFor(const std::string& defName) {
-    const EntityDef* def = LightningEntityRegistry::Instance().Find(defName);
-    if (!def) return;
+    // Probe first: FillDefBlock also resolves PawnDefs/*.cfg-only pawns (no .ozls
+    // def), and an unknown name leaves propDefTitle empty instead of opening an
+    // empty panel. The actual fill happens in ShowPropertiesPanel's DEF_ONLY
+    // branch AFTER it clears the previous target's def block.
+    FillDefBlock(defName, "");
+    if (g_editorPanels.propDefTitle.empty()) return;
 
     g_editorPanels.propsTargetType = sel::DEF_ONLY;
     g_editorPanels.propsTargetIndex = -1;
     g_editorPanels.propsTargetName = defName;
-
-    // Fill the def block directly rather than via ShowPropertiesPanel, which
-    // derives it from the current world selection and would find nothing.
-    FillDefBlock(defName, "");
     ShowPropertiesPanel(true);
 }
 

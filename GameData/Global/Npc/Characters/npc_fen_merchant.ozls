@@ -8,7 +8,8 @@ entity "npc_fen_merchant" : character extends "NpcBase" {
         yaw = 150
         dialogue = d_fenmerchant_root
         greeting = "Have a look."
-        model = GameData/Global/Models/Npc/merchant.glb
+        model = GameData/Global/Models/Npc/osk.glb
+        height = 2.13
         catalog = catalog_fenwares
         tint = (205, 225, 200)
     }

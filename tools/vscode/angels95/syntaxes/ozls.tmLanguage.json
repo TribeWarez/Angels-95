@@ -53,7 +53,7 @@
       "name": "comment.line.lightningscript"
     },
     "entity-header-valid": {
-      "match": "(\\bentity\\b)(\\s+)(\")([^\"]*)(\")(\\s*)(:)(\\s*)(weapon|armor|consumable|upgrade|pickup|projectile|skyzone|pawn|Mesh\\.Static|Mesh\\.Skeletal|ParticleEmitter|WindZone|skill|GameUI|light|gametype|spell|game|campaign|sector|mission|objective|trigger|event|item|gearset|gearrules|equipslot|hudelement|gearfit)\\b",
+      "match": "(\\bentity\\b)(\\s+)(\")([^\"]*)(\")(\\s*)(:)(\\s*)(weapon|armor|consumable|upgrade|pickup|projectile|skyzone|pawn|Mesh\\.Static|Mesh\\.Skeletal|ParticleEmitter|WindZone|skill|GameUI|light|gametype|spell|game|campaign|sector|mission|objective|trigger|event|item|gearset|gearrules|equipslot|hudelement|gearfit|character|dialogue|quest|catalog|loot|gather|route|hub)\\b",
       "captures": {
         "1": {
           "name": "keyword.declaration.entity.ozls"

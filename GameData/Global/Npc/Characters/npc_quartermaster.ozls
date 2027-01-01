@@ -9,7 +9,7 @@ entity "npc_quartermaster" : character extends "NpcBase" {
         dialogue = d_quartermaster_root
         greeting = "Stocked and open."
         model = GameData/Global/Models/Npc/brenna.glb
-        height = 2.90
+        height = 2.12
         catalog = catalog_quartermaster
         tint = (255, 255, 255)
     }

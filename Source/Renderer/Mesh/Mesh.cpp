@@ -304,22 +304,28 @@ bool Mesh::Load(const std::string& meshPath, const std::string& texPath,
 
     // Cut-out / two-sided glTF materials (raylib drops alphaMode and
     // doubleSided). raylib's slot 0 is its own default material and glTF
-    // material k is slot k+1. Only a model that declares one of them switches to
-    // the per-slot draw path, so every existing opaque GLB draws as before; a
-    // `tex=` override keeps the single-material path it was authored for.
-    if (texResolved.empty() && isGltf) {
+    // material k is slot k+1. This must run even when a texture is supplied
+    // (`model_texture=`/`tex=`), because the flag belongs to the model's
+    // geometry, not to its texture: the Skaarj's Predator.gltf declares
+    // `doubleSided: true` and its cloth/limb shells are one-faced, so dropping
+    // the flag with a texture override culled half the surfaces and made them
+    // look transparent from the front. The BLEND->stencil heuristic stays
+    // override-gated because an overridden texture may legitimately be smooth.
+    if (isGltf) {
         std::vector<GltfMatFlags>& flags = gltfFlags.mats;
-        for (int i = 1; i < m_model.materialCount && i - 1 < (int)flags.size(); i++) {
-            GltfMatFlags& mf = flags[(size_t)(i - 1)];
-            if (!mf.blend || mf.cutoff > 0.0f) continue;
-            MaterialMap& map = m_model.materials[i].maps[MATERIAL_MAP_DIFFUSE];
-            if (map.color.a < 250 || !IsStencilTexture(map.texture)) continue;
-            mf.cutoff = 0.5f;
-            // Mipmaps stop a dense leaf atlas from sparkling at a distance.
-            if (map.texture.mipmaps <= 1 && !IsSharedTexture(map.texture.id)) {
-                GenTextureMipmaps(&map.texture);
-                m_baseDiffuse[(size_t)i] = map.texture;
-                SetTextureFilter(map.texture, gltfFlags.smooth ? TEXTURE_FILTER_TRILINEAR : TEXTURE_FILTER_POINT);
+        if (texResolved.empty()) {
+            for (int i = 1; i < m_model.materialCount && i - 1 < (int)flags.size(); i++) {
+                GltfMatFlags& mf = flags[(size_t)(i - 1)];
+                if (!mf.blend || mf.cutoff > 0.0f) continue;
+                MaterialMap& map = m_model.materials[i].maps[MATERIAL_MAP_DIFFUSE];
+                if (map.color.a < 250 || !IsStencilTexture(map.texture)) continue;
+                mf.cutoff = 0.5f;
+                // Mipmaps stop a dense leaf atlas from sparkling at a distance.
+                if (map.texture.mipmaps <= 1 && !IsSharedTexture(map.texture.id)) {
+                    GenTextureMipmaps(&map.texture);
+                    m_baseDiffuse[(size_t)i] = map.texture;
+                    SetTextureFilter(map.texture, gltfFlags.smooth ? TEXTURE_FILTER_TRILINEAR : TEXTURE_FILTER_POINT);
+                }
             }
         }
         bool any = false;
